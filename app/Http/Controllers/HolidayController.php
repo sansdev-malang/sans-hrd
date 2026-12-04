@@ -401,7 +401,7 @@ class HolidayController extends Controller
      */
     private function syncHolidaysToUnits()
     {
-        $units = SchoolUnit::where('is_active', true)->get();
+        $units = SchoolUnit::where('is_active', true)->external()->get();
         $holidays = Holiday::with('adjustments')->get()->map(function ($h) {
             return [
                 'name' => $h->name,

@@ -89,8 +89,8 @@ class AttendanceHistoryController extends Controller
             });
         }
 
-        $employeesCollection = $rawEmployees->values();
-        $uids = $employeesCollection->pluck('zkteco_uid')->filter()->toArray();
+        $employeesCollection = \App\Support\AttendanceEmployeeHelper::prepareCollection($rawEmployees, $unitId);
+        $uids = $employeesCollection->pluck('effective_uid')->filter()->toArray();
         $employeeIds = $employeesCollection->pluck('id')->filter()->toArray();
 
         // 1. Fetch holidays
@@ -190,26 +190,24 @@ class AttendanceHistoryController extends Controller
                 });
             });
 
-        // 4. Fetch attendance logs
-        $logsData = AttendanceLog::whereIn('uid', $uids)
-            ->whereBetween('timestamp', [
-                $startDate->format('Y-m-d 00:00:00'),
-                $endDate->copy()->addDay()->format('Y-m-d 12:00:00')
-            ])
-            ->get()
-            ->groupBy('uid');
+        // 4. Fetch attendance logs (machine + app)
+        $logsData = \App\Support\AttendanceEmployeeHelper::mapTimestampArraysByEffectiveUid(
+            $employeesCollection,
+            $startDate->format('Y-m-d 00:00:00'),
+            $endDate->copy()->addDay()->format('Y-m-d 12:00:00')
+        );
 
         // Build flat history list
         $historyList = [];
 
         foreach ($employeesCollection as $emp) {
-            $uid = $emp['zkteco_uid'] ?? null;
+            $uid = $emp['effective_uid'] ?? $emp['zkteco_uid'] ?? null;
             $empId = $emp['id'] ?? null;
             $unit = $emp['unit_id'] ?? null;
 
             if (!$uid || !$empId) continue;
 
-            $userLogs = $logsData->get((string)$uid) ? $logsData->get((string)$uid)->pluck('timestamp')->sort()->values()->toArray() : [];
+            $userLogs = $logsData[(string)$uid] ?? [];
             $consumedLogs = [];
 
             $currentDate = $startDate->copy();
@@ -770,8 +768,8 @@ class AttendanceHistoryController extends Controller
                     || str_contains(strtolower($emp['nuptk_nip_nik'] ?? ''), strtolower($search));
             });
         }
-        $employeesCollection = $rawEmployees->values();
-        $uids = $employeesCollection->pluck('zkteco_uid')->filter()->toArray();
+        $employeesCollection = \App\Support\AttendanceEmployeeHelper::prepareCollection($rawEmployees, $unitId);
+        $uids = $employeesCollection->pluck('effective_uid')->filter()->toArray();
         $employeeIds = $employeesCollection->pluck('id')->filter()->toArray();
 
         $format = $request->query('format', 'excel');
@@ -856,26 +854,24 @@ class AttendanceHistoryController extends Controller
                 });
             });
 
-        // 4. Fetch attendance logs
-        $logsData = AttendanceLog::whereIn('uid', $uids)
-            ->whereBetween('timestamp', [
-                $startDate->format('Y-m-d 00:00:00'),
-                $endDate->copy()->addDay()->format('Y-m-d 12:00:00')
-            ])
-            ->get()
-            ->groupBy('uid');
+        // 4. Fetch attendance logs (machine + app)
+        $logsData = \App\Support\AttendanceEmployeeHelper::mapTimestampArraysByEffectiveUid(
+            $employeesCollection,
+            $startDate->format('Y-m-d 00:00:00'),
+            $endDate->copy()->addDay()->format('Y-m-d 12:00:00')
+        );
 
         // Build list
         $historyList = [];
 
         foreach ($employeesCollection as $emp) {
-            $uid = $emp['zkteco_uid'] ?? null;
+            $uid = $emp['effective_uid'] ?? $emp['zkteco_uid'] ?? null;
             $empId = $emp['id'] ?? null;
             $unit = $emp['unit_id'] ?? null;
 
             if (!$uid || !$empId) continue;
 
-            $userLogs = $logsData->get((string)$uid) ? $logsData->get((string)$uid)->pluck('timestamp')->sort()->values()->toArray() : [];
+            $userLogs = $logsData[(string)$uid] ?? [];
             $consumedLogs = [];
 
             $currentDate = $startDate->copy();

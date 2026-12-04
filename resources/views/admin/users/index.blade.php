@@ -4,13 +4,14 @@
         showEditModal: false, 
         showDetailModal: false,
         selectedUser: null,
-        editUser: { id: '', name: '', email: '', role: '' },
+        editUser: { id: '', name: '', email: '', role: '', central_employee_id: '' },
         openEdit(user) {
             this.editUser = { 
                 id: user.id, 
                 name: user.name, 
                 email: user.email, 
-                role: user.role
+                role: user.role,
+                central_employee_id: user.central_employee_id ? String(user.central_employee_id) : ''
             };
             this.showEditModal = true;
         },
@@ -64,6 +65,10 @@
                         <option value="">Semua Role</option>
                         <option value="super_admin" {{ request('role') === 'super_admin' ? 'selected' : '' }}>Super Admin</option>
                         <option value="hrd" {{ request('role') === 'hrd' ? 'selected' : '' }}>Staf HRD</option>
+                        <option value="pimpinan" {{ request('role') === 'pimpinan' ? 'selected' : '' }}>Pimpinan Yayasan</option>
+                        <option value="manajemen" {{ request('role') === 'manajemen' ? 'selected' : '' }}>Manajemen</option>
+                        <option value="kepala_sekolah" {{ request('role') === 'kepala_sekolah' ? 'selected' : '' }}>Kepala Sekolah</option>
+                        <option value="waka" {{ request('role') === 'waka' ? 'selected' : '' }}>Wakil Kepala Sekolah</option>
                     </select>
 
                     <!-- Reset Button -->
@@ -121,12 +126,22 @@
                                     {{ $user->email }}
                                 </td>
                                 <td class="px-6 py-4 text-center">
-                                    @if($user->role === 'super_admin')
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-400 border border-rose-100 dark:border-rose-900/30 uppercase">Super Admin</span>
-                                    @elseif($user->role === 'hrd')
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/30 uppercase">Staf HRD</span>
-                                    @else
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 uppercase">{{ $user->role }}</span>
+                                    @php
+                                        $roleLabels = [
+                                            'super_admin' => ['Super Admin', 'bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-400 border-rose-100 dark:border-rose-900/30'],
+                                            'hrd' => ['Staf HRD', 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-400 border-indigo-100 dark:border-indigo-900/30'],
+                                            'pimpinan' => ['Pimpinan Yayasan', 'bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900/30'],
+                                            'manajemen' => ['Manajemen', 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/30'],
+                                            'kepala_sekolah' => ['Kepala Sekolah', 'bg-sky-50 dark:bg-sky-900/20 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-900/30'],
+                                            'waka' => ['Wakil Kepala Sekolah', 'bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-900/30'],
+                                        ];
+                                        [$roleLabel, $roleClass] = $roleLabels[$user->role] ?? [$user->role, 'bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800'];
+                                    @endphp
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold border uppercase {{ $roleClass }}">{{ $roleLabel }}</span>
+                                    @if($user->centralEmployee)
+                                        <div class="text-[10px] text-slate-400 mt-1">Tautan: {{ $user->centralEmployee->full_name }}</div>
+                                    @elseif($user->linkedSchoolUnit)
+                                        <div class="text-[10px] text-slate-400 mt-1">Unit: {{ $user->linkedSchoolUnit->name }} #{{ $user->linked_employee_id }}</div>
                                     @endif
                                 </td>
                                 <td class="px-6 py-4 text-right flex justify-end gap-2">
@@ -217,7 +232,23 @@
                                 <option value="">-- Pilih Role --</option>
                                 <option value="hrd">Staf HRD</option>
                                 <option value="super_admin">Super Admin</option>
+                                <option value="pimpinan">Pimpinan Yayasan (Auto-Approve Cuti)</option>
+                                <option value="manajemen">Manajemen Yayasan</option>
+                                <option value="kepala_sekolah">Kepala Sekolah</option>
+                                <option value="waka">Wakil Kepala Sekolah</option>
                             </select>
+                        </div>
+
+                        <!-- Link Data Pegawai PIMPINAN (Untuk Role Pimpinan/Manajemen/Kepsek/Waka) -->
+                        <div class="space-y-1.5" x-show="['pimpinan', 'kepala_sekolah', 'waka', 'manajemen'].includes(selectedRole)">
+                            <label class="block font-bold text-slate-700 dark:text-slate-300">Tautkan Data Pegawai (Unit PIMPINAN)</label>
+                            <select name="central_employee_id" class="w-full text-xs h-9 px-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100">
+                                <option value="">-- Otomatis cocokkan via Email / Pilih Pegawai --</option>
+                                @foreach($centralEmployees as $ce)
+                                    <option value="{{ $ce->id }}">{{ $ce->full_name }} {{ $ce->isLinkedUnitEmployee() ? '(Tautan ' . ($ce->linkedSchoolUnit?->name ?? 'Unit') . ')' : '(Pusat)' }}</option>
+                                @endforeach
+                            </select>
+                            <p class="text-[10px] text-slate-400">Agar absensi aplikasi, mesin fingerprint, dan cuti akun ini langsung terhubung ke biodatanya.</p>
                         </div>
                     </div>
                     <div class="p-5 border-t border-slate-200 dark:border-slate-800 flex gap-2 justify-end">
@@ -261,17 +292,32 @@
 
                         <!-- Password -->
                         <div class="space-y-1.5">
-                            <label class="block font-bold text-slate-700 dark:text-slate-300">Password Baru</label>
-                            <input type="password" name="password" placeholder="Sandi baru..." required
+                            <label class="block font-bold text-slate-700 dark:text-slate-300">Password Baru (Opsional)</label>
+                            <input type="password" name="password" placeholder="Kosongkan jika tidak mengubah sandi..."
                                 class="w-full text-xs h-9 px-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-100 dark:focus:ring-slate-800">
                         </div>
 
                         <!-- Role -->
                         <div class="space-y-1.5">
                             <label class="block font-bold text-slate-700 dark:text-slate-300">Hak Akses (Role)</label>
-                            <select name="role" x-model="editUser.role" required class="w-full text-xs h-9 px-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-805 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-100 dark:focus:ring-slate-800 cursor-pointer">
+                            <select name="role" x-model="editUser.role" required class="w-full text-xs h-9 px-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-100 dark:focus:ring-slate-800 cursor-pointer">
                                 <option value="hrd">Staf HRD</option>
                                 <option value="super_admin">Super Admin</option>
+                                <option value="pimpinan">Pimpinan Yayasan (Auto-Approve Cuti)</option>
+                                <option value="manajemen">Manajemen Yayasan</option>
+                                <option value="kepala_sekolah">Kepala Sekolah</option>
+                                <option value="waka">Wakil Kepala Sekolah</option>
+                            </select>
+                        </div>
+
+                        <!-- Link Data Pegawai PIMPINAN -->
+                        <div class="space-y-1.5" x-show="['pimpinan', 'kepala_sekolah', 'waka', 'manajemen'].includes(editUser.role)">
+                            <label class="block font-bold text-slate-700 dark:text-slate-300">Tautkan Data Pegawai (Unit PIMPINAN)</label>
+                            <select name="central_employee_id" x-model="editUser.central_employee_id" class="w-full text-xs h-9 px-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100">
+                                <option value="">-- Otomatis cocokkan via Email / Pilih Pegawai --</option>
+                                @foreach($centralEmployees as $ce)
+                                    <option value="{{ $ce->id }}">{{ $ce->full_name }} {{ $ce->isLinkedUnitEmployee() ? '(Tautan ' . ($ce->linkedSchoolUnit?->name ?? 'Unit') . ')' : '(Pusat)' }}</option>
+                                @endforeach
                             </select>
                         </div>
                     </div>

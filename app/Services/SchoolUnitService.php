@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\CentralEmployee;
 use App\Models\SchoolUnit;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -9,52 +10,135 @@ use Illuminate\Support\Facades\Log;
 class SchoolUnitService
 {
     /**
-     * Get employees from all active school units.
-     *
-     * @param bool $onlyActive If true, filters only active employees.
+     * Tentukan apakah pegawai unit merupakan bagian dari Pimpinan (Kepsek, Waka, Manajemen).
      */
-    public function getAllEmployees(bool $onlyActive = false): array
+    public static function isLeadershipEmployee(array $emp): bool
     {
-        $allEmployees = \Illuminate\Support\Facades\Cache::remember('hrd_employees_all', 86400, function() {
-            $activeUnits = SchoolUnit::where('is_active', true)->get();
-            $result = [];
+        $typeCode = strtolower(trim((string) ($emp['employee_type']['code'] ?? '')));
+        if ($typeCode === 'tkg') {
+            return false;
+        }
+        if ($typeCode === 'management') {
+            return true;
+        }
 
-            if ($activeUnits->isEmpty()) {
-                return [];
+        $userRole = strtolower(trim((string) ($emp['user_role'] ?? '')));
+        if (in_array($userRole, ['pimpinan', 'kepala_sekolah', 'waka', 'manajemen'], true)) {
+            return true;
+        }
+
+        $haystack = trim((string) ($emp['position'] ?? '') . ' ' . (string) ($emp['additional_position'] ?? ''));
+        return preg_match('/\b(kepala\s*sekolah|kepsek|waka|wakil\s*kepala|direktur|manajemen|pimpinan)\b/i', $haystack) === 1;
+    }
+
+    /**
+     * Get employees from all active school units (external APIs + internal units like PIMPINAN).
+     *
+     * @param bool|string $onlyActive If true/'current', excludes inactive; if 'active_only', strictly active.
+     */
+    public function getAllEmployees(bool|string $onlyActive = false): array
+    {
+        $allEmployees = \Illuminate\Support\Facades\Cache::remember('hrd_employees_all', 86400, function () {
+            $activeUnits = SchoolUnit::where('is_active', true)->get();
+            $externalUnits = $activeUnits->filter(fn ($u) => $u->isExternal());
+            $internalUnits = $activeUnits->filter(fn ($u) => (bool) $u->is_internal);
+
+            $result = [];
+            $externalMap = [];
+
+            if ($externalUnits->isNotEmpty()) {
+                $responses = Http::pool(function (\Illuminate\Http\Client\Pool $pool) use ($externalUnits) {
+                    return $externalUnits->map(function ($unit) use ($pool) {
+                        return $pool->as($unit->id)
+                            ->withHeaders([
+                                'X-API-TOKEN' => $unit->api_token,
+                                'Accept' => 'application/json',
+                            ])->timeout(5)->get(rtrim($unit->api_url, '/') . '/employees');
+                    });
+                });
+
+                foreach ($externalUnits as $unit) {
+                    $response = $responses[$unit->id] ?? null;
+
+                    if ($response instanceof \Illuminate\Http\Client\Response && $response->successful()) {
+                        $employees = $response->json('data') ?? [];
+
+                        $parsedUrl = parse_url($unit->api_url);
+                        $baseUrl = ($parsedUrl['scheme'] ?? 'http') . '://' . ($parsedUrl['host'] ?? 'localhost');
+                        if (isset($parsedUrl['port'])) {
+                            $baseUrl .= ':' . $parsedUrl['port'];
+                        }
+
+                        foreach ($employees as &$emp) {
+                            $emp['unit_name'] = $unit->name;
+                            $emp['unit_id'] = $unit->id;
+                            $emp['unit_url'] = $baseUrl;
+                            $emp['is_central'] = false;
+                            $emp['is_linked_unit_employee'] = false;
+                            $externalMap[$unit->id . '-' . ($emp['id'] ?? '')] = $emp;
+                        }
+                        unset($emp);
+
+                        $result = array_merge($result, $employees);
+                    } else {
+                        $status = $response instanceof \Illuminate\Http\Client\Response ? $response->status() : 'Error/Timeout';
+                        Log::error("Failed to fetch employees from unit {$unit->name}. Status: {$status}");
+                    }
+                }
             }
 
-            $responses = Http::pool(function (\Illuminate\Http\Client\Pool $pool) use ($activeUnits) {
-                return $activeUnits->map(function ($unit) use ($pool) {
-                    return $pool->as($unit->id)
-                        ->withHeaders([
-                            'X-API-TOKEN' => $unit->api_token,
-                            'Accept' => 'application/json',
-                        ])->timeout(5)->get(rtrim($unit->api_url, '/') . '/employees');
-                });
-            });
+            if ($internalUnits->isNotEmpty()) {
+                $internalMap = $internalUnits->keyBy('id');
+                $pimpinanUnit = $internalUnits->first(fn ($u) => strcasecmp((string) ($u->code ?: $u->name), 'PIMPINAN') === 0) ?? $internalUnits->first();
 
-            foreach ($activeUnits as $unit) {
-                $response = $responses[$unit->id] ?? null;
-                
-                if ($response instanceof \Illuminate\Http\Client\Response && $response->successful()) {
-                    $employees = $response->json('data') ?? [];
-                    
-                    $parsedUrl = parse_url($unit->api_url);
-                    $baseUrl = $parsedUrl['scheme'] . '://' . $parsedUrl['host'];
-                    if (isset($parsedUrl['port'])) {
-                        $baseUrl .= ':' . $parsedUrl['port'];
+                // Otomatis tautkan Kepsek / Waka / Manajemen aktif dari setiap unit PAUD/SD/SMP ke PIMPINAN (tanpa ganda)
+                if ($pimpinanUnit && ! empty($externalMap)) {
+                    $existingAll = CentralEmployee::withTrashed()
+                        ->where('school_unit_id', $pimpinanUnit->id)
+                        ->whereNotNull('linked_school_unit_id')
+                        ->whereNotNull('linked_employee_id')
+                        ->get()
+                        ->keyBy(fn ($c) => $c->linked_school_unit_id . '-' . $c->linked_employee_id);
+
+                    foreach ($externalMap as $extKey => $extEmp) {
+                        $statusStr = strtolower(trim((string) ($extEmp['status'] ?? 'active')));
+                        if (in_array($statusStr, ['inactive', 'nonaktif', '0', 'false'], true)) {
+                            continue;
+                        }
+                        if (! self::isLeadershipEmployee($extEmp)) {
+                            continue;
+                        }
+                        if ($existingAll->has($extKey)) {
+                            continue;
+                        }
+
+                        CentralEmployee::create([
+                            'school_unit_id' => $pimpinanUnit->id,
+                            'linked_school_unit_id' => (int) $extEmp['unit_id'],
+                            'linked_employee_id' => (int) $extEmp['id'],
+                            'name' => $extEmp['raw_name'] ?? ($extEmp['name'] ?? 'Pimpinan Unit'),
+                            'email' => $extEmp['email'] ?? null,
+                            'employee_type_code' => $extEmp['employee_type']['code'] ?? 'management',
+                            'gender' => $extEmp['gender'] ?? 'Male',
+                            'position' => $extEmp['position'] ?? null,
+                            'additional_position' => $extEmp['additional_position'] ?? null,
+                            'zkteco_uid' => $extEmp['zkteco_uid'] ?? null,
+                            'status' => $extEmp['status'] ?? 'Active',
+                        ]);
                     }
+                }
 
-                    foreach ($employees as &$emp) {
-                        $emp['unit_name'] = $unit->name;
-                        $emp['unit_id'] = $unit->id;
-                        $emp['unit_url'] = $baseUrl;
-                    }
+                $centralEmployees = CentralEmployee::with(['diplomas', 'linkedSchoolUnit'])
+                    ->whereIn('school_unit_id', $internalUnits->pluck('id'))
+                    ->orderBy('name')
+                    ->get();
 
-                    $result = array_merge($result, $employees);
-                } else {
-                    $status = $response instanceof \Illuminate\Http\Client\Response ? $response->status() : 'Error/Timeout';
-                    Log::error("Failed to fetch employees from unit {$unit->name}. Status: {$status}");
+                foreach ($centralEmployees as $ce) {
+                    $unitObj = $internalMap->get($ce->school_unit_id);
+                    $linkedData = ($ce->linked_school_unit_id && $ce->linked_employee_id)
+                        ? ($externalMap[$ce->linked_school_unit_id . '-' . $ce->linked_employee_id] ?? null)
+                        : null;
+                    $result[] = $ce->toHrdArray($unitObj, $linkedData);
                 }
             }
 
@@ -88,6 +172,16 @@ class SchoolUnitService
     }
 
     /**
+     * Get employees belonging to a single unit (supports both external & internal units).
+     */
+    public function getUnitEmployees(int|string $unitId, bool $onlyActive = false): array
+    {
+        return array_values(array_filter($this->getAllEmployees($onlyActive), function ($emp) use ($unitId) {
+            return (string) ($emp['unit_id'] ?? '') === (string) $unitId;
+        }));
+    }
+
+    /**
      * Deprecated: Use getAllEmployees() instead.
      */
     public function getSdEmployees(): array
@@ -105,7 +199,7 @@ class SchoolUnitService
         $cacheTime = $isToday ? 60 : 86400; // 1 minute for today, 24 hours for past dates
 
         return \Illuminate\Support\Facades\Cache::remember($cacheKey, $cacheTime, function() use ($date) {
-            $activeUnits = SchoolUnit::where('is_active', true)->get();
+            $activeUnits = SchoolUnit::where('is_active', true)->external()->get();
             $allAttendances = [];
 
             if ($activeUnits->isEmpty()) {
@@ -160,7 +254,7 @@ class SchoolUnitService
         $cacheKey = 'hrd_picket_assignments_' . ($startDate ?: 'all') . '_' . ($endDate ?: 'all');
         
         return \Illuminate\Support\Facades\Cache::remember($cacheKey, 300, function() use ($startDate, $endDate) {
-            $activeUnits = SchoolUnit::where('is_active', true)->get();
+            $activeUnits = SchoolUnit::where('is_active', true)->external()->get();
             $picketData = [
                 'schedules' => [],
                 'swaps' => [],

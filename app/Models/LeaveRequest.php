@@ -83,6 +83,10 @@ class LeaveRequest extends Model
             return $baseUrl . '/storage/' . ltrim($attachment, '/');
         }
 
+        if ($unit && $unit->is_internal) {
+            return asset('storage/' . ltrim($attachment, '/'));
+        }
+
         return $attachment;
     }
 }

@@ -1,18 +1,22 @@
 <?php
 
 namespace App\Http\Controllers;
-use App\Models\SchoolUnit;
-use App\Services\SchoolUnitService;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
-use App\Models\ZktecoDevice;
+
 use App\Models\AdmsCommand;
+use App\Models\CentralEmployee;
+use App\Models\CentralEmployeeDiploma;
 use App\Models\EmployeeDeviceMapping;
-use Illuminate\Support\Arr;
+use App\Models\SchoolUnit;
+use App\Models\ZktecoDevice;
+use App\Services\SchoolUnitService;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
-use PhpOffice\PhpSpreadsheet\IOFactory;
-use Barryvdh\DomPDF\Facade\Pdf;
 
 class EmployeeController extends Controller
 {
@@ -63,11 +67,15 @@ class EmployeeController extends Controller
             });
         }
 
-        // Apply unit filter
+        // Apply unit filter (di "Semua Unit", sembunyikan baris tautan unit agar tidak tampil ganda)
         $unit = $request->query('unit');
         if (!empty($unit)) {
             $employeesCollection = $employeesCollection->filter(function ($emp) use ($unit) {
                 return ($emp['unit_id'] ?? '') == $unit;
+            });
+        } else {
+            $employeesCollection = $employeesCollection->filter(function ($emp) {
+                return empty($emp['is_linked_unit_employee']);
             });
         }
 
@@ -173,6 +181,10 @@ class EmployeeController extends Controller
             if ($unitModel) {
                 $unitName = $unitModel->name;
             }
+        } else {
+            $employeesCollection = $employeesCollection->filter(function ($emp) {
+                return empty($emp['is_linked_unit_employee']);
+            });
         }
 
         $position = $request->query('position');
@@ -319,6 +331,10 @@ class EmployeeController extends Controller
             if ($unitModel) {
                 $unitName = $unitModel->name;
             }
+        } else {
+            $employeesCollection = $employeesCollection->filter(function ($emp) {
+                return empty($emp['is_linked_unit_employee']);
+            });
         }
 
         $position = $request->query('position');
@@ -381,7 +397,24 @@ class EmployeeController extends Controller
     public function generateUid($unitId)
     {
         $unit = SchoolUnit::findOrFail($unitId);
-        
+
+        if (!$unit->isExternal()) {
+            $prefix = 4000;
+            $maxUid = $prefix;
+            foreach (CentralEmployee::whereNotNull('zkteco_uid')->pluck('zkteco_uid') as $rawUid) {
+                $uid = intval($rawUid);
+                if ($uid >= $prefix && $uid < ($prefix + 1000) && $uid > $maxUid) {
+                    $maxUid = $uid;
+                }
+            }
+            $nextUid = $maxUid === $prefix ? $prefix + 1 : $maxUid + 1;
+
+            return response()->json([
+                'status' => 'success',
+                'next_uid' => $nextUid,
+            ]);
+        }
+
         $unitNameLower = strtolower($unit->name);
         $prefix = 1000;
         if (str_contains($unitNameLower, 'paud')) {
@@ -422,10 +455,23 @@ class EmployeeController extends Controller
     }
 
     /**
-     * Store a newly created employee in the unit's database.
+     * Store a newly created employee in the unit's database (or central DB for PIMPINAN).
      */
     public function store(Request $request)
     {
+        $request->validate([
+            'school_unit_id' => 'required|exists:school_units,id',
+        ], [
+            'school_unit_id.required' => 'Unit sekolah tujuan wajib dipilih.',
+            'school_unit_id.exists' => 'Unit sekolah tujuan tidak valid.',
+        ]);
+
+        $unit = SchoolUnit::findOrFail($request->input('school_unit_id'));
+
+        if (!$unit->isExternal()) {
+            return $this->storeInternalEmployee($request, $unit);
+        }
+
         $messages = [
             'school_unit_id.required' => 'Unit sekolah tujuan wajib dipilih.',
             'school_unit_id.exists' => 'Unit sekolah tujuan tidak valid.',
@@ -438,7 +484,7 @@ class EmployeeController extends Controller
             'status.required' => 'Status keaktifan wajib dipilih.',
         ];
 
-                $request->validate([
+        $request->validate([
             'school_unit_id' => 'required|exists:school_units,id',
             'employee_type_code' => 'required|string',
             'front_title' => 'nullable|string|max:50',
@@ -474,8 +520,6 @@ class EmployeeController extends Controller
             'zkteco_device_ids.*' => 'exists:zkteco_devices,id',
         ], $messages);
 
-        $unit = SchoolUnit::findOrFail($request->input('school_unit_id'));
-
         // Prepare request body for the unit API (determine unit dynamically)
         $unitNameLower = strtolower($unit->name);
         if (str_contains($unitNameLower, 'paud')) {
@@ -488,7 +532,7 @@ class EmployeeController extends Controller
             $unitCode = 'sd';
         }
 
-                $apiData = $request->only([
+        $apiData = $request->only([
             'front_title', 'back_title', 'employee_type_code', 'name', 'email', 'gender', 'birth_place', 'birth_date',
             'nik', 'niy', 'nuptk', 'no_ukg', 'nrg', 'pangkat_golongan', 'last_education', 'major',
             'position', 'additional_position', 'task_start_date', 'employment_status',
@@ -514,29 +558,12 @@ class EmployeeController extends Controller
         $response = $req->post(rtrim($unit->api_url, '/') . '/employees', $apiData);
 
         if ($response->successful()) {
-            \Illuminate\Support\Facades\Cache::forget('sd_employees_all');
-            \Illuminate\Support\Facades\Cache::forget('hrd_employees_all');
-            // If zkteco_uid is provided, queue ADMS commands for selected devices
-            $zkteco_uid = $request->input('zkteco_uid');
-            $device_ids = $request->input('zkteco_device_ids', []);
-            if (!empty($zkteco_uid)) {
-                // Update mapping memori sinkronisasi
-                EmployeeDeviceMapping::where('zkteco_uid', $zkteco_uid)->delete();
-                
-                if (!empty($device_ids)) {
-                    foreach ($device_ids as $deviceId) {
-                        EmployeeDeviceMapping::create([
-                            'zkteco_uid' => $zkteco_uid,
-                            'zkteco_device_id' => $deviceId
-                        ]);
-                        
-                        AdmsCommand::create([
-                            'zkteco_device_id' => $deviceId,
-                            'command_string' => "DATA UPDATE USERINFO PIN={$zkteco_uid}\tName={$apiData['name']}"
-                        ]);
-                    }
-                }
-            }
+            $this->forgetEmployeeCaches();
+            $this->syncZktecoDevices(
+                $request->input('zkteco_uid'),
+                $apiData['name'],
+                $request->input('zkteco_device_ids', [])
+            );
 
             return redirect()->route('employees.index')
                 ->with('success', "Pegawai berhasil ditambahkan ke unit {$unit->name}.");
@@ -562,23 +589,37 @@ class EmployeeController extends Controller
     {
         $unit = SchoolUnit::findOrFail($unitId);
 
-        // Fetch all employees from the unit and find the specific one
-        $response = Http::timeout(5)->withHeaders([
-            'X-API-TOKEN' => $unit->api_token,
-            'Accept' => 'application/json',
-        ])->get(rtrim($unit->api_url, '/') . '/employees');
+        if (!$unit->isExternal()) {
+            $central = CentralEmployee::where('school_unit_id', $unitId)
+                ->with(['diplomas', 'linkedSchoolUnit'])
+                ->findOrFail($id);
 
-        if (!$response->successful()) {
-            return redirect()->route('employees.index')
-                ->withErrors(['error' => "Gagal terhubung ke API unit {$unit->name}."]);
-        }
+            $linkedEmp = null;
+            if ($central->isLinkedUnitEmployee()) {
+                $unitEmps = $this->service->getUnitEmployees($central->linked_school_unit_id);
+                $linkedEmp = collect($unitEmps)->firstWhere('id', (int) $central->linked_employee_id);
+            }
 
-        $employees = $response->json('data') ?? [];
-        $employee = collect($employees)->firstWhere('id', $id);
+            $employee = $central->toHrdArray($unit, $linkedEmp);
+        } else {
+            // Fetch all employees from the unit and find the specific one
+            $response = Http::timeout(5)->withHeaders([
+                'X-API-TOKEN' => $unit->api_token,
+                'Accept' => 'application/json',
+            ])->get(rtrim($unit->api_url, '/') . '/employees');
 
-        if (!$employee) {
-            return redirect()->route('employees.index')
-                ->withErrors(['error' => 'Pegawai tidak ditemukan pada unit sekolah terkait.']);
+            if (!$response->successful()) {
+                return redirect()->route('employees.index')
+                    ->withErrors(['error' => "Gagal terhubung ke API unit {$unit->name}."]);
+            }
+
+            $employees = $response->json('data') ?? [];
+            $employee = collect($employees)->firstWhere('id', $id);
+
+            if (!$employee) {
+                return redirect()->route('employees.index')
+                    ->withErrors(['error' => 'Pegawai tidak ditemukan pada unit sekolah terkait.']);
+            }
         }
 
         $units = SchoolUnit::where('is_active', true)->get();
@@ -595,10 +636,15 @@ class EmployeeController extends Controller
     }
 
     /**
-     * Update the specified employee in the unit's database.
+     * Update the specified employee in the unit's database (or central DB for PIMPINAN).
      */
     public function update(Request $request, $unitId, $id)
     {
+        $unit = SchoolUnit::findOrFail($unitId);
+        if (!$unit->isExternal()) {
+            return $this->updateInternalEmployee($request, $unit, (int) $id);
+        }
+
         $messages = [
             'name.required' => 'Nama lengkap wajib diisi.',
             'email.required' => 'Alamat email wajib diisi.',
@@ -644,7 +690,6 @@ class EmployeeController extends Controller
             'zkteco_device_ids.*' => 'exists:zkteco_devices,id',
         ], $messages);
 
-        $unit = SchoolUnit::findOrFail($unitId);
         $unitNameLower = strtolower($unit->name);
         if (str_contains($unitNameLower, 'paud')) {
             $unitCode = 'paud';
@@ -733,6 +778,45 @@ class EmployeeController extends Controller
     public function destroy(Request $request, $unitId, $id)
     {
         $unit = SchoolUnit::findOrFail($unitId);
+
+        if (!$unit->isExternal()) {
+            $central = CentralEmployee::where('school_unit_id', $unitId)->with('diplomas')->findOrFail($id);
+
+            if (!$central->isLinkedUnitEmployee()) {
+                $uid = $central->zkteco_uid ?: $request->input('zkteco_uid');
+                if ($uid) {
+                    $mappings = EmployeeDeviceMapping::where('zkteco_uid', $uid)->get();
+                    foreach ($mappings as $mapping) {
+                        AdmsCommand::create([
+                            'zkteco_device_id' => $mapping->zkteco_device_id,
+                            'command_string' => "DATA DELETE USERINFO PIN={$uid}",
+                        ]);
+                    }
+                    EmployeeDeviceMapping::where('zkteco_uid', $uid)->delete();
+                }
+
+                if ($central->photo && Storage::disk('public')->exists($central->photo)) {
+                    Storage::disk('public')->delete($central->photo);
+                }
+
+                foreach ($central->diplomas as $diploma) {
+                    if ($diploma->file_path && Storage::disk('public')->exists($diploma->file_path)) {
+                        Storage::disk('public')->delete($diploma->file_path);
+                    }
+                }
+            }
+
+            if ($central->isLinkedUnitEmployee()) {
+                $central->delete();
+            } else {
+                $central->forceDelete();
+            }
+            $this->forgetEmployeeCaches();
+
+            return redirect()->back()
+                ->with('success', "Pegawai berhasil dihapus dari unit {$unit->name}.");
+        }
+
         $zkteco_uid = $request->input('zkteco_uid');
 
         // Call the unit's API to delete the employee
@@ -859,6 +943,7 @@ class EmployeeController extends Controller
             $unitCode = strtolower(trim($row[5] ?? ''));
             $unit = $activeUnits->first(function ($u) use ($unitCode) {
                 $name = strtolower($u->name);
+                if ($unitCode === 'pimpinan' && (!$u->isExternal() || str_contains($name, 'pimpinan'))) return true;
                 if ($unitCode === 'paud' && str_contains($name, 'paud')) return true;
                 if ($unitCode === 'sd' && str_contains($name, 'sd')) return true;
                 if ($unitCode === 'smp' && str_contains($name, 'smp')) return true;
@@ -922,6 +1007,43 @@ class EmployeeController extends Controller
                 'status' => $status,
             ];
 
+            if (!$unit->isExternal()) {
+                CentralEmployee::create([
+                    'school_unit_id' => $unit->id,
+                    'front_title' => $apiData['front_title'],
+                    'name' => $apiData['name'],
+                    'back_title' => $apiData['back_title'],
+                    'email' => $apiData['email'],
+                    'employee_type_code' => $apiData['employee_type_code'] ?: 'management',
+                    'gender' => $apiData['gender'],
+                    'birth_place' => $apiData['birth_place'],
+                    'birth_date' => $apiData['birth_date'],
+                    'nik' => $apiData['nik'],
+                    'niy' => $apiData['niy'],
+                    'nuptk' => $apiData['nuptk'],
+                    'no_ukg' => $apiData['no_ukg'],
+                    'nrg' => $apiData['nrg'],
+                    'pangkat_golongan' => $apiData['pangkat_golongan'],
+                    'last_education' => $apiData['last_education'],
+                    'major' => $apiData['major'],
+                    'position' => $apiData['position'],
+                    'additional_position' => $apiData['additional_position'],
+                    'task_start_date' => $apiData['task_start_date'],
+                    'employment_status' => $apiData['employment_status'],
+                    'appointment_date' => $apiData['appointment_date'],
+                    'last_sk_date' => $apiData['last_sk_date'],
+                    'last_sk_number' => $apiData['last_sk_number'],
+                    'work_period' => $apiData['work_period'],
+                    'address' => $apiData['address'],
+                    'phone' => $apiData['phone'],
+                    'notes' => $apiData['notes'],
+                    'zkteco_uid' => $apiData['zkteco_uid'],
+                    'status' => $apiData['status'],
+                ]);
+                $importedCount++;
+                continue;
+            }
+
             $req = Http::timeout(5)->withHeaders([
                 'X-API-TOKEN' => $unit->api_token,
                 'Accept' => 'application/json',
@@ -966,6 +1088,15 @@ class EmployeeController extends Controller
     public function getEmployeeTypes($id)
     {
         $unit = SchoolUnit::findOrFail($id);
+
+        if (!$unit->isExternal()) {
+            return response()->json([
+                ['code' => 'management', 'name' => 'Manajemen / Pimpinan'],
+                ['code' => 'teacher', 'name' => 'Guru'],
+                ['code' => 'employee', 'name' => 'Staf / Karyawan'],
+            ]);
+        }
+
         try {
             $response = Http::timeout(3)->withHeaders([
                 'X-API-TOKEN' => $unit->api_token,
@@ -991,9 +1122,367 @@ class EmployeeController extends Controller
      */
     public function triggerSync(Request $request)
     {
-        \Illuminate\Support\Facades\Cache::forget('sd_employees_all');
-        \Illuminate\Support\Facades\Cache::forget('hrd_employees_all');
+        $this->forgetEmployeeCaches();
         return redirect()->back()->with('success', 'Cache data pegawai dibersihkan. Menarik ulang data pegawai dari seluruh unit sekolah secara instan.');
+    }
+
+    /**
+     * Tampilkan daftar arsip ijazah PDF pegawai dari seluruh unit + PIMPINAN.
+     */
+    public function diplomas(Request $request)
+    {
+        $schoolUnits = SchoolUnit::where('is_active', true)->orderBy('name')->get();
+        $rawEmployees = $this->service->getAllEmployees();
+        $collection = collect($rawEmployees);
+
+        if ($request->filled('unit')) {
+            $unitId = $request->query('unit');
+            $collection = $collection->filter(fn ($emp) => (string) ($emp['unit_id'] ?? '') === (string) $unitId);
+        } else {
+            $collection = $collection->filter(fn ($emp) => empty($emp['is_linked_unit_employee']));
+        }
+
+        if ($request->filled('search')) {
+            $search = strtolower($request->query('search'));
+            $collection = $collection->filter(function ($emp) use ($search) {
+                return str_contains(strtolower($emp['name'] ?? ''), $search)
+                    || str_contains(strtolower($emp['niy'] ?? ''), $search)
+                    || str_contains(strtolower($emp['position'] ?? ''), $search);
+            });
+        }
+
+        $levels = CentralEmployeeDiploma::LEVELS;
+
+        return view('employees.diplomas', [
+            'employees' => $collection->sortBy('name')->values(),
+            'schoolUnits' => $schoolUnits,
+            'levels' => $levels,
+        ]);
+    }
+
+    /**
+     * Download atau pratinjau file PDF ijazah pegawai (internal central atau proxy unit).
+     */
+    public function downloadDiploma(Request $request, $unitId, $diplomaId)
+    {
+        $unit = SchoolUnit::findOrFail($unitId);
+        $inline = $request->boolean('preview');
+
+        if (!$unit->isExternal()) {
+            $diploma = CentralEmployeeDiploma::with('centralEmployee')->findOrFail($diplomaId);
+            if (!Storage::disk('public')->exists($diploma->file_path)) {
+                abort(404, 'File ijazah tidak ditemukan di server.');
+            }
+
+            $filename = $diploma->original_filename ?: ('ijazah_' . $diploma->level . '.pdf');
+            if ($inline) {
+                return response()->file(Storage::disk('public')->path($diploma->file_path), [
+                    'Content-Type' => 'application/pdf',
+                    'Content-Disposition' => 'inline; filename="' . $filename . '"',
+                ]);
+            }
+
+            return Storage::disk('public')->download($diploma->file_path, $filename);
+        }
+
+        try {
+            $response = Http::timeout(10)->withHeaders([
+                'X-API-TOKEN' => $unit->api_token,
+            ])->get(rtrim($unit->api_url, '/') . '/diplomas/' . $diplomaId . '/download');
+
+            if (!$response->successful()) {
+                abort($response->status(), 'Gagal mengambil file ijazah dari unit.');
+            }
+
+            $disposition = $inline ? 'inline' : 'attachment';
+            $filename = 'ijazah_' . $diplomaId . '.pdf';
+
+            return response($response->body(), 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => $disposition . '; filename="' . $filename . '"',
+            ]);
+        } catch (\Exception $e) {
+            abort(502, 'Gagal terhubung ke server unit sekolah.');
+        }
+    }
+
+    /**
+     * Unggah / perbarui ijazah PDF untuk pegawai pusat (CentralEmployee) oleh HRD.
+     */
+    public function storeCentralDiploma(Request $request, $centralEmployeeId)
+    {
+        $central = CentralEmployee::findOrFail($centralEmployeeId);
+        $validated = $request->validate([
+            'level' => 'required|in:' . implode(',', array_keys(CentralEmployeeDiploma::LEVELS)),
+            'institution_name' => 'nullable|string|max:255',
+            'graduation_year' => 'nullable|string|max:10',
+            'diploma_number' => 'nullable|string|max:255',
+            'file' => 'required|file|mimes:pdf|mimetypes:application/pdf|max:5120',
+        ], [
+            'file.mimes' => 'File ijazah wajib berformat PDF.',
+            'file.mimetypes' => 'File ijazah wajib berformat PDF.',
+            'file.max' => 'Ukuran file ijazah maksimal 5 MB.',
+        ]);
+
+        $file = $request->file('file');
+        $existing = CentralEmployeeDiploma::where('central_employee_id', $central->id)
+            ->where('level', $validated['level'])
+            ->first();
+
+        if ($existing && $existing->file_path && Storage::disk('public')->exists($existing->file_path)) {
+            Storage::disk('public')->delete($existing->file_path);
+        }
+
+        $filename = $validated['level'] . '_' . time() . '.pdf';
+        $path = $file->storeAs('central-diplomas/' . $central->id, $filename, 'public');
+
+        CentralEmployeeDiploma::updateOrCreate(
+            ['central_employee_id' => $central->id, 'level' => $validated['level']],
+            [
+                'institution_name' => $validated['institution_name'] ?? null,
+                'graduation_year' => $validated['graduation_year'] ?? null,
+                'diploma_number' => $validated['diploma_number'] ?? null,
+                'file_path' => $path,
+                'original_filename' => $file->getClientOriginalName(),
+                'file_size' => $file->getSize(),
+                'uploaded_at' => now(),
+            ]
+        );
+
+        $this->forgetEmployeeCaches();
+
+        return redirect()->back()->with('success', 'Ijazah PDF jenjang ' . strtoupper($validated['level']) . ' berhasil diunggah.');
+    }
+
+    /**
+     * Hapus ijazah PDF milik pegawai pusat.
+     */
+    public function destroyCentralDiploma($diplomaId)
+    {
+        $diploma = CentralEmployeeDiploma::findOrFail($diplomaId);
+        if ($diploma->file_path && Storage::disk('public')->exists($diploma->file_path)) {
+            Storage::disk('public')->delete($diploma->file_path);
+        }
+        $diploma->delete();
+        $this->forgetEmployeeCaches();
+
+        return redirect()->back()->with('success', 'Berkas ijazah PDF berhasil dihapus.');
+    }
+
+    protected function storeInternalEmployee(Request $request, SchoolUnit $unit)
+    {
+        if ($request->input('pimpinan_mode') === 'linked') {
+            $validated = $request->validate([
+                'linked_school_unit_id' => 'required|exists:school_units,id',
+                'linked_employee_id' => 'required|integer',
+                'position' => 'nullable|string|max:255',
+                'additional_position' => 'nullable|string|max:255',
+                'notes' => 'nullable|string',
+                'status' => 'nullable|in:Active,Leave,Inactive',
+            ], [
+                'linked_school_unit_id.required' => 'Unit asal pegawai wajib dipilih.',
+                'linked_employee_id.required' => 'Pegawai unit yang ditautkan wajib dipilih.',
+            ]);
+
+            $sourceUnit = SchoolUnit::findOrFail($validated['linked_school_unit_id']);
+            if (!$sourceUnit->isExternal()) {
+                return redirect()->back()->withInput()->withErrors(['linked_school_unit_id' => 'Unit asal harus unit sekolah eksternal (PAUD/SD/SMP).']);
+            }
+
+            $existing = CentralEmployee::withTrashed()
+                ->where('school_unit_id', $unit->id)
+                ->where('linked_school_unit_id', $sourceUnit->id)
+                ->where('linked_employee_id', $validated['linked_employee_id'])
+                ->first();
+
+            if ($existing && !$existing->trashed()) {
+                return redirect()->back()->withInput()->withErrors(['linked_employee_id' => 'Pegawai unit tersebut sudah ditautkan di unit PIMPINAN.']);
+            }
+
+            $sourceEmp = collect($this->service->getUnitEmployees($sourceUnit->id))
+                ->firstWhere('id', (int) $validated['linked_employee_id']);
+
+            if (!$sourceEmp) {
+                return redirect()->back()->withInput()->withErrors(['linked_employee_id' => 'Data pegawai tidak ditemukan di unit asal.']);
+            }
+
+            $payload = [
+                'school_unit_id' => $unit->id,
+                'linked_school_unit_id' => $sourceUnit->id,
+                'linked_employee_id' => (int) $validated['linked_employee_id'],
+                'name' => $sourceEmp['raw_name'] ?? $sourceEmp['name'],
+                'email' => $sourceEmp['email'] ?? null,
+                'employee_type_code' => $sourceEmp['employee_type']['code'] ?? 'management',
+                'gender' => $sourceEmp['gender'] ?? 'Male',
+                'position' => ($validated['position'] ?? null) ?: ($sourceEmp['position'] ?? null),
+                'additional_position' => $validated['additional_position'] ?? ($sourceEmp['additional_position'] ?? null),
+                'notes' => $validated['notes'] ?? null,
+                'zkteco_uid' => $sourceEmp['zkteco_uid'] ?? null,
+                'status' => $validated['status'] ?? ($sourceEmp['status'] ?? 'Active'),
+            ];
+
+            if ($existing) {
+                $existing->restore();
+                $existing->update($payload);
+            } else {
+                // getUnitEmployees() di atas dapat memicu auto-sync Pimpinan saat cache kosong; hindari duplikasi baris.
+                $autoSynced = CentralEmployee::withTrashed()
+                    ->where('school_unit_id', $unit->id)
+                    ->where('linked_school_unit_id', $sourceUnit->id)
+                    ->where('linked_employee_id', $validated['linked_employee_id'])
+                    ->first();
+
+                if ($autoSynced) {
+                    $autoSynced->restore();
+                    $autoSynced->update($payload);
+                } else {
+                    CentralEmployee::create($payload);
+                }
+            }
+
+            $this->forgetEmployeeCaches();
+
+            return redirect()->route('employees.index')
+                ->with('success', "Pegawai {$sourceEmp['name']} berhasil ditautkan ke unit {$unit->name} (tanpa data ganda).");
+        }
+
+        $validated = $this->validateCentralBiodata($request);
+        if ($request->hasFile('photo')) {
+            $validated['photo'] = $request->file('photo')->store('central-employees/photos', 'public');
+        }
+        $validated['school_unit_id'] = $unit->id;
+        $validated['gender'] = match (strtoupper((string) $validated['gender'])) {
+            'L', 'MALE' => 'Male',
+            'P', 'FEMALE' => 'Female',
+            default => 'Male',
+        };
+
+        $central = CentralEmployee::create($validated);
+        $this->forgetEmployeeCaches();
+        $this->syncZktecoDevices(
+            $validated['zkteco_uid'] ?? null,
+            $central->name,
+            $request->input('zkteco_device_ids', [])
+        );
+
+        return redirect()->route('employees.index')
+            ->with('success', "Pegawai pusat {$central->full_name} berhasil ditambahkan ke unit {$unit->name}.");
+    }
+
+    protected function updateInternalEmployee(Request $request, SchoolUnit $unit, int $id)
+    {
+        $central = CentralEmployee::where('school_unit_id', $unit->id)->findOrFail($id);
+
+        if ($central->isLinkedUnitEmployee()) {
+            $validated = $request->validate([
+                'position' => 'nullable|string|max:255',
+                'additional_position' => 'nullable|string|max:255',
+                'notes' => 'nullable|string',
+                'status' => 'required|in:Active,Leave,Inactive',
+            ]);
+
+            $central->update($validated);
+            $this->forgetEmployeeCaches();
+
+            return redirect()->back()
+                ->with('success', "Data tautan {$central->name} di unit {$unit->name} berhasil diperbarui.");
+        }
+
+        $validated = $this->validateCentralBiodata($request);
+        $validated['gender'] = match (strtoupper((string) $validated['gender'])) {
+            'L', 'MALE' => 'Male',
+            'P', 'FEMALE' => 'Female',
+            default => 'Male',
+        };
+
+        if ($request->hasFile('photo')) {
+            if ($central->photo && Storage::disk('public')->exists($central->photo)) {
+                Storage::disk('public')->delete($central->photo);
+            }
+            $validated['photo'] = $request->file('photo')->store('central-employees/photos', 'public');
+        } else {
+            unset($validated['photo']);
+        }
+
+        $central->update($validated);
+        $this->forgetEmployeeCaches();
+        $this->syncZktecoDevices(
+            $validated['zkteco_uid'] ?? null,
+            $central->name,
+            $request->input('zkteco_device_ids', [])
+        );
+
+        return redirect()->back()
+            ->with('success', "Data pegawai pusat berhasil diperbarui di unit {$unit->name}.");
+    }
+
+    protected function validateCentralBiodata(Request $request): array
+    {
+        return $request->validate([
+            'employee_type_code' => 'required|string|max:50',
+            'front_title' => 'nullable|string|max:50',
+            'name' => 'required|string|max:255',
+            'back_title' => 'nullable|string|max:50',
+            'email' => 'nullable|email|max:255',
+            'gender' => 'required|in:Male,Female,L,P',
+            'birth_place' => 'nullable|string|max:255',
+            'birth_date' => 'nullable|date',
+            'nik' => 'nullable|string|max:255',
+            'niy' => 'nullable|string|max:255',
+            'nuptk' => 'nullable|string|max:255',
+            'no_ukg' => 'nullable|string|max:255',
+            'nrg' => 'nullable|string|max:255',
+            'pangkat_golongan' => 'nullable|string|max:255',
+            'last_education' => 'nullable|string|max:255',
+            'major' => 'nullable|string|max:255',
+            'position' => 'nullable|string|max:255',
+            'additional_position' => 'nullable|string|max:255',
+            'task_start_date' => 'nullable|date',
+            'employment_status' => 'nullable|string|max:255',
+            'appointment_date' => 'nullable|date',
+            'last_sk_date' => 'nullable|date',
+            'last_sk_number' => 'nullable|string|max:255',
+            'work_period' => 'nullable|string|max:255',
+            'address' => 'nullable|string',
+            'phone' => 'nullable|string|max:255',
+            'notes' => 'nullable|string',
+            'zkteco_uid' => 'nullable|string|max:255',
+            'photo' => 'nullable|image|max:2048',
+            'status' => 'required|in:Active,Leave,Inactive',
+        ], [
+            'name.required' => 'Nama lengkap wajib diisi.',
+            'email.email' => 'Format alamat email tidak valid.',
+            'employee_type_code.required' => 'Tipe pegawai wajib dipilih.',
+            'gender.required' => 'Jenis kelamin wajib dipilih.',
+            'status.required' => 'Status keaktifan wajib dipilih.',
+        ]);
+    }
+
+    protected function syncZktecoDevices(?string $zktecoUid, string $name, array $deviceIds): void
+    {
+        if (empty($zktecoUid)) {
+            return;
+        }
+
+        EmployeeDeviceMapping::where('zkteco_uid', $zktecoUid)->delete();
+
+        foreach ($deviceIds as $deviceId) {
+            EmployeeDeviceMapping::create([
+                'zkteco_uid' => $zktecoUid,
+                'zkteco_device_id' => $deviceId,
+            ]);
+
+            AdmsCommand::create([
+                'zkteco_device_id' => $deviceId,
+                'command_string' => "DATA UPDATE USERINFO PIN={$zktecoUid}\tName={$name}",
+            ]);
+        }
+    }
+
+    protected function forgetEmployeeCaches(): void
+    {
+        Cache::forget('sd_employees_all');
+        Cache::forget('hrd_employees_all');
     }
 }
 

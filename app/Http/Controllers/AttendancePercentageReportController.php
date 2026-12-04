@@ -68,18 +68,17 @@ class AttendancePercentageReportController extends Controller
                 return strcmp($a['name'] ?? '', $b['name'] ?? '');
             })
             ->values();
+        $allEmployeesCollection = \App\Support\AttendanceEmployeeHelper::prepareCollection($allEmployeesCollection);
 
-        $uids = $allEmployeesCollection->pluck('zkteco_uid')->filter()->toArray();
+        $uids = $allEmployeesCollection->pluck('effective_uid')->filter()->toArray();
         $employeeIds = $allEmployeesCollection->pluck('id')->filter()->toArray();
 
-        // Pre-fetch Attendance Logs for this month
-        $attendanceLogs = AttendanceLog::whereIn('uid', $uids)
-            ->whereBetween('timestamp', [$startDate->format('Y-m-d 00:00:00'), $endDate->format('Y-m-d 23:59:59')])
-            ->orderBy('timestamp', 'asc')
-            ->get()
-            ->groupBy(function($log) {
-                return $log->uid . '_' . Carbon::parse($log->timestamp)->format('Y-m-d');
-            });
+        // Pre-fetch Attendance Logs for this month (machine + app)
+        $attendanceLogs = \App\Support\AttendanceEmployeeHelper::mapDailyLogsByEffectiveUid(
+            $allEmployeesCollection,
+            $startDate->format('Y-m-d 00:00:00'),
+            $endDate->format('Y-m-d 23:59:59')
+        );
 
         // Pre-fetch Assigned Shifts
         $assignedShifts = EmployeeWorkingShift::with(['workingShift.details'])
@@ -190,7 +189,7 @@ class AttendancePercentageReportController extends Controller
         $allReports = [];
 
         foreach ($allEmployeesCollection as $emp) {
-            $uid = $emp['zkteco_uid'] ?? null;
+            $uid = $emp['effective_uid'] ?? $emp['zkteco_uid'] ?? null;
             $empId = $emp['id'] ?? null;
             $unit = $emp['unit_id'] ?? null;
 

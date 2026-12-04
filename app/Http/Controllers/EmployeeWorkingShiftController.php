@@ -248,6 +248,9 @@ class EmployeeWorkingShiftController extends Controller
 
         $neglectedEmployees = [];
         foreach ($employees as $emp) {
+            if (!empty($emp['is_linked_unit_employee'])) {
+                continue;
+            }
             $key = $emp['unit_id'] . '-' . $emp['id'];
             $hasActiveToday = isset($activeAssignments[$key]);
             $hasRosterThisMonth = isset($rosterAssignments[$key]);
@@ -445,27 +448,15 @@ class EmployeeWorkingShiftController extends Controller
         }
 
         try {
-            $response = Http::withHeaders([
-                'X-API-TOKEN' => $unit->api_token,
-                'Accept' => 'application/json',
-            ])->timeout(5)->get(rtrim($unit->api_url, '/') . '/employees');
+            $employees = array_values(array_filter(
+                $this->unitService->getUnitEmployees($unitId, true),
+                fn ($e) => empty($e['is_linked_unit_employee'])
+            ));
 
-            if ($response->successful()) {
-                $employees = $response->json('data') ?? [];
-                
-                // Exclude only inactive employees (keep Active and Leave/Cuti)
-                $employees = array_values(array_filter($employees, function ($emp) {
-                    if (!isset($emp['status']) || $emp['status'] === null || $emp['status'] === '') {
-                        return true;
-                    }
-                    $status = strtolower(trim((string)$emp['status']));
-                    return !in_array($status, ['inactive', 'nonaktif', '0', 'false']);
-                }));
-                
-                $month = $request->query('month');
-                $year = $request->query('year');
-                
-                if ($month && $year) {
+            $month = $request->query('month');
+            $year = $request->query('year');
+
+            if ($month && $year) {
                     $firstDay = \Carbon\Carbon::create($year, $month, 1)->startOfDay();
                     $lastDay = $firstDay->copy()->endOfMonth();
                     $empIds = collect($employees)->pluck('id')->toArray();
@@ -493,7 +484,6 @@ class EmployeeWorkingShiftController extends Controller
                 }
                 
                 return response()->json($employees);
-            }
         } catch (\Exception $e) {
             Log::error("Failed to fetch employees for unit {$unitId}: " . $e->getMessage());
         }
@@ -620,7 +610,7 @@ class EmployeeWorkingShiftController extends Controller
     private function syncSchedulesToUnit($unitId)
     {
         $unit = SchoolUnit::find($unitId);
-        if (!$unit) {
+        if (!$unit || !$unit->isExternal()) {
             return;
         }
 
@@ -982,23 +972,12 @@ class EmployeeWorkingShiftController extends Controller
                 $conflictRosterName = $conflict->roster_name;
                 
                 $conflictEmpName = 'Pegawai';
-                $unit = \App\Models\SchoolUnit::find($unitId);
-                if ($unit) {
-                    try {
-                        $resp = \Illuminate\Support\Facades\Http::withHeaders([
-                            'X-API-TOKEN' => $unit->api_token,
-                            'Accept' => 'application/json',
-                        ])->timeout(5)->get(rtrim($unit->api_url, '/') . '/employees');
-                        if ($resp->successful()) {
-                            $rawEmployees = $resp->json('data') ?? [];
-                            foreach ($rawEmployees as $emp) {
-                                if ($emp['id'] == $conflictEmpId) {
-                                    $conflictEmpName = $emp['name'];
-                                    break;
-                                }
-                            }
-                        }
-                    } catch (\Exception $e) {}
+                $rawEmployees = $this->unitService->getUnitEmployees($unitId);
+                foreach ($rawEmployees as $emp) {
+                    if ($emp['id'] == $conflictEmpId) {
+                        $conflictEmpName = $emp['name'];
+                        break;
+                    }
                 }
                 
                 return back()->with('error', "Gagal menyimpan roster: {$conflictEmpName} sudah terdaftar pada Roster \"{$conflictRosterName}\" di bulan ini. Silakan keluarkan pegawai dari roster aktif tersebut terlebih dahulu.");
@@ -1501,7 +1480,7 @@ class EmployeeWorkingShiftController extends Controller
             $this->syncSchedulesToUnit($unitId);
             $msg = 'Sinkronisasi jadwal roster ke unit sekolah berhasil dipicu.';
         } else {
-            $units = SchoolUnit::where('is_active', true)->get();
+            $units = SchoolUnit::where('is_active', true)->external()->get();
             foreach ($units as $unit) {
                 $this->syncSchedulesToUnit($unit->id);
             }

@@ -62,14 +62,16 @@ class AttendanceLogController extends Controller
                 return $unitCompare;
             }
             return strcmp($a['name'] ?? '', $b['name'] ?? '');
-        })->values();
+        });
+        $employeesCollection = \App\Support\AttendanceEmployeeHelper::prepareCollection($employeesCollection, $unitId);
 
         return $this->generateReportsDataForCollection($startDate, $endDate, $employeesCollection);
     }
 
     private function generateReportsDataForCollection($startDate, $endDate, $employeesCollection)
     {
-        $uids = $employeesCollection->pluck('zkteco_uid')->filter()->toArray();
+        $employeesCollection = \App\Support\AttendanceEmployeeHelper::prepareCollection(collect($employeesCollection), 'preserve');
+        $uids = $employeesCollection->pluck('effective_uid')->filter()->toArray();
         $employeeIds = $employeesCollection->pluck('id')->filter()->toArray();
 
         $holidays = \App\Models\Holiday::all();
@@ -207,20 +209,12 @@ class AttendanceLogController extends Controller
             });
         }
 
-        // Fetch logs up to next day noon to catch night shift clock outs
-        $logsData = \App\Models\AttendanceLog::whereIn('uid', $uids)
-            ->whereBetween('timestamp', [
-                $startDate->format('Y-m-d 00:00:00'),
-                $endDate->copy()->addDay()->format('Y-m-d 12:00:00')
-            ])->get();
-
-        $attendanceLogs = [];
-        foreach ($logsData as $log) {
-            $attendanceLogs[(string)$log->uid][] = $log->timestamp;
-        }
-        foreach ($attendanceLogs as &$ulogs) {
-            sort($ulogs);
-        }
+        // Fetch logs up to next day noon to catch night shift clock outs (machine + app)
+        $attendanceLogs = \App\Support\AttendanceEmployeeHelper::mapTimestampArraysByEffectiveUid(
+            $employeesCollection,
+            $startDate->format('Y-m-d 00:00:00'),
+            $endDate->copy()->addDay()->format('Y-m-d 12:00:00')
+        );
 
         return $this->processAttendanceReport(
             $startDate,
@@ -263,7 +257,7 @@ class AttendanceLogController extends Controller
         $lastDay = clone $endDate;
 
         foreach ($employeesCollection as $emp) {
-            $uid = $emp['zkteco_uid'] ?? null;
+            $uid = $emp['effective_uid'] ?? $emp['zkteco_uid'] ?? null;
             $empId = $emp['id'] ?? null;
             $unit = $emp['unit_id'] ?? null;
 
@@ -794,7 +788,8 @@ class AttendanceLogController extends Controller
                 return $unitCompare;
             }
             return strcmp($a['name'] ?? '', $b['name'] ?? '');
-        })->values();
+        });
+        $employeesCollection = \App\Support\AttendanceEmployeeHelper::prepareCollection($employeesCollection, $unitId);
         $total = $employeesCollection->count();
 
         // 2. Paginate employees list first

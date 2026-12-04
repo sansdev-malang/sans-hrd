@@ -263,25 +263,17 @@ class PkgIntegrationApiController extends Controller
             });
         }
 
-        // Prepare logs
-        $logsData = \App\Models\AttendanceLog::whereBetween('timestamp', [
+        $preparedPkg = \App\Support\AttendanceEmployeeHelper::prepareCollection(collect($employees), $request->query('unit'));
+        $attendanceLogs = \App\Support\AttendanceEmployeeHelper::mapTimestampArraysByEffectiveUid(
+            $preparedPkg,
             $startDate->format('Y-m-d 00:00:00'),
             $endDate->copy()->addDay()->format('Y-m-d 12:00:00')
-        ])->get();
-
-        $attendanceLogs = [];
-        foreach ($logsData as $log) {
-            $attendanceLogs[(string)$log->uid][] = $log->timestamp;
-        }
-
-        foreach ($attendanceLogs as &$ulogs) {
-            sort($ulogs);
-        }
+        );
 
         $summaries = [];
 
-        foreach ($employees as $emp) {
-            $uid = $emp['zkteco_uid'] ?? null;
+        foreach ($preparedPkg as $emp) {
+            $uid = $emp['effective_uid'] ?? $emp['zkteco_uid'] ?? null;
             $empId = $emp['id'] ?? null;
             $unitId = $emp['unit_id'] ?? null;
 

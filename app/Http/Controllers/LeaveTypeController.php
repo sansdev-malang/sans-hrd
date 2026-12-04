@@ -140,7 +140,7 @@ class LeaveTypeController extends Controller
      */
     public function pullFromUnits()
     {
-        $units = SchoolUnit::where('is_active', true)->get();
+        $units = SchoolUnit::where('is_active', true)->external()->get();
         $importedCount = 0;
         $unitDataMap = [];
 
@@ -229,7 +229,7 @@ class LeaveTypeController extends Controller
      */
     protected function pushLeaveTypeToUnits(LeaveType $leaveType, string $action = 'save'): array
     {
-        $units = SchoolUnit::where('is_active', true)->get();
+        $units = SchoolUnit::where('is_active', true)->external()->get();
         $successCount = 0;
         $failedCount = 0;
 

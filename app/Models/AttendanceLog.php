@@ -12,6 +12,12 @@ class AttendanceLog extends Model
         'timestamp',
         'state',
         'type',
+        'source',
+        'school_unit_id',
+        'employee_id',
+        'user_id',
+        'check_type',
+        'notes',
         'local_name',
     ];
 

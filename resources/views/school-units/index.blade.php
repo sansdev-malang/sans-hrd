@@ -7,12 +7,14 @@
         editApiUrl: '',
         editApiToken: '',
         editIsActive: true,
+        editIsInternal: false,
         openEdit(unit) {
             this.editId = unit.id;
             this.editName = unit.name;
-            this.editApiUrl = unit.api_url;
-            this.editApiToken = unit.api_token;
+            this.editApiUrl = unit.api_url || '';
+            this.editApiToken = unit.api_token || '';
             this.editIsActive = !!unit.is_active;
+            this.editIsInternal = !!unit.is_internal;
             this.showEditModal = true;
         }
     }">
@@ -68,19 +70,26 @@
                         </div>
 
                         <div class="space-y-2 border-t border-slate-100 dark:border-slate-900 pt-3 text-xs">
-                            <div>
-                                <span class="block text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">REST Endpoint URL</span>
-                                <code class="block font-mono text-[11px] text-slate-700 dark:text-slate-300 break-all bg-slate-50 dark:bg-slate-900/50 p-1.5 rounded border border-slate-100 dark:border-slate-900 mt-0.5">{{ $unit->api_url }}</code>
-                            </div>
-                            <div>
-                                <span class="block text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Authentication Token</span>
-                                <div class="flex items-center gap-2 mt-0.5" x-data="{ showToken: false }">
-                                    <code class="font-mono text-[11px] text-slate-600 dark:text-slate-400" x-text="showToken ? '{{ $unit->api_token }}' : '••••••••••••••••'"></code>
-                                    <button @click="showToken = !showToken" type="button" class="text-slate-400 hover:text-slate-600 cursor-pointer">
-                                        <i :data-lucide="showToken ? 'eye-off' : 'eye'" class="w-3.5 h-3.5"></i>
-                                    </button>
+                            @if($unit->is_internal)
+                                <div>
+                                    <span class="block text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Tipe Unit</span>
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 font-semibold text-[11px] mt-1">Unit Internal Yayasan (Database Pusat)</span>
                                 </div>
-                            </div>
+                            @else
+                                <div>
+                                    <span class="block text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">REST Endpoint URL</span>
+                                    <code class="block font-mono text-[11px] text-slate-700 dark:text-slate-300 break-all bg-slate-50 dark:bg-slate-900/50 p-1.5 rounded border border-slate-100 dark:border-slate-900 mt-0.5">{{ $unit->api_url }}</code>
+                                </div>
+                                <div>
+                                    <span class="block text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Authentication Token</span>
+                                    <div class="flex items-center gap-2 mt-0.5" x-data="{ showToken: false }">
+                                        <code class="font-mono text-[11px] text-slate-600 dark:text-slate-400" x-text="showToken ? '{{ $unit->api_token }}' : '••••••••••••••••'"></code>
+                                        <button @click="showToken = !showToken" type="button" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                                            <i :data-lucide="showToken ? 'eye-off' : 'eye'" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            @endif
                         </div>
                     </div>
 
@@ -89,14 +98,16 @@
                             <i data-lucide="edit" class="w-3.5 h-3.5"></i>
                             Edit
                         </button>
-                        <form action="{{ route('school-units.destroy', $unit->id) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus unit sekolah ini?')">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="h-8 px-3 bg-rose-50 hover:bg-rose-100 dark:bg-rose-900/20 dark:hover:bg-rose-900/40 text-rose-700 dark:text-rose-400 text-xs font-semibold rounded-lg border border-rose-200/30 dark:border-rose-900/30 transition-all cursor-pointer flex items-center gap-1.5">
-                                <i data-lucide="trash" class="w-3.5 h-3.5"></i>
-                                Hapus
-                            </button>
-                        </form>
+                        @if(!$unit->is_internal)
+                            <form action="{{ route('school-units.destroy', $unit->id) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus unit sekolah ini?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="h-8 px-3 bg-rose-50 hover:bg-rose-100 dark:bg-rose-900/20 dark:hover:bg-rose-900/40 text-rose-700 dark:text-rose-400 text-xs font-semibold rounded-lg border border-rose-200/30 dark:border-rose-900/30 transition-all cursor-pointer flex items-center gap-1.5">
+                                    <i data-lucide="trash" class="w-3.5 h-3.5"></i>
+                                    Hapus
+                                </button>
+                            </form>
+                        @endif
                     </div>
                 </div>
             @empty
@@ -165,14 +176,14 @@
                         <input type="text" name="name" required x-model="editName"
                             class="w-full h-9 px-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-100 dark:focus:ring-slate-800">
                     </div>
-                    <div>
+                    <div x-show="!editIsInternal">
                         <label class="block text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Endpoint API URL</label>
-                        <input type="url" name="api_url" required x-model="editApiUrl"
+                        <input type="url" name="api_url" :required="!editIsInternal" x-model="editApiUrl"
                             class="w-full h-9 px-3 font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-100 dark:focus:ring-slate-800">
                     </div>
-                    <div>
+                    <div x-show="!editIsInternal">
                         <label class="block text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Token API Otentikasi</label>
-                        <input type="text" name="api_token" required x-model="editApiToken"
+                        <input type="text" name="api_token" :required="!editIsInternal" x-model="editApiToken"
                             class="w-full h-9 px-3 font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-100 dark:focus:ring-slate-800">
                     </div>
                     <div class="flex items-center gap-2">

@@ -199,7 +199,7 @@ class AnnouncementController extends Controller
      */
     private function syncAnnouncementToUnits(Announcement $announcement, $action = 'sync')
     {
-        $units = SchoolUnit::where('is_active', true)->get();
+        $units = SchoolUnit::where('is_active', true)->external()->get();
         $targetUnits = $announcement->target_units ?? [];
         $targetUnitIds = collect($targetUnits)->pluck('school_unit_id')->toArray();
 

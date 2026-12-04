@@ -78,8 +78,7 @@ class AttendanceBonusReportController extends Controller
                 return ($emp['unit_id'] ?? '') == $unitId;
             });
         }
-
-        // Apply position filter
+        $employeesCollection = \App\Support\AttendanceEmployeeHelper::prepareCollection($employeesCollection, $unitId);
         $position = $request->query('position');
         if (!empty($position)) {
             if (!$positions->contains($position)) {
@@ -153,7 +152,8 @@ class AttendanceBonusReportController extends Controller
                 return ($emp['unit_id'] ?? '') == $unitId;
             });
         }
-        
+        $employeesCollection = \App\Support\AttendanceEmployeeHelper::prepareCollection($employeesCollection, $unitId);
+
         // Apply position filter
         $position = $request->query('position');
         if (!empty($position)) {
@@ -302,7 +302,7 @@ class AttendanceBonusReportController extends Controller
     /**
      * Calculate Attendance Bonus Report data with shift window matching (handles cross-day night shifts).
      */
-    private function calculateBonusReportData(Carbon $startDate, Carbon $endDate, $employeesCollection, int $cutoffDate): array
+    public function calculateBonusReportData(Carbon $startDate, Carbon $endDate, $employeesCollection, int $cutoffDate): array
     {
         $startDateReq = $startDate->format('Y-m-d');
         $endDateReq = $endDate->format('Y-m-d');
@@ -325,25 +325,16 @@ class AttendanceBonusReportController extends Controller
             });
         }
 
+        $employeesCollection = \App\Support\AttendanceEmployeeHelper::prepareCollection(collect($employeesCollection), 'preserve');
         $employeeIds = $employeesCollection->pluck('id')->filter()->toArray();
-        $uids = $employeesCollection->pluck('zkteco_uid')->filter()->toArray();
+        $uids = $employeesCollection->pluck('effective_uid')->filter()->toArray();
 
-        // 1. Fetch Attendance Logs spanning -1 day 12:00 to +1 day 12:00 for cross-day / night shifts
-        $logsData = AttendanceLog::whereIn('uid', $uids)
-            ->whereBetween('timestamp', [
-                $startDate->copy()->subDay()->format('Y-m-d 12:00:00'),
-                $endDate->copy()->addDay()->format('Y-m-d 12:00:00')
-            ])
-            ->get(['uid', 'timestamp']);
-
-        $attendanceLogs = [];
-        foreach ($logsData as $log) {
-            $tsStr = $log->timestamp instanceof Carbon ? $log->timestamp->format('Y-m-d H:i:s') : (string) $log->timestamp;
-            $attendanceLogs[(string)$log->uid][] = $tsStr;
-        }
-        foreach ($attendanceLogs as &$uLogs) {
-            sort($uLogs);
-        }
+        // 1. Fetch Attendance Logs spanning -1 day 12:00 to +1 day 12:00 for cross-day / night shifts (machine + app)
+        $attendanceLogs = \App\Support\AttendanceEmployeeHelper::mapTimestampArraysByEffectiveUid(
+            $employeesCollection,
+            $startDate->copy()->subDay()->format('Y-m-d 12:00:00'),
+            $endDate->copy()->addDay()->format('Y-m-d 12:00:00')
+        );
         unset($uLogs);
 
         // 2. Pre-fetch Assigned Shifts
@@ -447,7 +438,7 @@ class AttendanceBonusReportController extends Controller
         $reports = [];
 
         foreach ($employeesCollection as $emp) {
-            $uid = $emp['zkteco_uid'] ?? null;
+            $uid = $emp['effective_uid'] ?? $emp['zkteco_uid'] ?? null;
             $empId = $emp['id'] ?? null;
             $unit = $emp['unit_id'] ?? null;
 

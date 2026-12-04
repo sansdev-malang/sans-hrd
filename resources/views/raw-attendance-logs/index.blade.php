@@ -150,7 +150,15 @@
                                 {{ $typeLabel }}
                             </td>
                             <td class="py-3 px-6">
-                                @if($log->device)
+                                @if($log->source === 'app')
+                                    <div class="flex items-center gap-2">
+                                        <div class="w-1.5 h-1.5 rounded-full bg-indigo-500"></div>
+                                        <span class="text-xs font-semibold text-indigo-700 dark:text-indigo-300">Aplikasi Portal</span>
+                                    </div>
+                                    @if(!empty($log->notes))
+                                        <div class="text-[10px] text-slate-400 mt-0.5 ml-3.5 truncate max-w-[180px]" title="{{ $log->notes }}">{{ $log->notes }}</div>
+                                    @endif
+                                @elseif($log->device)
                                     <div class="flex items-center gap-2">
                                         <div class="w-1.5 h-1.5 rounded-full {{ $log->device->is_online ? 'bg-emerald-500' : 'bg-rose-500' }}"></div>
                                         <span class="text-xs font-medium">{{ $log->device->name }}</span>

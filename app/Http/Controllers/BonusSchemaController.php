@@ -217,7 +217,7 @@ class BonusSchemaController extends Controller
      */
     private function syncBonusSchemasToUnits(): array
     {
-        $units = SchoolUnit::where('is_active', true)->get();
+        $units = SchoolUnit::where('is_active', true)->external()->get();
         $schemas = BonusSchema::with('tiers')->get()->map(function ($schema) {
             return [
                 'name' => $schema->name,

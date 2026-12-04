@@ -4,8 +4,23 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/', [DashboardController::class, 'index'])
+    ->middleware(['auth', 'role:hrd,pimpinan,kepala_sekolah,waka,manajemen'])
+    ->name('dashboard');
+
+Route::middleware(['auth', 'role:pimpinan,kepala_sekolah,waka,manajemen'])->prefix('pimpinan')->name('pimpinan.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\PimpinanPortalController::class, 'dashboard'])->name('dashboard');
+    Route::post('/check-in-out', [\App\Http\Controllers\PimpinanPortalController::class, 'checkInOut'])->name('check-in-out');
+    Route::get('/history', [\App\Http\Controllers\PimpinanPortalController::class, 'history'])->name('history');
+    Route::get('/leaves', [\App\Http\Controllers\PimpinanPortalController::class, 'leaves'])->name('leaves');
+    Route::post('/leaves', [\App\Http\Controllers\PimpinanPortalController::class, 'storeLeave'])->name('leaves.store');
+    Route::get('/profile', [\App\Http\Controllers\PimpinanPortalController::class, 'profile'])->name('profile');
+    Route::post('/profile/diplomas', [\App\Http\Controllers\PimpinanPortalController::class, 'storeDiploma'])->name('diplomas.store');
+    Route::get('/profile/diplomas/{unitId}/{diplomaId}/download', [\App\Http\Controllers\PimpinanPortalController::class, 'downloadDiploma'])->name('diplomas.download');
+    Route::delete('/profile/diplomas/{diplomaId}', [\App\Http\Controllers\PimpinanPortalController::class, 'destroyDiploma'])->name('diplomas.destroy');
+});
+
 Route::middleware(['auth', 'role:hrd'])->group(function () {
-    Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
     Route::resource('school-units', \App\Http\Controllers\SchoolUnitController::class);
 
     // Distributed Employee CRUD
@@ -14,6 +29,10 @@ Route::middleware(['auth', 'role:hrd'])->group(function () {
     Route::post('employees/import', [\App\Http\Controllers\EmployeeController::class, 'import'])->name('employees.import');
     Route::get('employees/export/excel', [\App\Http\Controllers\EmployeeController::class, 'exportExcel'])->name('employees.export.excel');
     Route::get('employees/export/pdf', [\App\Http\Controllers\EmployeeController::class, 'exportPdf'])->name('employees.export.pdf');
+    Route::get('employees/diplomas', [\App\Http\Controllers\EmployeeController::class, 'diplomas'])->name('employees.diplomas');
+    Route::get('employees/diplomas/{unitId}/{diplomaId}/download', [\App\Http\Controllers\EmployeeController::class, 'downloadDiploma'])->name('employees.diplomas.download');
+    Route::post('employees/diplomas/central/{centralEmployeeId}', [\App\Http\Controllers\EmployeeController::class, 'storeCentralDiploma'])->name('employees.diplomas.central.store');
+    Route::delete('employees/diplomas/central/{diplomaId}', [\App\Http\Controllers\EmployeeController::class, 'destroyCentralDiploma'])->name('employees.diplomas.central.destroy');
     Route::get('employees', [\App\Http\Controllers\EmployeeController::class, 'index'])->name('employees.index');
     Route::get('employees/create', [\App\Http\Controllers\EmployeeController::class, 'create'])->name('employees.create');
     Route::get('employees/generate-uid/{unitId}', [\App\Http\Controllers\EmployeeController::class, 'generateUid'])->name('employees.generate-uid');
@@ -195,6 +214,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/impersonate/{id}', [\App\Http\Controllers\ImpersonateController::class, 'enter'])->whereNumber('id')->name('impersonate.start');
     Route::match(['get', 'post'], '/impersonate/leave', [\App\Http\Controllers\ImpersonateController::class, 'leave'])->name('impersonate.leave');
 });
+
+Route::get('/sso/login', [\App\Http\Controllers\Auth\SsoController::class, 'login'])->name('sso.login');
 
 require __DIR__.'/auth.php';
 

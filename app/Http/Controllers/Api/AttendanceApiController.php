@@ -174,19 +174,14 @@ class AttendanceApiController extends Controller
             $unitPicketEffectiveDates[$su->id] = Setting::get('picket_effective_date_' . $su->id, $globalPicketEffectiveDate);
         }
 
-        // Fetch logs up to next day noon to catch night shift clock outs
-        $logsData = \App\Models\AttendanceLog::whereBetween('timestamp', [
+        $employeesCollection = \App\Support\AttendanceEmployeeHelper::prepareCollection(collect($employeesCollection), $request->query('unit'));
+
+        // Fetch logs up to next day noon to catch night shift clock outs (machine + app)
+        $attendanceLogs = \App\Support\AttendanceEmployeeHelper::mapTimestampArraysByEffectiveUid(
+            $employeesCollection,
             $startDate->format('Y-m-d 00:00:00'),
             $endDate->copy()->addDay()->format('Y-m-d 12:00:00')
-        ])->get();
-
-        $attendanceLogs = [];
-        foreach ($logsData as $log) {
-            $attendanceLogs[(string)$log->uid][] = $log->timestamp;
-        }
-        foreach ($attendanceLogs as &$ulogs) {
-            sort($ulogs);
-        }
+        );
 
         // Pre-fetch Bonus Schemas
         $allBonusSchemas = BonusSchema::with('tiers')->get()->keyBy('id');
@@ -211,7 +206,7 @@ class AttendanceApiController extends Controller
         $lastDay = clone $endDate;
 
         foreach ($employeesCollection as $emp) {
-            $uid = $emp['zkteco_uid'] ?? null;
+            $uid = $emp['effective_uid'] ?? $emp['zkteco_uid'] ?? null;
             $empId = $emp['id'] ?? null;
             $unit = $emp['unit_id'] ?? null;
 
@@ -703,28 +698,18 @@ class AttendanceApiController extends Controller
                 return str_contains($empUnit, strtolower($unitId)) || (string)($emp['unit_id'] ?? '') === (string)$unitId;
             });
         }
+        $employeesCollection = \App\Support\AttendanceEmployeeHelper::prepareCollection($employeesCollection, $unitId);
 
         // 4. Pre-fetch related data
-        $uids = $employeesCollection->pluck('zkteco_uid')->filter()->toArray();
+        $uids = $employeesCollection->pluck('effective_uid')->filter()->toArray();
         $employeeIds = $employeesCollection->pluck('id')->filter()->toArray();
 
-        // Pre-fetch Attendance Logs spanning -1 day 12:00 to +1 day 12:00 for cross-day / night shifts
-        $logsData = AttendanceLog::whereIn('uid', $uids)
-            ->whereBetween('timestamp', [
-                $startDate->copy()->subDay()->format('Y-m-d 12:00:00'),
-                $endDate->copy()->addDay()->format('Y-m-d 12:00:00')
-            ])
-            ->get(['uid', 'timestamp']);
-
-        $attendanceLogs = [];
-        foreach ($logsData as $log) {
-            $tsStr = $log->timestamp instanceof Carbon ? $log->timestamp->format('Y-m-d H:i:s') : (string) $log->timestamp;
-            $attendanceLogs[(string)$log->uid][] = $tsStr;
-        }
-        foreach ($attendanceLogs as &$uLogs) {
-            sort($uLogs);
-        }
-        unset($uLogs);
+        // Pre-fetch Attendance Logs spanning -1 day 12:00 to +1 day 12:00 for cross-day / night shifts (machine + app)
+        $attendanceLogs = \App\Support\AttendanceEmployeeHelper::mapTimestampArraysByEffectiveUid(
+            $employeesCollection,
+            $startDate->copy()->subDay()->format('Y-m-d 12:00:00'),
+            $endDate->copy()->addDay()->format('Y-m-d 12:00:00')
+        );
 
         // Pre-fetch Assigned Shifts
         $assignedShifts = EmployeeWorkingShift::with(['workingShift.details'])
@@ -838,7 +823,7 @@ class AttendanceApiController extends Controller
         $reports = [];
 
         foreach ($employeesCollection as $emp) {
-            $uid = $emp['zkteco_uid'] ?? null;
+            $uid = $emp['effective_uid'] ?? $emp['zkteco_uid'] ?? null;
             $empId = $emp['id'] ?? null;
             $unit = $emp['unit_id'] ?? null;
 
@@ -1321,23 +1306,22 @@ class AttendanceApiController extends Controller
             });
         }
 
-        $allEmployeesCollection = $employeesCollection
-            ->sort(function ($a, $b) {
+        $allEmployeesCollection = \App\Support\AttendanceEmployeeHelper::prepareCollection(
+            $employeesCollection->sort(function ($a, $b) {
                 return strcmp($a['name'] ?? '', $b['name'] ?? '');
-            })
-            ->values();
+            })->values(),
+            $unitParam
+        );
 
-        $uids = $allEmployeesCollection->pluck('zkteco_uid')->filter()->toArray();
+        $uids = $allEmployeesCollection->pluck('effective_uid')->filter()->toArray();
         $employeeIds = $allEmployeesCollection->pluck('id')->filter()->toArray();
 
-        // Pre-fetch Attendance Logs
-        $attendanceLogs = AttendanceLog::whereIn('uid', $uids)
-            ->whereBetween('timestamp', [$startDate->format('Y-m-d 00:00:00'), $endDate->format('Y-m-d 23:59:59')])
-            ->orderBy('timestamp', 'asc')
-            ->get()
-            ->groupBy(function($log) {
-                return $log->uid . '_' . Carbon::parse($log->timestamp)->format('Y-m-d');
-            });
+        // Pre-fetch Attendance Logs (machine + app)
+        $attendanceLogs = \App\Support\AttendanceEmployeeHelper::mapDailyLogsByEffectiveUid(
+            $allEmployeesCollection,
+            $startDate->format('Y-m-d 00:00:00'),
+            $endDate->format('Y-m-d 23:59:59')
+        );
 
         // Pre-fetch Assigned Shifts
         $assignedShifts = EmployeeWorkingShift::with(['workingShift.details'])
@@ -1460,7 +1444,7 @@ class AttendanceApiController extends Controller
         $totalKritisStaff = 0;
 
         foreach ($allEmployeesCollection as $emp) {
-            $uid = $emp['zkteco_uid'] ?? null;
+            $uid = $emp['effective_uid'] ?? $emp['zkteco_uid'] ?? null;
             $empId = $emp['id'] ?? null;
             $unit = $emp['unit_id'] ?? null;
 
@@ -2017,14 +2001,15 @@ class AttendanceApiController extends Controller
         $rawEmployees = $this->service->getSdEmployees();
         $employees = [];
 
-        foreach ($rawEmployees as $emp) {
+        $preparedDaily = \App\Support\AttendanceEmployeeHelper::prepareCollection(collect($rawEmployees), $unit);
+        $employees = [];
+        foreach ($preparedDaily as $emp) {
             $empUnit = strtolower($emp['unit_name'] ?? '');
             if ($unit && !str_contains($empUnit, strtolower($unit))) {
                 continue;
             }
-            // Key by UID for fast matching
-            if (!empty($emp['zkteco_uid'])) {
-                $uidStr = (string)$emp['zkteco_uid'];
+            $uidStr = (string) ($emp['effective_uid'] ?? '');
+            if ($uidStr !== '') {
                 $employees[$uidStr] = $emp;
             }
         }
@@ -2033,32 +2018,33 @@ class AttendanceApiController extends Controller
             return response()->json(['success' => true, 'date' => $date, 'data' => []]);
         }
 
-        $uids = array_keys($employees);
-
-        // Fetch logs for the date
-        $logs = AttendanceLog::whereDate('timestamp', $date)
-            ->whereIn('uid', $uids)
-            ->get();
+        $dailyLogs = \App\Support\AttendanceEmployeeHelper::mapDailyLogsByEffectiveUid(
+            collect($employees)->values(),
+            Carbon::parse($date)->format('Y-m-d 00:00:00'),
+            Carbon::parse($date)->format('Y-m-d 23:59:59')
+        );
 
         $punchRecords = [];
-        foreach ($logs as $log) {
-            $uid = (string)$log->uid;
-            $ts = Carbon::parse($log->timestamp);
-            if (!isset($punchRecords[$uid])) {
-                $punchRecords[$uid] = [
-                    'min' => $ts->timestamp,
-                    'max' => $ts->timestamp,
-                    'min_formatted' => $ts->format('H:i:s'),
-                    'max_formatted' => clone $ts, // We will format later if valid
-                ];
-            } else {
-                if ($ts->timestamp < $punchRecords[$uid]['min']) {
-                    $punchRecords[$uid]['min'] = $ts->timestamp;
-                    $punchRecords[$uid]['min_formatted'] = $ts->format('H:i:s');
-                }
-                if ($ts->timestamp > $punchRecords[$uid]['max']) {
-                    $punchRecords[$uid]['max'] = $ts->timestamp;
-                    $punchRecords[$uid]['max_formatted'] = clone $ts;
+        foreach ($employees as $uid => $emp) {
+            $empLogs = $dailyLogs->get($uid . '_' . $date, collect());
+            foreach ($empLogs as $log) {
+                $ts = Carbon::parse($log->timestamp);
+                if (!isset($punchRecords[$uid])) {
+                    $punchRecords[$uid] = [
+                        'min' => $ts->timestamp,
+                        'max' => $ts->timestamp,
+                        'min_formatted' => $ts->format('H:i:s'),
+                        'max_formatted' => clone $ts,
+                    ];
+                } else {
+                    if ($ts->timestamp < $punchRecords[$uid]['min']) {
+                        $punchRecords[$uid]['min'] = $ts->timestamp;
+                        $punchRecords[$uid]['min_formatted'] = $ts->format('H:i:s');
+                    }
+                    if ($ts->timestamp > $punchRecords[$uid]['max']) {
+                        $punchRecords[$uid]['max'] = $ts->timestamp;
+                        $punchRecords[$uid]['max_formatted'] = clone $ts;
+                    }
                 }
             }
         }

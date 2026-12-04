@@ -41,6 +41,18 @@ class SchoolUnitController extends Controller
      */
     public function update(Request $request, SchoolUnit $schoolUnit)
     {
+        if (!$schoolUnit->isExternal()) {
+            $validated = $request->validate([
+                'name' => 'required|string|max:255',
+                'is_active' => 'sometimes|boolean',
+            ]);
+            $validated['is_active'] = $request->has('is_active');
+            $schoolUnit->update($validated);
+
+            return redirect()->back()
+                ->with('success', 'Unit internal berhasil diperbarui.');
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'api_url' => 'required|url|max:255',
@@ -61,6 +73,11 @@ class SchoolUnitController extends Controller
      */
     public function destroy(SchoolUnit $schoolUnit)
     {
+        if (!$schoolUnit->isExternal()) {
+            return redirect()->back()
+                ->withErrors(['error' => 'Unit internal yayasan tidak dapat dihapus.']);
+        }
+
         $schoolUnit->delete();
 
         return redirect()->back()

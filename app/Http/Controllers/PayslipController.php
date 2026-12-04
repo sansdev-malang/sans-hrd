@@ -242,7 +242,7 @@ class PayslipController extends Controller
         Setting::set("payslip_note_{$period}", $periodNote);
 
         // Notify active units about notes update
-        $units = SchoolUnit::where('is_active', true)->get();
+        $units = SchoolUnit::where('is_active', true)->external()->get();
         foreach ($units as $unit) {
             try {
                 Http::timeout(3)->withHeaders([
@@ -276,7 +276,7 @@ class PayslipController extends Controller
     private function notifyUnitAboutPayslip(Payslip $payslip)
     {
         $unit = SchoolUnit::find($payslip->school_unit_id);
-        if (!$unit) return;
+        if (!$unit || !$unit->isExternal()) return;
 
         $fileUrl = $payslip->file_path ? asset('storage/' . $payslip->file_path) : null;
         $attachmentUrl = $payslip->attachment_path ? asset('storage/' . $payslip->attachment_path) : null;
@@ -390,7 +390,7 @@ class PayslipController extends Controller
         $periodNote = Setting::get("payslip_note_{$month}", '');
 
         // Sync notes to all units
-        $units = SchoolUnit::where('is_active', true)->get();
+        $units = SchoolUnit::where('is_active', true)->external()->get();
         foreach ($units as $unit) {
             try {
                 Http::timeout(3)->withHeaders([

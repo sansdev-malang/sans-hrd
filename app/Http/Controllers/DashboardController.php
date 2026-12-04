@@ -20,23 +20,37 @@ class DashboardController extends Controller
      */
     public function index(Request $request)
     {
+        if (auth()->check() && auth()->user()->isLeadership()) {
+            return redirect()->route('pimpinan.dashboard');
+        }
+
         $date = $request->input('date', Carbon::today()->toDateString());
 
         // Fetch data from all school unit APIs (only active employees for daily attendance dashboard)
-        $sdEmployees = $this->schoolService->getAllEmployees(true);
+        $sdEmployees = \App\Support\AttendanceEmployeeHelper::prepareCollection(
+            collect($this->schoolService->getAllEmployees(true))
+        )->toArray();
         $sdAttendances = $this->schoolService->getAllAttendances($date);
 
-        // Fetch logs from local ZKTeco records for this date
+        // Fetch logs from local ZKTeco + App records for this date
         $logs = \App\Models\AttendanceLog::with('device')->whereDate('timestamp', $date)->get();
         $zktecoLogs = [];
         foreach ($logs as $log) {
-            $uid = (string)$log->uid;
             $ts = Carbon::parse($log->timestamp);
-            $zktecoLogs[$uid][] = [
+            $entry = [
                 'time' => $ts->format('H:i:s'),
-                'device' => $log->device->name ?? 'Mesin Absen',
+                'device' => $log->source === 'app' ? 'Aplikasi Portal' : ($log->device->name ?? 'Mesin Absen'),
                 'timestamp' => $ts->timestamp,
             ];
+            if (!empty($log->uid)) {
+                $zktecoLogs[(string)$log->uid][] = $entry;
+            }
+            if ($log->school_unit_id && $log->employee_id) {
+                $appKey = 'APP-' . $log->school_unit_id . '-' . $log->employee_id;
+                if ($appKey !== (string)$log->uid) {
+                    $zktecoLogs[$appKey][] = $entry;
+                }
+            }
         }
 
         foreach ($zktecoLogs as $uid => &$ulogs) {
@@ -110,7 +124,7 @@ class DashboardController extends Controller
             $empId = $emp['id'];
             $unitId = $emp['unit_id'] ?? 0;
             $uniqueKey = "{$unitId}_{$empId}";
-            $uid = isset($emp['zkteco_uid']) ? (string)$emp['zkteco_uid'] : null;
+            $uid = $emp['effective_uid'] ?? (isset($emp['zkteco_uid']) ? (string)$emp['zkteco_uid'] : ('APP-' . $unitId . '-' . $empId));
 
             if ($uid && isset($zktecoLogs[$uid])) {
                 

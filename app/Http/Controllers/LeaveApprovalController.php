@@ -152,6 +152,16 @@ class LeaveApprovalController extends Controller
         $leave = LeaveRequest::findOrFail($id);
         $unit = SchoolUnit::findOrFail($leave->school_unit_id);
 
+        if (!$unit->isExternal()) {
+            $leave->update([
+                'status' => 'Approved',
+                'notes' => 'Disetujui oleh HRD Pusat.',
+            ]);
+
+            return redirect()->back()
+                ->with('success', 'Pengajuan izin berhasil disetujui.');
+        }
+
         try {
             // Send decision to unit API
             $response = Http::timeout(3)->withHeaders([
@@ -194,6 +204,16 @@ class LeaveApprovalController extends Controller
 
         $leave = LeaveRequest::findOrFail($id);
         $unit = SchoolUnit::findOrFail($leave->school_unit_id);
+
+        if (!$unit->isExternal()) {
+            $leave->update([
+                'status' => 'Rejected',
+                'notes' => $validated['notes'],
+            ]);
+
+            return redirect()->back()
+                ->with('success', 'Pengajuan izin berhasil ditolak.');
+        }
 
         try {
             // Send decision to unit API
@@ -239,6 +259,39 @@ class LeaveApprovalController extends Controller
 
         $leave = LeaveRequest::findOrFail($id);
         $unit = SchoolUnit::findOrFail($leave->school_unit_id);
+
+        if (!$unit->isExternal()) {
+            $typeLower = strtolower($validated['type']);
+            $getsPresenceBonus = false;
+            if (str_contains($typeLower, 'sakit')) {
+                $statusCode = 'S';
+            } elseif (str_contains($typeLower, 'cuti')) {
+                $statusCode = 'C';
+            } elseif (str_contains($typeLower, 'dinas') || str_contains($typeLower, 'kedinasan') || $typeLower === 'h') {
+                $statusCode = 'H';
+                $getsPresenceBonus = true;
+            } else {
+                $statusCode = 'I';
+            }
+
+            $updateData = [
+                'status' => $validated['status'],
+                'notes' => $validated['notes'],
+                'type' => $validated['type'],
+                'status_code' => $statusCode,
+                'gets_presence_bonus' => $getsPresenceBonus,
+            ];
+            if (!empty($validated['start_date'])) {
+                $updateData['start_date'] = $validated['start_date'];
+            }
+            if (!empty($validated['end_date'])) {
+                $updateData['end_date'] = $validated['end_date'];
+            }
+            $leave->update($updateData);
+
+            return redirect()->back()
+                ->with('success', 'Keputusan izin berhasil diperbarui.');
+        }
 
         try {
             // Send new decision to unit API
@@ -311,6 +364,13 @@ class LeaveApprovalController extends Controller
         $leave = LeaveRequest::findOrFail($id);
         $unit = SchoolUnit::findOrFail($leave->school_unit_id);
 
+        if (!$unit->isExternal()) {
+            $leave->delete();
+
+            return redirect()->back()
+                ->with('success', 'Pengajuan izin berhasil dihapus.');
+        }
+
         try {
             // Delete on remote unit
             $response = Http::timeout(3)->withHeaders([
@@ -344,7 +404,7 @@ class LeaveApprovalController extends Controller
      */
     public function pullLeaveRequestsFromUnits()
     {
-        $units = SchoolUnit::where('is_active', true)->get();
+        $units = SchoolUnit::where('is_active', true)->external()->get();
 
         if ($units->isEmpty()) {
             return;
@@ -481,6 +541,15 @@ class LeaveApprovalController extends Controller
     public function getUnitLeaveTypes($unit_id)
     {
         $unit = SchoolUnit::findOrFail($unit_id);
+
+        if (!$unit->isExternal()) {
+            return response()->json([
+                ['name' => 'Sakit', 'status_code' => 'S'],
+                ['name' => 'Izin', 'status_code' => 'I'],
+                ['name' => 'Cuti', 'status_code' => 'C'],
+                ['name' => 'Dinas', 'status_code' => 'H'],
+            ]);
+        }
         
         try {
             $response = Http::withHeaders([

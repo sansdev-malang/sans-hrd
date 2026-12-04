@@ -52,11 +52,14 @@ class RawAttendanceLogController extends Controller
             });
         }
 
-        // Map employees for display
+        // Map employees for display (ZKTeco UID + APP-{unit}-{emp})
         $employeeMap = [];
         foreach ($employees as $emp) {
             if (!empty($emp['zkteco_uid'])) {
                 $employeeMap[(string)$emp['zkteco_uid']] = $emp['name'] ?? null;
+            }
+            if (!empty($emp['unit_id']) && !empty($emp['id'])) {
+                $employeeMap['APP-' . $emp['unit_id'] . '-' . $emp['id']] = $emp['name'] ?? null;
             }
         }
 
@@ -69,15 +72,18 @@ class RawAttendanceLogController extends Controller
             $query->whereDate('timestamp', '<=', $endDate);
         }
 
-        // If any filters are applied, constrain query to matching employee uids
+        // If any filters are applied, constrain query to matching employee uids/targets
         if (!empty($unitId) || !empty($position) || !empty($search)) {
-            $uids = $filteredEmployees->pluck('zkteco_uid')->filter()->map(function($uid) {
-                return (string)$uid;
-            })->unique()->toArray();
+            $preparedFiltered = \App\Support\AttendanceEmployeeHelper::prepareCollection($filteredEmployees, $unitId);
+            $uids = $preparedFiltered->pluck('effective_uid')->filter()->map(fn($uid) => (string)$uid)->unique()->toArray();
+            $empIds = $preparedFiltered->pluck('id')->filter()->unique()->toArray();
 
-            $query->where(function($q) use ($uids, $search) {
+            $query->where(function($q) use ($uids, $empIds, $search) {
                 if (!empty($uids)) {
                     $q->whereIn('uid', $uids);
+                    if (!empty($empIds)) {
+                        $q->orWhereIn('employee_id', $empIds);
+                    }
                 } else {
                     $q->where('uid', 'INVALID_UID');
                 }

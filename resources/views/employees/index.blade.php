@@ -35,6 +35,10 @@
                         Sync Ulang Data
                     </button>
                 </form>
+                <a href="{{ route('employees.diplomas') }}" class="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-[11px] sm:text-xs font-semibold rounded-lg border border-emerald-200 dark:border-emerald-800 transition-all cursor-pointer w-full sm:w-auto">
+                    <i data-lucide="file-badge" class="w-3.5 h-3.5"></i>
+                    Arsip Ijazah PDF
+                </a>
                 <button @click="showImportModal = true" class="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] sm:text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm transition-all duration-100 cursor-pointer w-full sm:w-auto">
                     <i data-lucide="upload-cloud" class="w-3.5 h-3.5 text-slate-500"></i>
                     Impor Pegawai
@@ -52,7 +56,7 @@
             <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/60 dark:border-indigo-900/40 text-indigo-800 dark:text-indigo-300 shadow-2xs">
                 <i data-lucide="users" class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0"></i>
                 <span class="font-medium text-[11px] text-slate-600 dark:text-slate-400">Total Pegawai:</span>
-                <span class="font-bold text-xs font-mono text-indigo-700 dark:text-indigo-300">{{ collect($rawEmployees)->count() }}</span>
+                <span class="font-bold text-xs font-mono text-indigo-700 dark:text-indigo-300">{{ collect($rawEmployees)->filter(fn($e) => empty($e['is_linked_unit_employee']))->count() }}</span>
             </div>
 
             <!-- Dynamic Unit Cards -->
@@ -209,8 +213,20 @@
                                 <td class="px-3 md:px-6 py-3 md:py-4 text-slate-900 dark:text-slate-50 font-medium">{{ $index + 1 }}</td>
                                 <td class="px-3 md:px-6 py-3 md:py-4">
                                     <div class="flex items-center gap-3">
-                                        @if(!empty($emp['photo']))
-                                            <img @click='selectedEmp = @json($emp); showEmpDetailModal = true' src="{{ str_contains($emp['photo'], 'photos/') ? rtrim($emp['unit_url'], '/') . '/storage/' . $emp['photo'] : rtrim($emp['unit_url'], '/') . '/storage/photos/' . $emp['photo'] }}" class="w-8 h-8 cursor-pointer rounded-full object-cover shrink-0 border border-slate-200/50 dark:border-slate-800/40">
+                                        @php
+                                            $resolvedPhoto = !empty($emp['photo'])
+                                                ? (!empty($emp['photo_url'])
+                                                    ? $emp['photo_url']
+                                                    : (str_contains($emp['photo'], 'photos/') ? rtrim($emp['unit_url'], '/') . '/storage/' . $emp['photo'] : rtrim($emp['unit_url'], '/') . '/storage/photos/' . $emp['photo']))
+                                                : '';
+                                            $emp['photo_url'] = $resolvedPhoto;
+                                            $emp['nik_nuptk'] = $emp['nik'] ?? $emp['nuptk'] ?? '-';
+                                            $emp['unit_name'] = strtoupper($emp['unit_name'] ?? '-');
+                                            $emp['zkteco_device_ids'] = !empty($emp['zkteco_uid']) ? \App\Models\EmployeeDeviceMapping::where('zkteco_uid', $emp['zkteco_uid'])->pluck('zkteco_device_id')->toArray() : [];
+                                            $color = $colors[$index % count($colors)];
+                                        @endphp
+                                        @if(!empty($resolvedPhoto))
+                                            <img @click='selectedEmp = @json($emp); showEmpDetailModal = true' src="{{ $resolvedPhoto }}" class="w-8 h-8 cursor-pointer rounded-full object-cover shrink-0 border border-slate-200/50 dark:border-slate-800/40">
                                         @else
                                             @php $avatarColor = $colors[$index % count($colors)]; @endphp
                                             <div @click='selectedEmp = @json($emp); showEmpDetailModal = true' class="w-8 h-8 cursor-pointer rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 shadow-sm" style="background:{{ $avatarColor }}">
@@ -218,15 +234,13 @@
                                             </div>
                                         @endif
                                         <div class="flex flex-col text-left">
-                                            @php
-                                                $emp['photo_url'] = !empty($emp['photo']) ? rtrim($emp['unit_url'], '/') . '/storage/' . (str_contains($emp['photo'], 'photos/') ? $emp['photo'] : 'photos/' . $emp['photo']) : '';
-                                                $emp['nik_nuptk'] = $emp['nik'] ?? $emp['nuptk'] ?? '-';
-                                                $emp['unit_name'] = strtoupper($emp['unit_name'] ?? '-');
-                                                $emp['zkteco_device_ids'] = !empty($emp['zkteco_uid']) ? \App\Models\EmployeeDeviceMapping::where('zkteco_uid', $emp['zkteco_uid'])->pluck('zkteco_device_id')->toArray() : [];
-                                                $color = $colors[$index % count($colors)];
-                                            @endphp
                                             <div @click='selectedEmp = @json($emp); showEmpDetailModal = true' class="font-semibold text-slate-900 dark:text-slate-200 inline-block cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 hover:scale-[1.03] transform transition-all duration-200 origin-left">{{ $emp['name'] }}</div>
-                                            <div class="text-[10px] text-slate-500 dark:text-slate-400">{{ $emp['email'] ?? 'Tidak ada email' }}</div>
+                                            <div class="text-[10px] text-slate-500 dark:text-slate-400">
+                                                {{ $emp['email'] ?? 'Tidak ada email' }}
+                                                @if(!empty($emp['is_linked_unit_employee']) && !empty($emp['linked_unit_name']))
+                                                    <span class="ml-1 px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 font-semibold text-[9px]">Tautan {{ $emp['linked_unit_name'] }}</span>
+                                                @endif
+                                            </div>
                                         </div>
                                     </div>
                                 </td>
@@ -607,6 +621,27 @@
                                     </div>
                                 </div>
                                 
+                                <div class="col-span-full bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2.5">
+                                    <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-1.5">
+                                        <h5 class="text-xs font-bold text-slate-700 dark:text-slate-300">Berkas Ijazah PDF (SD–S3)</h5>
+                                        <a href="{{ route('employees.diplomas') }}" class="text-[10px] font-semibold text-indigo-600 hover:underline">Kelola Arsip Ijazah</a>
+                                    </div>
+                                    <template x-if="selectedEmp && selectedEmp.diplomas && selectedEmp.diplomas.length">
+                                        <div class="flex flex-wrap gap-2">
+                                            <template x-for="doc in selectedEmp.diplomas" :key="doc.id + '-' + doc.level">
+                                                <a :href="'/employees/diplomas/' + (selectedEmp.is_linked_unit_employee && selectedEmp.linked_school_unit_id ? selectedEmp.linked_school_unit_id : selectedEmp.unit_id) + '/' + doc.id + '/download?preview=1'" target="_blank"
+                                                   class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900 text-[11px] font-semibold hover:bg-emerald-100">
+                                                    <span class="uppercase font-bold" x-text="doc.level"></span>
+                                                    <span class="text-[10px] opacity-75" x-text="doc.graduation_year ? '(' + doc.graduation_year + ')' : 'PDF'"></span>
+                                                </a>
+                                            </template>
+                                        </div>
+                                    </template>
+                                    <template x-if="!selectedEmp || !selectedEmp.diplomas || !selectedEmp.diplomas.length">
+                                        <p class="text-[11px] text-slate-400">Belum ada berkas ijazah PDF yang diunggah.</p>
+                                    </template>
+                                </div>
+
                                 <div class="col-span-full mt-2">
                                     <span class="block text-slate-400 text-[9px] uppercase font-semibold">Catatan</span>
                                     <div class="p-2.5 bg-slate-50 dark:bg-slate-900/50 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 mt-1" x-text="selectedEmp && selectedEmp.notes ? selectedEmp.notes : 'Tidak ada catatan tambahan.'"></div>
@@ -687,13 +722,73 @@
                                         <select name="school_unit_id" id="modal_school_unit_id" required class="w-full text-xs h-9 pl-3 pr-8 bg-white dark:bg-slate-900 border @error('school_unit_id') border-rose-500 focus:ring-rose-200 dark:focus:ring-rose-900/40 @else border-slate-200 dark:border-slate-800 @enderror rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500 cursor-pointer">
                                             <option value="">-- Pilih Unit Sekolah --</option>
                                             @foreach($schoolUnits as $unit)
-                                                <option value="{{ $unit->id }}" {{ old('school_unit_id') == $unit->id ? 'selected' : '' }}>{{ $unit->name }}</option>
+                                                <option value="{{ $unit->id }}" data-internal="{{ $unit->is_internal ? '1' : '0' }}" {{ old('school_unit_id') == $unit->id ? 'selected' : '' }}>{{ $unit->name }}</option>
                                             @endforeach
                                         </select>
                                         @error('school_unit_id')
                                             <span class="text-[10px] text-rose-500 mt-1 block font-medium">{{ $message }}</span>
                                         @enderror
                                     </div>
+
+                                    <!-- Mode Input Khusus Unit PIMPINAN (Internal) -->
+                                    <div id="pimpinan-mode-wrapper" class="col-span-full hidden p-4 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-900 space-y-3">
+                                        <div>
+                                            <label class="block text-[10px] font-bold text-indigo-700 dark:text-indigo-300 uppercase tracking-wider mb-1.5">Sumber Data Pegawai PIMPINAN</label>
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                <label class="flex items-start gap-2 p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 cursor-pointer">
+                                                    <input type="radio" name="pimpinan_mode" value="central" class="mt-0.5 text-indigo-600" {{ old('pimpinan_mode', 'central') !== 'linked' ? 'checked' : '' }}>
+                                                    <div>
+                                                        <span class="block font-bold text-slate-800 dark:text-slate-100 text-xs">Buat Pegawai Pusat Baru</span>
+                                                        <span class="block text-[10px] text-slate-500">Untuk Direktur / Manajemen Yayasan yang belum terdaftar di PAUD/SD/SMP.</span>
+                                                    </div>
+                                                </label>
+                                                <label class="flex items-start gap-2 p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 cursor-pointer">
+                                                    <input type="radio" name="pimpinan_mode" value="linked" class="mt-0.5 text-indigo-600" {{ old('pimpinan_mode') === 'linked' ? 'checked' : '' }}>
+                                                    <div>
+                                                        <span class="block font-bold text-slate-800 dark:text-slate-100 text-xs">Tautkan dari Unit PAUD / SD / SMP</span>
+                                                        <span class="block text-[10px] text-slate-500">Untuk Kepsek / Waka / Manajemen unit agar jadwal &amp; absensi tidak ganda.</span>
+                                                    </div>
+                                                </label>
+                                            </div>
+                                        </div>
+
+                                        <div id="pimpinan-linked-fields" class="hidden grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-indigo-200/70 dark:border-indigo-800/70">
+                                            <div>
+                                                <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase mb-1">Unit Asal <span class="text-rose-500">*</span></label>
+                                                <select name="linked_school_unit_id" id="modal_linked_school_unit_id" class="w-full h-9 px-3 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
+                                                    <option value="">-- Pilih Unit Asal --</option>
+                                                    @foreach($schoolUnits->where('is_internal', false) as $extUnit)
+                                                        <option value="{{ $extUnit->id }}" {{ old('linked_school_unit_id') == $extUnit->id ? 'selected' : '' }}>{{ $extUnit->name }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase mb-1">Pilih Pegawai Unit <span class="text-rose-500">*</span></label>
+                                                <select name="linked_employee_id" id="modal_linked_employee_id" class="w-full h-9 px-3 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
+                                                    <option value="">-- Pilih Unit Asal Dahulu --</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase mb-1">Jabatan di Pimpinan (Opsional)</label>
+                                                <input type="text" name="position" value="{{ old('position') }}" placeholder="Contoh: Kepala Sekolah SD" class="w-full h-9 px-3 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
+                                            </div>
+                                            <div>
+                                                <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase mb-1">Status Keaktifan</label>
+                                                <select name="status" class="w-full h-9 px-3 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
+                                                    <option value="Active" selected>Aktif</option>
+                                                    <option value="Leave">Cuti</option>
+                                                    <option value="Inactive">Nonaktif</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-span-full">
+                                                <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase mb-1">Catatan</label>
+                                                <input type="text" name="notes" value="{{ old('notes') }}" placeholder="Catatan penautan pimpinan unit" class="w-full h-9 px-3 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Biodata Pegawai Non-Linked -->
+                                    <div id="create-biodata-fields" class="contents">
 
                                     <!-- Gelar & Nama -->
                                     <div class="col-span-full grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -956,6 +1051,7 @@
                                         <span class="text-[10px] text-slate-400 block mt-1">Format: JPG, JPEG, PNG, GIF, SVG. Maksimal 2MB.</span>
                                     </div>
 
+                                    </div><!-- end #create-biodata-fields -->
                                 </div>
                             </form>
                         </div>
@@ -1026,6 +1122,11 @@
                                 @endif
 
                                 @method('PUT')
+                                <!-- Info Tautan Unit -->
+                                <div x-show="selectedEmp && selectedEmp.is_linked_unit_employee" class="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 text-[11px] text-indigo-800 dark:text-indigo-200">
+                                    <strong>Pegawai Tautan Unit (<span x-text="selectedEmp ? selectedEmp.linked_unit_name : ''"></span>):</strong>
+                                    Biodata induk, mesin fingerprint, dan jadwal shift mengikuti unit asalnya agar tidak ganda. Perubahan di sini memperbarui catatan/jabatan di unit PIMPINAN.
+                                </div>
                                 <!-- Foto Profil Preview (Edit Only) -->
                                 <div class="col-span-full flex items-center gap-4 p-4 border border-slate-200 dark:border-slate-800 rounded-xl bg-slate-50 dark:bg-slate-900/50 mb-2">
                                     <template x-if="selectedEmp && selectedEmp.photo_url">
@@ -1433,9 +1534,87 @@
                 }
 
                 if (unitSel) {
-                    unitSel.addEventListener('change', e => loadModalEmployeeTypes(e.target.value));
-                    
+                    const extEmployeesByUnit = {!! json_encode(
+                        collect($rawEmployees ?? [])
+                            ->filter(fn($e) => empty($e['is_central']))
+                            ->groupBy('unit_id')
+                            ->map(fn($items) => $items->map(fn($e) => [
+                                'id' => $e['id'],
+                                'name' => $e['name'],
+                                'position' => $e['position'] ?? ($e['employee_type']['name'] ?? ''),
+                            ])->values())
+                            ->all()
+                    ) !!};
+                    const modeWrapper = document.getElementById('pimpinan-mode-wrapper');
+                    const linkedFields = document.getElementById('pimpinan-linked-fields');
+                    const biodataFields = document.getElementById('create-biodata-fields');
+                    const linkedUnitSel = document.getElementById('modal_linked_school_unit_id');
+                    const linkedEmpSel = document.getElementById('modal_linked_employee_id');
+                    const modeRadios = document.querySelectorAll('input[name="pimpinan_mode"]');
+
+                    function setSectionDisabled(container, disabled) {
+                        if (!container) return;
+                        container.querySelectorAll('input, select, textarea').forEach(el => {
+                            if (disabled) {
+                                el.setAttribute('data-was-disabled', el.disabled ? '1' : '0');
+                                el.disabled = true;
+                            } else if (el.id !== 'modal_employee_type_code') {
+                                el.disabled = false;
+                            }
+                        });
+                    }
+
+                    function updatePimpinanCreateMode() {
+                        const selectedOpt = unitSel.options[unitSel.selectedIndex];
+                        const isInternal = selectedOpt && selectedOpt.dataset.internal === '1';
+                        const activeRadio = document.querySelector('input[name="pimpinan_mode"]:checked');
+                        const mode = isInternal && activeRadio ? activeRadio.value : 'central';
+
+                        if (modeWrapper) modeWrapper.classList.toggle('hidden', !isInternal);
+                        const isLinked = isInternal && mode === 'linked';
+
+                        if (linkedFields) {
+                            linkedFields.classList.toggle('hidden', !isLinked);
+                            setSectionDisabled(linkedFields, !isLinked);
+                        }
+                        if (biodataFields) {
+                            biodataFields.classList.toggle('hidden', isLinked);
+                            setSectionDisabled(biodataFields, isLinked);
+                        }
+                    }
+
+                    function populateLinkedEmployees(sourceUnitId, oldEmpId = null) {
+                        if (!linkedEmpSel) return;
+                        const list = extEmployeesByUnit[sourceUnitId] || [];
+                        linkedEmpSel.innerHTML = '';
+                        if (!list.length) {
+                            linkedEmpSel.innerHTML = '<option value="">Tidak ada pegawai di unit ini</option>';
+                            return;
+                        }
+                        list.forEach(emp => {
+                            const o = document.createElement('option');
+                            o.value = emp.id;
+                            o.textContent = emp.position ? `${emp.name} (${emp.position})` : emp.name;
+                            if (oldEmpId && String(oldEmpId) === String(emp.id)) o.selected = true;
+                            linkedEmpSel.appendChild(o);
+                        });
+                    }
+
+                    modeRadios.forEach(r => r.addEventListener('change', updatePimpinanCreateMode));
+                    if (linkedUnitSel) {
+                        linkedUnitSel.addEventListener('change', e => populateLinkedEmployees(e.target.value));
+                        if (linkedUnitSel.value) {
+                            populateLinkedEmployees(linkedUnitSel.value, '{{ old("linked_employee_id") }}');
+                        }
+                    }
+
+                    unitSel.addEventListener('change', e => {
+                        updatePimpinanCreateMode();
+                        loadModalEmployeeTypes(e.target.value);
+                    });
+
                     // Trigger on page load if old value exists
+                    updatePimpinanCreateMode();
                     if (unitSel.value) {
                         loadModalEmployeeTypes(unitSel.value, '{{ old("employee_type_code") }}');
                     }

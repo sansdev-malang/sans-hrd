@@ -253,7 +253,7 @@ class WorkingShiftController extends Controller
      */
     private function syncShiftsToUnits(): array
     {
-        $units = SchoolUnit::where('is_active', true)->get();
+        $units = SchoolUnit::where('is_active', true)->external()->get();
         if ($units->isEmpty()) {
             return [];
         }

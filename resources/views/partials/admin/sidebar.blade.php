@@ -36,6 +36,31 @@
 
     <!-- Navigation Links -->
     <div id="sidebar-nav-container" class="flex-1 min-h-0 space-y-4 overflow-y-auto px-1 py-1 custom-sidebar-scroll">
+        @if(auth()->user()->isLeadership())
+        <div>
+            <p class="menu-section-title px-2 text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2">
+                Portal Pimpinan
+            </p>
+            <nav class="space-y-1">
+                <a href="{{ route('pimpinan.dashboard') }}" class="menu-item flex items-center gap-3 px-3 py-2 rounded-lg text-xs {{ Request::routeIs('pimpinan.dashboard') ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-50 font-medium' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-900/50' }}">
+                    <i data-lucide="clock" class="menu-icon w-4 h-4 shrink-0"></i>
+                    <span class="menu-text">Absensi Hari Ini</span>
+                </a>
+                <a href="{{ route('pimpinan.history') }}" class="menu-item flex items-center gap-3 px-3 py-2 rounded-lg text-xs {{ Request::routeIs('pimpinan.history') ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-50 font-medium' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-900/50' }}">
+                    <i data-lucide="calendar-days" class="menu-icon w-4 h-4 shrink-0"></i>
+                    <span class="menu-text">Riwayat &amp; Uang Hadir</span>
+                </a>
+                <a href="{{ route('pimpinan.leaves') }}" class="menu-item flex items-center gap-3 px-3 py-2 rounded-lg text-xs {{ Request::routeIs('pimpinan.leaves*') ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-50 font-medium' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-900/50' }}">
+                    <i data-lucide="file-check-2" class="menu-icon w-4 h-4 shrink-0"></i>
+                    <span class="menu-text">Izin / Cuti</span>
+                </a>
+                <a href="{{ route('pimpinan.profile') }}" class="menu-item flex items-center gap-3 px-3 py-2 rounded-lg text-xs {{ Request::routeIs('pimpinan.profile*') ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-50 font-medium' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-900/50' }}">
+                    <i data-lucide="file-badge" class="menu-icon w-4 h-4 shrink-0"></i>
+                    <span class="menu-text">Profil &amp; Ijazah PDF</span>
+                </a>
+            </nav>
+        </div>
+        @else
         <!-- Main: Dashboard -->
         <div>
             <nav class="space-y-1">
@@ -68,6 +93,16 @@
                     <span class="sidebar-tooltip absolute left-full ml-3 px-2 py-1 bg-slate-900 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-50 dark:text-slate-100 text-xs font-semibold rounded-md shadow-md opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-all origin-left duration-100 pointer-events-none whitespace-nowrap z-50">
                         Data Pegawai
                     </span>
+                </a>
+
+                <!-- Arsip Ijazah PDF -->
+                <a href="{{ route('employees.diplomas') }}" class="menu-item flex items-center justify-between gap-3 px-3 py-2 rounded-lg
+                    {{ Request::routeIs('employees.diplomas*') ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-50 font-medium' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-900/50' }}
+                    text-xs relative group">
+                    <div class="flex items-center gap-3">
+                        <i data-lucide="file-badge" class="menu-icon w-4 h-4 shrink-0"></i>
+                        <span class="menu-text">Arsip Ijazah (PDF)</span>
+                    </div>
                 </a>
 
                 <!-- Rapor Kinerja -->
@@ -367,6 +402,7 @@
                 </div>
             </nav>
         </div>
+        @endif
         @endif
     </div>
 
