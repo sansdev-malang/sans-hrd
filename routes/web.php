@@ -210,11 +210,29 @@ Route::get('/ui-mode/{mode}', function (string $mode) {
 
     cookie()->queue(cookie('sans_ui_mode', $mode, 60 * 24 * 30, '/', null, false, false));
 
+    $previous = url()->previous();
+    $prevPath = $previous ? (string) parse_url($previous, PHP_URL_PATH) : '';
+    if ($mode === 'desktop' && str_starts_with($prevPath, '/mobile-')) {
+        return redirect('/');
+    }
+
+    if ($previous && str_contains($previous, 'ui=')) {
+        $parsed = parse_url($previous);
+        parse_str($parsed['query'] ?? '', $qs);
+        unset($qs['ui']);
+        $cleanTarget = ($parsed['path'] ?? '/') . ($qs !== [] ? '?' . http_build_query($qs) : '');
+        return redirect($cleanTarget);
+    }
+
     return redirect()->back(fallback: '/');
 })->name('ui-mode.switch');
 
 Route::middleware('auth')->group(function () {
     Route::get('/mobile-menu', function () {
+        if (function_exists('is_mobile_ui') && ! is_mobile_ui()) {
+            return redirect('/');
+        }
+
         return view('mobile.menu');
     })->name('mobile.menu');
 
