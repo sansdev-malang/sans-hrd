@@ -17,6 +17,11 @@ Route::middleware(['auth', 'role:pimpinan,kepala_sekolah,waka,manajemen'])->pref
     Route::get('/payslips/{payslip}/download', [\App\Http\Controllers\PimpinanPortalController::class, 'downloadPayslip'])->name('payslips.download');
     Route::get('/leaves', [\App\Http\Controllers\PimpinanPortalController::class, 'leaves'])->name('leaves');
     Route::post('/leaves', [\App\Http\Controllers\PimpinanPortalController::class, 'storeLeave'])->name('leaves.store');
+    Route::get('/documents', [\App\Http\Controllers\PimpinanPortalController::class, 'documents'])->name('documents');
+    Route::post('/documents', [\App\Http\Controllers\PimpinanPortalController::class, 'storeDocument'])->name('documents.store');
+    Route::put('/documents/{document}', [\App\Http\Controllers\PimpinanPortalController::class, 'updateDocument'])->name('documents.update');
+    Route::delete('/documents/{id}', [\App\Http\Controllers\PimpinanPortalController::class, 'destroyDocument'])->name('documents.destroy');
+    Route::get('/documents/download/{source}/{unitId}/{docId}', [\App\Http\Controllers\PimpinanPortalController::class, 'downloadDocument'])->name('documents.download');
     Route::get('/profile', [\App\Http\Controllers\PimpinanPortalController::class, 'profile'])->name('profile');
     Route::post('/profile/diplomas', [\App\Http\Controllers\PimpinanPortalController::class, 'storeDiploma'])->name('diplomas.store');
     Route::get('/profile/diplomas/{unitId}/{diplomaId}/download', [\App\Http\Controllers\PimpinanPortalController::class, 'downloadDiploma'])->name('diplomas.download');
@@ -32,7 +37,12 @@ Route::middleware(['auth', 'role:hrd'])->group(function () {
     Route::post('employees/import', [\App\Http\Controllers\EmployeeController::class, 'import'])->name('employees.import');
     Route::get('employees/export/excel', [\App\Http\Controllers\EmployeeController::class, 'exportExcel'])->name('employees.export.excel');
     Route::get('employees/export/pdf', [\App\Http\Controllers\EmployeeController::class, 'exportPdf'])->name('employees.export.pdf');
-    Route::get('employees/diplomas', [\App\Http\Controllers\EmployeeController::class, 'diplomas'])->name('employees.diplomas');
+    Route::get('employees/diplomas', fn (\Illuminate\Http\Request $r) => redirect()->route('employees.documents.index', array_merge(['tab' => 'diploma'], $r->only(['unit', 'search']))))->name('employees.diplomas');
+    Route::get('employees/documents', [\App\Http\Controllers\EmployeeDocumentController::class, 'index'])->name('employees.documents.index');
+    Route::post('employees/documents', [\App\Http\Controllers\EmployeeDocumentController::class, 'store'])->name('employees.documents.store');
+    Route::put('employees/documents/{document}', [\App\Http\Controllers\EmployeeDocumentController::class, 'update'])->name('employees.documents.update');
+    Route::delete('employees/documents/{id}', [\App\Http\Controllers\EmployeeDocumentController::class, 'destroy'])->name('employees.documents.destroy');
+    Route::get('employees/documents/download/{source}/{unitId}/{docId}', [\App\Http\Controllers\EmployeeDocumentController::class, 'download'])->name('employees.documents.download');
     Route::get('employees/mutations', [\App\Http\Controllers\EmployeeController::class, 'mutations'])->name('employees.mutations');
     Route::get('employees/diplomas/{unitId}/{diplomaId}/download', [\App\Http\Controllers\EmployeeController::class, 'downloadDiploma'])->name('employees.diplomas.download');
     Route::post('employees/diplomas/central/{centralEmployeeId}', [\App\Http\Controllers\EmployeeController::class, 'storeCentralDiploma'])->name('employees.diplomas.central.store');
@@ -176,6 +186,8 @@ Route::middleware(['throttle:60,1', 'verify_school_unit_token'])->prefix('api')-
 
     // Employee Sync Endpoints (from units)
     Route::post('sync/clear-employee-cache', [\App\Http\Controllers\Api\EmployeeSyncApiController::class, 'clearCache']);
+    Route::post('sync/employee-document', [\App\Http\Controllers\Api\DocumentSyncApiController::class, 'storeOrUpdate']);
+    Route::post('sync/employee-document/delete', [\App\Http\Controllers\Api\DocumentSyncApiController::class, 'destroy']);
 });
 
 // PKG Integration API - PROTECTED with PKG Token

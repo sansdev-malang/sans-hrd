@@ -26,7 +26,7 @@
                     'Manajemen Pegawai' => [
                         ['route' => 'employees.index', 'icon' => 'users-2', 'label' => 'Data Pegawai', 'color' => 'bg-[#009846]/12 text-[#009846] dark:text-emerald-400'],
                         ['route' => 'employees.index', 'params' => ['tab' => 'mutations'], 'icon' => 'arrow-left-right', 'label' => 'Mutasi Unit', 'color' => 'bg-sky-50 dark:bg-sky-950/50 text-sky-600'],
-                        ['route' => 'employees.diplomas', 'icon' => 'file-badge', 'label' => 'Arsip Ijazah', 'color' => 'bg-purple-50 dark:bg-purple-950/50 text-purple-600'],
+                        ['route' => 'employees.documents.index', 'icon' => 'folder-open', 'label' => 'Dokumen Pegawai', 'color' => 'bg-purple-50 dark:bg-purple-950/50 text-purple-600'],
                         ['route' => 'performance-reports.index', 'icon' => 'bar-chart-2', 'label' => 'Rapor Kinerja', 'color' => 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600'],
                     ],
                     'Presensi & Jadwal' => [

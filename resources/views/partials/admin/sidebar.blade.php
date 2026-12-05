@@ -58,9 +58,15 @@
                     <i data-lucide="file-check-2" class="menu-icon w-4 h-4 shrink-0"></i>
                     <span class="menu-text">Izin / Cuti</span>
                 </a>
+                @if(auth()->user()->central_employee_id || auth()->user()->linked_employee_id)
+                <a href="{{ route('pimpinan.documents') }}" class="menu-item flex items-center gap-3 px-3 py-2 rounded-lg text-xs {{ Request::routeIs('pimpinan.documents*') ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-50 font-medium' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-900/50' }}">
+                    <i data-lucide="folder-open" class="menu-icon w-4 h-4 shrink-0"></i>
+                    <span class="menu-text">Dokumen Pegawai</span>
+                </a>
+                @endif
                 <a href="{{ route('pimpinan.profile') }}" class="menu-item flex items-center gap-3 px-3 py-2 rounded-lg text-xs {{ Request::routeIs('pimpinan.profile*') ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-50 font-medium' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-900/50' }}">
-                    <i data-lucide="file-badge" class="menu-icon w-4 h-4 shrink-0"></i>
-                    <span class="menu-text">Profil &amp; Ijazah PDF</span>
+                    <i data-lucide="user-round" class="menu-icon w-4 h-4 shrink-0"></i>
+                    <span class="menu-text">Profil Saya</span>
                 </a>
             </nav>
         </div>
@@ -88,7 +94,7 @@
             <nav class="space-y-1">
                 <!-- Data Pegawai -->
                 <a href="{{ route('employees.index') }}" class="menu-item flex items-center justify-between gap-3 px-3 py-2 rounded-lg
-                    {{ Request::routeIs('employees.*') && !Request::routeIs('employees.diplomas*') ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-50 font-medium' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-900/50' }}
+                    {{ Request::routeIs('employees.*') && !Request::routeIs('employees.diplomas*', 'employees.documents*') ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-50 font-medium' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-900/50' }}
                     text-xs relative group">
                     <div class="flex items-center gap-3">
                         <i data-lucide="users-2" class="menu-icon w-4 h-4 shrink-0"></i>
@@ -99,14 +105,17 @@
                     </span>
                 </a>
 
-                <!-- Arsip Ijazah PDF -->
-                <a href="{{ route('employees.diplomas') }}" class="menu-item flex items-center justify-between gap-3 px-3 py-2 rounded-lg
-                    {{ Request::routeIs('employees.diplomas*') ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-50 font-medium' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-900/50' }}
+                <!-- Dokumen Pegawai -->
+                <a href="{{ route('employees.documents.index') }}" class="menu-item flex items-center justify-between gap-3 px-3 py-2 rounded-lg
+                    {{ Request::routeIs('employees.diplomas*', 'employees.documents*') ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-50 font-medium' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-900/50' }}
                     text-xs relative group">
                     <div class="flex items-center gap-3">
-                        <i data-lucide="file-badge" class="menu-icon w-4 h-4 shrink-0"></i>
-                        <span class="menu-text">Arsip Ijazah (PDF)</span>
+                        <i data-lucide="folder-open" class="menu-icon w-4 h-4 shrink-0"></i>
+                        <span class="menu-text">Dokumen Pegawai</span>
                     </div>
+                    <span class="sidebar-tooltip absolute left-full ml-3 px-2 py-1 bg-slate-900 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-50 dark:text-slate-100 text-xs font-semibold rounded-md shadow-md opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-all origin-left duration-100 pointer-events-none whitespace-nowrap z-50">
+                        Dokumen Pegawai
+                    </span>
                 </a>
 
                 <!-- Rapor Kinerja -->

@@ -77,6 +77,11 @@ class CentralEmployee extends Model
         return $this->hasMany(CentralEmployeeDiploma::class);
     }
 
+    public function employeeDocuments(): HasMany
+    {
+        return $this->hasMany(EmployeeDocument::class);
+    }
+
     public function user(): HasOne
     {
         return $this->hasOne(User::class, 'central_employee_id');

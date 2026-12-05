@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AttendanceLog;
 use App\Models\CentralEmployee;
 use App\Models\CentralEmployeeDiploma;
+use App\Models\EmployeeDocument;
 use App\Models\EmployeeWorkingShift;
 use App\Models\LeaveRequest;
 use App\Models\Payslip;
@@ -12,6 +13,7 @@ use App\Models\SchoolUnit;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\CrossUnitLeaveSyncService;
+use App\Services\EmployeeDocumentSyncService;
 use App\Services\SchoolUnitService;
 use App\Support\AttendanceEmployeeHelper;
 use Carbon\Carbon;
@@ -26,7 +28,8 @@ class PimpinanPortalController extends Controller
 {
     public function __construct(
         protected SchoolUnitService $unitService,
-        protected CrossUnitLeaveSyncService $leaveSyncService
+        protected CrossUnitLeaveSyncService $leaveSyncService,
+        protected EmployeeDocumentSyncService $docSyncService
     ) {}
 
     /**
@@ -472,7 +475,7 @@ class PimpinanPortalController extends Controller
     }
 
     /**
-     * Halaman Profil & Ijazah PDF pribadi pimpinan.
+     * Halaman Profil pribadi pimpinan (biodata kepegawaian).
      */
     public function profile()
     {
@@ -482,8 +485,358 @@ class PimpinanPortalController extends Controller
         return mobile_view('pimpinan.profile', [
             'user' => $user,
             'context' => $context,
-            'levels' => CentralEmployeeDiploma::LEVELS,
         ]);
+    }
+
+    /**
+     * Halaman Dokumen Pegawai Portal Pimpinan (Ijazah PDF, SK per unit read-only, Lainnya PDF/Gambar).
+     */
+    public function documents(Request $request)
+    {
+        $user = auth()->user();
+        $context = $this->resolveEmployeeContext($user);
+        $activeTab = in_array($request->query('tab'), ['diploma', 'sk', 'other'], true)
+            ? $request->query('tab')
+            : 'diploma';
+
+        $levels = CentralEmployeeDiploma::LEVELS;
+        $diplomaMap = [];
+        $skList = [];
+        $otherList = [];
+
+        if ($context['employee']) {
+            $effUnitId = (int) $context['target_unit_id'];
+            $effEmpId = (int) $context['target_employee_id'];
+            $rawEmp = $context['employee'];
+            $availableContexts = collect($context['available_contexts'] ?? []);
+            $emailKey = ! empty($rawEmp['email']) ? strtolower(trim((string) $rawEmp['email'])) : strtolower(trim((string) $user->email));
+
+            $hrdDocs = EmployeeDocument::where(function ($q) use ($availableContexts, $effUnitId, $effEmpId, $emailKey) {
+                $q->where(fn ($p) => $p->where('school_unit_id', $effUnitId)->where('employee_id', $effEmpId));
+                foreach ($availableContexts as $ctx) {
+                    $q->orWhere(fn ($p) => $p->where('school_unit_id', (int) $ctx['unit_id'])->where('employee_id', (int) $ctx['employee_id']));
+                }
+                if ($emailKey) {
+                    $q->orWhere('employee_email', $emailKey);
+                }
+            })->get();
+
+            // 1) Diplomas (merged from unit + central + HRD employee_documents)
+            foreach (($rawEmp['diplomas'] ?? []) as $rd) {
+                $lvl = strtolower((string) ($rd['level'] ?? ''));
+                if ($lvl) {
+                    $diplomaMap[$lvl] = [
+                        'source' => ! empty($rawEmp['is_central']) && empty($rawEmp['is_linked_unit_employee']) ? 'central_diploma' : 'unit_diploma',
+                        'id' => (int) $rd['id'],
+                        'unit_id' => $effUnitId,
+                        'level' => $lvl,
+                        'institution_name' => $rd['institution_name'] ?? null,
+                        'graduation_year' => $rd['graduation_year'] ?? null,
+                        'diploma_number' => $rd['diploma_number'] ?? null,
+                        'original_filename' => $rd['original_filename'] ?? null,
+                        'file_size' => $rd['file_size'] ?? null,
+                    ];
+                }
+            }
+            if ($context['central_employee'] && ! $context['central_employee']->isLinkedUnitEmployee()) {
+                foreach ($context['central_employee']->diplomas as $cd) {
+                    $diplomaMap[$cd->level] = [
+                        'source' => 'central_diploma',
+                        'id' => $cd->id,
+                        'unit_id' => $effUnitId,
+                        'level' => $cd->level,
+                        'institution_name' => $cd->institution_name,
+                        'graduation_year' => $cd->graduation_year,
+                        'diploma_number' => $cd->diploma_number,
+                        'original_filename' => $cd->original_filename,
+                        'file_size' => $cd->file_size,
+                    ];
+                }
+            }
+            foreach ($hrdDocs->where('category', EmployeeDocument::CATEGORY_DIPLOMA) as $hd) {
+                $lvl = strtolower((string) $hd->level);
+                if (! $lvl) {
+                    continue;
+                }
+                $diplomaMap[$lvl] = [
+                    'source' => 'hrd_doc',
+                    'id' => $hd->id,
+                    'unit_id' => $hd->school_unit_id,
+                    'level' => $lvl,
+                    'institution_name' => $hd->title,
+                    'graduation_year' => $hd->document_date ? $hd->document_date->format('Y') : null,
+                    'diploma_number' => $hd->document_number,
+                    'original_filename' => $hd->original_filename,
+                    'file_size' => $hd->file_size,
+                ];
+            }
+
+            // 2) SK strictly for ACTIVE unit + employee
+            $skMap = [];
+            foreach ($hrdDocs->where('category', EmployeeDocument::CATEGORY_SK)->where('school_unit_id', $effUnitId)->where('employee_id', $effEmpId) as $hd) {
+                $key = $hd->sync_uuid ?: ('hrd-' . $hd->id);
+                $skMap[$key] = [
+                    'source' => 'hrd_doc',
+                    'id' => $hd->id,
+                    'sync_uuid' => $hd->sync_uuid,
+                    'unit_id' => $hd->school_unit_id,
+                    'title' => $hd->title,
+                    'document_number' => $hd->document_number,
+                    'document_date' => $hd->document_date?->format('Y-m-d'),
+                    'notes' => $hd->notes,
+                    'original_filename' => $hd->original_filename,
+                    'mime_type' => $hd->mime_type,
+                    'file_size' => $hd->file_size,
+                ];
+            }
+            foreach (collect($rawEmp['employee_documents'] ?? [])->where('category', EmployeeDocument::CATEGORY_SK) as $ud) {
+                $key = $ud['sync_uuid'] ?? ('unit-' . $ud['id']);
+                if (! isset($skMap[$key])) {
+                    $skMap[$key] = [
+                        'source' => 'unit_doc',
+                        'id' => $ud['id'],
+                        'sync_uuid' => $ud['sync_uuid'] ?? null,
+                        'unit_id' => $effUnitId,
+                        'title' => $ud['title'],
+                        'document_number' => $ud['document_number'] ?? null,
+                        'document_date' => $ud['document_date'] ?? null,
+                        'notes' => $ud['notes'] ?? null,
+                        'original_filename' => $ud['original_filename'] ?? null,
+                        'mime_type' => $ud['mime_type'] ?? 'application/pdf',
+                        'file_size' => $ud['file_size'] ?? null,
+                    ];
+                }
+            }
+            $skList = array_values($skMap);
+
+            // 3) Lainnya (shared across active user contexts)
+            $otherMap = [];
+            foreach ($hrdDocs->where('category', EmployeeDocument::CATEGORY_OTHER) as $hd) {
+                $key = $hd->sync_uuid ?: ('hrd-' . $hd->id);
+                $otherMap[$key] = [
+                    'source' => 'hrd_doc',
+                    'id' => $hd->id,
+                    'sync_uuid' => $hd->sync_uuid,
+                    'unit_id' => $hd->school_unit_id,
+                    'title' => $hd->title,
+                    'notes' => $hd->notes,
+                    'original_filename' => $hd->original_filename,
+                    'mime_type' => $hd->mime_type,
+                    'file_size' => $hd->file_size,
+                ];
+            }
+            foreach (collect($rawEmp['employee_documents'] ?? [])->where('category', EmployeeDocument::CATEGORY_OTHER) as $ud) {
+                $key = $ud['sync_uuid'] ?? ('unit-' . $ud['id']);
+                if (! isset($otherMap[$key])) {
+                    $otherMap[$key] = [
+                        'source' => 'unit_doc',
+                        'id' => $ud['id'],
+                        'sync_uuid' => $ud['sync_uuid'] ?? null,
+                        'unit_id' => $effUnitId,
+                        'title' => $ud['title'],
+                        'notes' => $ud['notes'] ?? null,
+                        'original_filename' => $ud['original_filename'] ?? null,
+                        'mime_type' => $ud['mime_type'] ?? 'application/pdf',
+                        'file_size' => $ud['file_size'] ?? null,
+                    ];
+                }
+            }
+            $otherList = array_values($otherMap);
+        }
+
+        return mobile_view('pimpinan.documents', [
+            'user' => $user,
+            'context' => $context,
+            'activeTab' => $activeTab,
+            'levels' => $levels,
+            'diplomaMap' => collect($diplomaMap),
+            'skList' => $skList,
+            'otherList' => $otherList,
+        ]);
+    }
+
+    public function storeDocument(Request $request)
+    {
+        $user = auth()->user();
+        $context = $this->resolveEmployeeContext($user);
+        if (! $context['employee'] || ! $context['target_unit']) {
+            return redirect()->back()->with('error', 'Akun belum terhubung dengan data pegawai.');
+        }
+
+        $category = $request->input('category');
+        if ($category === EmployeeDocument::CATEGORY_SK) {
+            abort(403, 'Dokumen SK hanya dapat diunggah melalui admin HRD Pusat.');
+        }
+
+        $rules = [
+            'category' => 'required|in:diploma,other',
+            'level' => $category === 'diploma'
+                ? ['required', \Illuminate\Validation\Rule::in(array_keys(CentralEmployeeDiploma::LEVELS))]
+                : 'nullable|string',
+            'title' => $category === 'diploma' ? 'nullable|string|max:255' : 'required|string|max:255',
+            'institution_name' => 'nullable|string|max:255',
+            'graduation_year' => 'nullable|string|max:10',
+            'diploma_number' => 'nullable|string|max:120',
+            'notes' => 'nullable|string|max:1000',
+            'file' => $category === 'other'
+                ? 'required|file|mimes:pdf,jpg,jpeg,png,webp|max:10240'
+                : 'required|file|mimes:pdf|mimetypes:application/pdf|max:10240',
+        ];
+
+        $validated = $request->validate($rules, [
+            'title.required' => 'Judul dokumen wajib diisi.',
+            'file.mimes' => $category === 'other' ? 'File harus berupa PDF atau Gambar (JPG/PNG/WebP).' : 'File Ijazah wajib berformat PDF.',
+        ]);
+
+        $meta = [
+            'employee_email' => $context['employee']['email'] ?? $user->email,
+            'level' => $validated['level'] ?? null,
+            'title' => $category === 'diploma'
+                ? ($validated['institution_name'] ?: (CentralEmployeeDiploma::LEVELS[$validated['level']] ?? strtoupper((string) $validated['level'])))
+                : $validated['title'],
+            'institution_name' => $validated['institution_name'] ?? null,
+            'graduation_year' => $validated['graduation_year'] ?? null,
+            'diploma_number' => $validated['diploma_number'] ?? null,
+            'document_number' => $validated['diploma_number'] ?? null,
+            'document_date' => (! empty($validated['graduation_year']) && preg_match('/^\d{4}$/', (string) $validated['graduation_year']))
+                ? $validated['graduation_year'] . '-01-01'
+                : null,
+            'notes' => $validated['notes'] ?? null,
+        ];
+
+        $this->docSyncService->storeFromHrd(
+            $context['target_unit'],
+            (int) $context['target_employee_id'],
+            $category,
+            $meta,
+            $request->file('file'),
+            null,
+            'hrd'
+        );
+
+        return redirect()->route('pimpinan.documents', ['tab' => $category])
+            ->with('success', 'Dokumen berhasil diunggah dan disinkronkan.');
+    }
+
+    public function updateDocument(Request $request, EmployeeDocument $document)
+    {
+        $user = auth()->user();
+        $context = $this->resolveEmployeeContext($user);
+        if ($document->category === EmployeeDocument::CATEGORY_SK) {
+            abort(403, 'Dokumen SK hanya dapat dikelola oleh admin HRD Pusat.');
+        }
+
+        $owns = collect($context['available_contexts'] ?? [])->contains(function ($ctx) use ($document) {
+            return (int) $ctx['unit_id'] === (int) $document->school_unit_id
+                && (int) $ctx['employee_id'] === (int) $document->employee_id;
+        });
+        abort_unless($owns, 403, 'Anda tidak berhak mengubah dokumen ini.');
+
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'notes' => 'nullable|string|max:1000',
+            'file' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:10240',
+        ]);
+
+        $unit = SchoolUnit::findOrFail($document->school_unit_id);
+        $this->docSyncService->storeFromHrd(
+            $unit,
+            (int) $document->employee_id,
+            $document->category,
+            [
+                'employee_email' => $document->employee_email,
+                'level' => $document->level,
+                'title' => $validated['title'],
+                'notes' => $validated['notes'] ?? null,
+            ],
+            $request->file('file'),
+            $document,
+            'hrd'
+        );
+
+        return redirect()->route('pimpinan.documents', ['tab' => $document->category])
+            ->with('success', 'Dokumen berhasil diperbarui dan disinkronkan.');
+    }
+
+    public function destroyDocument(Request $request, $id)
+    {
+        $user = auth()->user();
+        $context = $this->resolveEmployeeContext($user);
+        $source = $request->input('source', 'hrd_doc');
+
+        if ($source === 'central_diploma') {
+            abort_if(! $context['central_employee'], 403);
+            $diploma = CentralEmployeeDiploma::where('central_employee_id', $context['central_employee']->id)->findOrFail($id);
+            if ($diploma->file_path && Storage::disk('public')->exists($diploma->file_path)) {
+                Storage::disk('public')->delete($diploma->file_path);
+            }
+            EmployeeDocument::where('central_employee_id', $diploma->central_employee_id)
+                ->where('category', EmployeeDocument::CATEGORY_DIPLOMA)
+                ->where('level', $diploma->level)
+                ->delete();
+            $diploma->delete();
+            $this->docSyncService->forgetCaches();
+            return redirect()->route('pimpinan.documents', ['tab' => 'diploma'])->with('success', 'Ijazah PDF berhasil dihapus.');
+        }
+
+        if ($source === 'unit_diploma' || $source === 'unit_doc') {
+            $unitId = (int) $request->input('unit_id');
+            $empId = (int) ($context['target_employee_id'] ?? 0);
+            $category = (string) $request->input('category', 'diploma');
+            abort_if($category === 'sk', 403, 'Dokumen SK hanya dapat dihapus oleh admin HRD Pusat.');
+
+            $owns = collect($context['available_contexts'] ?? [])->contains(fn ($c) => (int) $c['unit_id'] === $unitId);
+            abort_unless($owns, 403);
+
+            foreach ($this->docSyncService->resolveTargetContexts($unitId, $empId) as $ctx) {
+                $u = SchoolUnit::find($ctx['unit_id']);
+                if ($u && $u->isExternal()) {
+                    $this->docSyncService->pushDeleteToUnit(
+                        $u,
+                        (int) $ctx['employee_id'],
+                        $category,
+                        $request->input('sync_uuid'),
+                        $request->input('level')
+                    );
+                }
+            }
+            $this->docSyncService->forgetCaches();
+            return redirect()->route('pimpinan.documents', ['tab' => $category])->with('success', 'Dokumen berhasil dihapus.');
+        }
+
+        $doc = EmployeeDocument::findOrFail($id);
+        abort_if($doc->category === EmployeeDocument::CATEGORY_SK, 403, 'Dokumen SK hanya dapat dihapus oleh admin HRD Pusat.');
+
+        $owns = collect($context['available_contexts'] ?? [])->contains(function ($ctx) use ($doc) {
+            return (int) $ctx['unit_id'] === (int) $doc->school_unit_id
+                && (int) $ctx['employee_id'] === (int) $doc->employee_id;
+        });
+        abort_unless($owns, 403);
+
+        $cat = $doc->category;
+        $this->docSyncService->deleteFromHrd($doc);
+
+        return redirect()->route('pimpinan.documents', ['tab' => $cat])->with('success', 'Dokumen berhasil dihapus.');
+    }
+
+    public function downloadDocument(Request $request, $source, $unitId, $docId)
+    {
+        $user = auth()->user();
+        $context = $this->resolveEmployeeContext($user);
+
+        if ($source === 'hrd_doc') {
+            $doc = EmployeeDocument::findOrFail($docId);
+            $owns = collect($context['available_contexts'] ?? [])->contains(function ($ctx) use ($doc) {
+                return (int) $ctx['unit_id'] === (int) $doc->school_unit_id
+                    && (int) $ctx['employee_id'] === (int) $doc->employee_id;
+            });
+            abort_unless($owns, 403, 'Anda tidak berhak mengakses dokumen ini.');
+        } else {
+            $ownsUnit = collect($context['available_contexts'] ?? [])->contains(fn ($c) => (int) $c['unit_id'] === (int) $unitId);
+            abort_unless($ownsUnit, 403, 'Anda tidak berhak mengakses dokumen ini.');
+        }
+
+        return app(EmployeeDocumentController::class)->download($request, $source, $unitId, $docId);
     }
 
     /**

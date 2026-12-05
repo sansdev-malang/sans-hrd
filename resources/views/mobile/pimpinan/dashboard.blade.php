@@ -242,11 +242,11 @@
                     </span>
                     <span class="text-[10px] font-bold text-slate-700 dark:text-zinc-200 leading-tight">Slip Gaji</span>
                 </a>
-                <a href="{{ route('pimpinan.profile') }}" class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3 flex flex-col items-center text-center gap-2 active:scale-95 transition-transform">
+                <a href="{{ route('pimpinan.documents') }}" class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3 flex flex-col items-center text-center gap-2 active:scale-95 transition-transform">
                     <span class="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                        <i data-lucide="file-badge" class="w-4 h-4"></i>
+                        <i data-lucide="folder-open" class="w-4 h-4"></i>
                     </span>
-                    <span class="text-[10px] font-bold text-slate-700 dark:text-zinc-200 leading-tight">Ijazah PDF</span>
+                    <span class="text-[10px] font-bold text-slate-700 dark:text-zinc-200 leading-tight">Dokumen</span>
                 </a>
             </section>
 
