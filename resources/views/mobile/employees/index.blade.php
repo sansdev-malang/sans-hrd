@@ -233,14 +233,21 @@
                     <div class="flex items-center gap-3 min-w-0">
                         <template x-if="detailEmp && detailEmp.photo_url">
                             <button type="button"
-                                    @click="openPhotoPreview(detailEmp.photo_url, detailEmp.name, detailEmp.unit_name)"
+                                    @click="openPhotoPreview(detailEmp.photo_url, detailEmp.name, (detailEmp.unit_name || '-') + (detailEmp.position ? ' • ' + detailEmp.position : ''))"
                                     class="shrink-0 rounded-2xl overflow-hidden border border-slate-200 dark:border-zinc-700 focus:outline-none"
                                     title="Perbesar foto">
                                 <img :src="detailEmp.photo_url" :alt="detailEmp.name" class="w-14 h-14 object-cover">
                             </button>
                         </template>
+                        <template x-if="detailEmp && !detailEmp.photo_url">
+                            <div class="w-14 h-14 rounded-2xl bg-[#009846]/12 text-[#009846] dark:text-emerald-400 font-extrabold text-lg flex items-center justify-center shrink-0"
+                                 x-text="(detailEmp.name || 'PG').substring(0, 2).toUpperCase()"></div>
+                        </template>
                         <div class="min-w-0">
-                            <span class="px-2 py-0.5 rounded-full bg-[#009846]/12 text-[#009846] dark:text-emerald-400 text-[10px] font-extrabold uppercase" x-text="detailEmp?.unit_name"></span>
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="px-2 py-0.5 rounded-full bg-[#009846]/12 text-[#009846] dark:text-emerald-400 text-[10px] font-extrabold uppercase" x-text="detailEmp?.unit_name"></span>
+                                <span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 text-[10px] font-bold" x-text="detailEmp?.employee_type?.name || '-'"></span>
+                            </div>
                             <h3 class="text-base font-extrabold text-slate-900 dark:text-white mt-1 truncate" x-text="detailEmp?.name"></h3>
                             <p class="text-xs text-slate-500 dark:text-zinc-400 truncate" x-text="detailEmp?.position || detailEmp?.subject_position || '-'"></p>
                         </div>
@@ -250,13 +257,58 @@
                     </button>
                 </div>
 
+                <!-- INFORMASI UMUM -->
                 <div class="rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200/70 dark:border-zinc-800 p-3.5 space-y-2 text-xs">
+                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 pb-1 border-b border-slate-200/70 dark:border-zinc-800">Informasi Umum</p>
                     <div class="flex justify-between gap-2"><span class="text-slate-400">Email</span><span class="font-semibold truncate" x-text="detailEmp?.email || '-'"></span></div>
-                    <div class="flex justify-between gap-2"><span class="text-slate-400">NIK / NUPTK / NIY</span><span class="font-mono font-semibold" x-text="detailEmp?.nuptk_nip_nik || detailEmp?.niy || '-'"></span></div>
-                    <div class="flex justify-between gap-2"><span class="text-slate-400">PIN ZKTeco</span><span class="font-mono font-bold text-[#009846]" x-text="detailEmp?.zkteco_uid || '-'"></span></div>
                     <div class="flex justify-between gap-2"><span class="text-slate-400">No. HP / WA</span><span class="font-mono" x-text="detailEmp?.phone || '-'"></span></div>
-                    <div class="flex justify-between gap-2"><span class="text-slate-400">Status</span><span class="font-bold" x-text="detailEmp?.status || 'Active'"></span></div>
+                    <div class="flex justify-between gap-2"><span class="text-slate-400">Jenis Kelamin</span><span class="font-semibold" x-text="detailEmp?.gender === 'Male' ? 'Laki-laki' : (detailEmp?.gender === 'Female' ? 'Perempuan' : '-')"></span></div>
+                    <div class="flex justify-between gap-2"><span class="text-slate-400">Tempat, Tgl Lahir</span><span class="font-semibold text-right" x-text="(detailEmp?.birth_place || '-') + ', ' + (detailEmp?.birth_date || '-')"></span></div>
+                    <div class="pt-1 border-t border-slate-200/60 dark:border-zinc-800">
+                        <span class="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">Alamat</span>
+                        <p class="text-xs text-slate-700 dark:text-zinc-200" x-text="detailEmp?.address || '-'"></p>
+                    </div>
                 </div>
+
+                <!-- KEPEGAWAIAN & IDENTITAS -->
+                <div class="rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200/70 dark:border-zinc-800 p-3.5 space-y-2 text-xs">
+                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 pb-1 border-b border-slate-200/70 dark:border-zinc-800">Kepegawaian &amp; Identitas</p>
+                    <div class="flex justify-between gap-2"><span class="text-slate-400">Status Pegawai</span><span class="font-semibold" x-text="detailEmp?.employment_status || '-'"></span></div>
+                    <div class="flex justify-between gap-2"><span class="text-slate-400">Status Keaktifan</span><span class="font-bold" x-text="detailEmp?.status || 'Active'"></span></div>
+                    <div class="flex justify-between gap-2"><span class="text-slate-400">Tugas Tambahan</span><span class="font-semibold text-right" x-text="detailEmp?.additional_position || '-'"></span></div>
+                    <div class="flex justify-between gap-2"><span class="text-slate-400">Masa Kerja</span><span class="font-semibold" x-text="detailEmp?.work_period || '-'"></span></div>
+                    <div class="flex justify-between gap-2"><span class="text-slate-400">Pangkat / Gol.</span><span class="font-semibold" x-text="detailEmp?.pangkat_golongan || '-'"></span></div>
+                    <div class="flex justify-between gap-2"><span class="text-slate-400">PIN ZKTeco</span><span class="font-mono font-bold text-[#009846]" x-text="detailEmp?.zkteco_uid || '-'"></span></div>
+                    <div class="flex justify-between gap-2"><span class="text-slate-400">NIK</span><span class="font-mono font-semibold" x-text="detailEmp?.nik || '-'"></span></div>
+                    <div class="flex justify-between gap-2"><span class="text-slate-400">NIY</span><span class="font-mono font-semibold" x-text="detailEmp?.niy || '-'"></span></div>
+                    <div class="flex justify-between gap-2"><span class="text-slate-400">NUPTK</span><span class="font-mono font-semibold" x-text="detailEmp?.nuptk || '-'"></span></div>
+                    <div class="flex justify-between gap-2"><span class="text-slate-400">No. UKG / NRG</span><span class="font-mono font-semibold" x-text="(detailEmp?.no_ukg || '-') + ' / ' + (detailEmp?.nrg || '-')"></span></div>
+                </div>
+
+                <!-- PENDIDIKAN & SK -->
+                <div class="rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200/70 dark:border-zinc-800 p-3.5 space-y-2 text-xs">
+                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 pb-1 border-b border-slate-200/70 dark:border-zinc-800">Pendidikan &amp; SK</p>
+                    <div class="flex justify-between gap-2"><span class="text-slate-400">Pendidikan</span><span class="font-semibold text-right" x-text="(detailEmp?.last_education || '-') + (detailEmp?.major ? ' (' + detailEmp.major + ')' : '')"></span></div>
+                    <div class="flex justify-between gap-2"><span class="text-slate-400">Tgl Mulai Tugas</span><span class="font-semibold" x-text="detailEmp?.task_start_date || '-'"></span></div>
+                    <div class="flex justify-between gap-2"><span class="text-slate-400">Info SK</span><span class="font-semibold text-right" x-text="(detailEmp?.last_sk_number || 'Tidak Ada SK') + (detailEmp?.last_sk_date ? ' (' + detailEmp.last_sk_date + ')' : '')"></span></div>
+                </div>
+
+                <!-- BERKAS IJAZAH PDF -->
+                <template x-if="detailEmp && detailEmp.diplomas && detailEmp.diplomas.length">
+                    <div class="rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200/70 dark:border-zinc-800 p-3.5 space-y-2 text-xs">
+                        <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Berkas Ijazah PDF</p>
+                        <div class="flex flex-wrap gap-2">
+                            <template x-for="doc in detailEmp.diplomas" :key="doc.id + '-' + doc.level">
+                                <a :href="'/employees/diplomas/' + (detailEmp.is_linked_unit_employee && detailEmp.linked_school_unit_id ? detailEmp.linked_school_unit_id : detailEmp.unit_id) + '/' + doc.id + '/download?preview=1'"
+                                   target="_blank" rel="noopener noreferrer"
+                                   class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-[#009846] dark:text-emerald-400 border border-[#009846]/20 text-[11px] font-extrabold">
+                                    <span class="uppercase" x-text="doc.level"></span>
+                                    <span class="text-[10px] opacity-75" x-text="doc.graduation_year ? '(' + doc.graduation_year + ')' : 'PDF'"></span>
+                                </a>
+                            </template>
+                        </div>
+                    </div>
+                </template>
 
                 <div class="grid grid-cols-2 gap-2.5">
                     <template x-if="detailEmp && !detailEmp.is_central && !detailEmp.is_linked_unit_employee">
@@ -389,7 +441,7 @@
                 <div class="relative w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-3xl overflow-hidden shadow-2xl">
                     <button type="button" @click="previewPhoto = null"
                             class="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-black/60 text-white flex items-center justify-center">
-                        <i data-lucide="x" class="w-4 h-4"></i>
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
                     </button>
                     <img :src="previewPhoto?.url" :alt="previewPhoto?.name" class="w-full max-h-[70vh] object-contain bg-black">
                     <div class="p-4 bg-zinc-900 text-white">

@@ -122,7 +122,8 @@ class CentralEmployee extends Model
         $typeMap = [
             'teacher' => ['code' => 'teacher', 'name' => 'Guru'],
             'employee' => ['code' => 'employee', 'name' => 'Staf / Karyawan'],
-            'management' => ['code' => 'management', 'name' => 'Manajemen / Pimpinan'],
+            'management' => ['code' => 'management', 'name' => 'Manajemen'],
+            'pimpinan' => ['code' => 'pimpinan', 'name' => 'Pimpinan'],
         ];
 
         $isLinked = $this->isLinkedUnitEmployee() && $linkedUnitEmployee;

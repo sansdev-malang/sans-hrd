@@ -1111,7 +1111,8 @@ class EmployeeController extends Controller
 
         if (!$unit->isExternal()) {
             return response()->json([
-                ['code' => 'management', 'name' => 'Manajemen / Pimpinan'],
+                ['code' => 'management', 'name' => 'Manajemen'],
+                ['code' => 'pimpinan', 'name' => 'Pimpinan'],
                 ['code' => 'teacher', 'name' => 'Guru'],
                 ['code' => 'employee', 'name' => 'Staf / Karyawan'],
             ]);

@@ -595,7 +595,7 @@
                 <div class="relative w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
                     <button type="button" @click="previewPhoto = null"
                             class="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center cursor-pointer">
-                        <i data-lucide="x" class="w-4 h-4"></i>
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
                     </button>
                     <img :src="previewPhoto?.url" :alt="previewPhoto?.name" class="w-full max-h-[75vh] object-contain bg-black">
                     <div class="p-4 bg-slate-900 text-white">

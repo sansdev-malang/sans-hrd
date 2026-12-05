@@ -18,7 +18,7 @@ class SchoolUnitService
         if ($typeCode === 'tkg') {
             return false;
         }
-        if ($typeCode === 'management') {
+        if (in_array($typeCode, ['management', 'pimpinan'], true)) {
             return true;
         }
 
