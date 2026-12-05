@@ -51,11 +51,28 @@
 
                         <p class="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">{{ $lr->reason }}</p>
 
-                        @if($lr->notes || $lr->attachment)
+                        @php
+                            $rawLrAtt = trim((string) ($lr->attachment ?? ''));
+                            $lrAttUrl = $rawLrAtt !== ''
+                                ? (preg_match('#^https?://#i', $rawLrAtt) ? $rawLrAtt : (str_starts_with(ltrim($rawLrAtt, '/'), 'storage/') ? '/' . ltrim($rawLrAtt, '/') : '/storage/' . ltrim($rawLrAtt, '/')))
+                                : null;
+                            $isLrImage = $lrAttUrl && preg_match('/\.(jpe?g|png|webp|gif)(\?.*)?$/i', $lrAttUrl);
+                        @endphp
+                        @if($lrAttUrl && $isLrImage)
+                            <a href="{{ $lrAttUrl }}" target="_blank" rel="noopener noreferrer" class="block overflow-hidden rounded-2xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950">
+                                <img src="{{ $lrAttUrl }}" alt="Lampiran Izin" loading="lazy" class="w-full max-h-40 object-cover">
+                            </a>
+                        @endif
+
+                        @if($lr->notes || $lrAttUrl)
                             <div class="pt-2 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2 text-[11px]">
                                 <span class="text-slate-400 italic truncate">{{ $lr->notes ?? '' }}</span>
-                                @if($lr->attachment)
-                                    <a href="{{ asset('storage/' . $lr->attachment) }}" target="_blank" class="font-bold text-[#009846] shrink-0">Lampiran</a>
+                                @if($lrAttUrl)
+                                    <a href="{{ $lrAttUrl }}" target="_blank" rel="noopener noreferrer"
+                                       class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#009846]/10 text-[#009846] dark:bg-emerald-950/50 dark:text-emerald-400 border border-[#009846]/20 font-extrabold shrink-0">
+                                        <i data-lucide="paperclip" class="w-3 h-3"></i>
+                                        <span>Lihat Lampiran</span>
+                                    </a>
                                 @endif
                             </div>
                         @endif

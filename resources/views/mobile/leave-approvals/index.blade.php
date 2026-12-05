@@ -58,6 +58,11 @@
                     $startC = $leave->start_date ? \Carbon\Carbon::parse($leave->start_date) : null;
                     $endC = $leave->end_date ? \Carbon\Carbon::parse($leave->end_date) : null;
                     $days = ($startC && $endC) ? ($startC->diffInDays($endC) + 1) : 1;
+                    $rawAtt = trim((string) ($leave->attachment ?? ''));
+                    $attUrl = $rawAtt !== ''
+                        ? (preg_match('#^https?://#i', $rawAtt) ? $rawAtt : (str_starts_with(ltrim($rawAtt, '/'), 'storage/') ? '/' . ltrim($rawAtt, '/') : '/storage/' . ltrim($rawAtt, '/')))
+                        : '';
+                    $isImageAtt = $attUrl !== '' && (bool) preg_match('/\.(jpe?g|png|webp|gif)(\?.*)?$/i', $attUrl);
                     $cardPayload = [
                         'id' => $leave->id,
                         'name' => $leave->employee_name ?? 'Pegawai',
@@ -69,7 +74,8 @@
                         'reason' => $leave->reason ?? '-',
                         'status' => $leave->status,
                         'notes' => $leave->notes ?? '',
-                        'attachment' => $leave->attachment ?? '',
+                        'attachment' => $attUrl,
+                        'is_image_attachment' => $isImageAtt,
                         'start_date' => $startC ? $startC->format('Y-m-d') : '',
                         'end_date' => $endC ? $endC->format('Y-m-d') : '',
                     ];
@@ -97,6 +103,22 @@
                     <p @click="detailLeave = @js($cardPayload)" class="text-xs text-slate-600 dark:text-zinc-300 line-clamp-2 leading-relaxed">
                         {{ $leave->reason }}
                     </p>
+
+                    @if($attUrl !== '')
+                        <div class="space-y-2">
+                            @if($isImageAtt)
+                                <a href="{{ $attUrl }}" target="_blank" rel="noopener noreferrer" class="block overflow-hidden rounded-2xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950">
+                                    <img src="{{ $attUrl }}" alt="Lampiran Izin" loading="lazy" class="w-full max-h-40 object-cover">
+                                </a>
+                            @endif
+                            <a href="{{ $attUrl }}" target="_blank" rel="noopener noreferrer"
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#009846]/10 text-[#009846] dark:bg-emerald-950/50 dark:text-emerald-400 border border-[#009846]/20 text-[11px] font-extrabold active:scale-95 transition-transform">
+                                <i data-lucide="paperclip" class="w-3.5 h-3.5 shrink-0"></i>
+                                <span>Lihat Lampiran</span>
+                                <i data-lucide="external-link" class="w-3 h-3 shrink-0 opacity-75"></i>
+                            </a>
+                        </div>
+                    @endif
 
                     <div class="pt-2.5 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2">
                         <button type="button" @click="detailLeave = @js($cardPayload)" class="text-[11px] font-bold text-slate-500 dark:text-zinc-400">
@@ -246,9 +268,17 @@
                         <p class="text-slate-700 dark:text-zinc-200" x-text="detailLeave?.reason"></p>
                     </div>
                     <template x-if="detailLeave?.attachment">
-                        <div class="pt-2">
-                            <a :href="detailLeave.attachment" target="_blank" class="inline-flex items-center gap-1.5 font-extrabold text-[#009846]">
-                                <i data-lucide="paperclip" class="w-3.5 h-3.5"></i> Buka Lampiran
+                        <div class="pt-2 space-y-2">
+                            <template x-if="detailLeave?.is_image_attachment">
+                                <a :href="detailLeave.attachment" target="_blank" rel="noopener noreferrer" class="block overflow-hidden rounded-2xl border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+                                    <img :src="detailLeave.attachment" alt="Lampiran Izin" class="w-full max-h-48 object-cover">
+                                </a>
+                            </template>
+                            <a :href="detailLeave.attachment" target="_blank" rel="noopener noreferrer"
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#009846]/10 text-[#009846] dark:bg-emerald-950/50 dark:text-emerald-400 border border-[#009846]/20 text-[11px] font-extrabold">
+                                <i data-lucide="paperclip" class="w-3.5 h-3.5"></i>
+                                <span>Buka Lampiran</span>
+                                <i data-lucide="external-link" class="w-3 h-3 opacity-75"></i>
                             </a>
                         </div>
                     </template>
