@@ -424,6 +424,13 @@
                 <span>Profil Saya</span>
             </a>
 
+            <!-- Buka Tampilan Mobile -->
+            <a href="{{ route('ui-mode.switch', 'mobile') }}"
+                class="flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 rounded-lg transition-colors m-1">
+                <i data-lucide="smartphone" class="w-4 h-4"></i>
+                <span>Mode Mobile</span>
+            </a>
+
             <div class="border-t border-slate-100 dark:border-slate-800 my-1"></div>
 
             <!-- Log Out -->

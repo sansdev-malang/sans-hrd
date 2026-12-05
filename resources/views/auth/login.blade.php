@@ -85,6 +85,15 @@
                 <span id="btn-text">Log In</span>
             </button>
         </form>
+
+        <div class="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+            <span>{{ setting('app_name', 'SAANS HRD') }}</span>
+            <a href="{{ route('ui-mode.switch', 'mobile') }}"
+               class="inline-flex items-center gap-1.5 font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">
+                <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+                <span>Mode Mobile</span>
+            </a>
+        </div>
     </div>
 
     <script>
