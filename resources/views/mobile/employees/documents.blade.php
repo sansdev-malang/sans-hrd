@@ -1,5 +1,41 @@
 <x-mobile-layout :title="'Dokumen Pegawai'" :subtitle="['diploma' => 'Ijazah PDF (SD–S3)', 'sk' => 'SK Pegawai (Per Unit)', 'other' => 'Dokumen Lainnya'][$activeTab]" :backUrl="route('mobile.menu')">
-    <div class="p-4 space-y-3.5" x-data="{ selectedEmp: null, category: '{{ $activeTab }}' }">
+    <div class="p-4 space-y-3.5"
+         x-data="{
+            showSheet: false,
+            modalMode: 'create',
+            targetDocId: null,
+            selectedEmp: null,
+            formCategory: '{{ $activeTab }}',
+            formLevel: 's1',
+            formTitle: '',
+            formDocNumber: '',
+            formDocDate: '',
+            formNotes: '',
+            openCreate(emp, level = 's1') {
+                this.modalMode = 'create';
+                this.targetDocId = null;
+                this.selectedEmp = emp;
+                this.formCategory = '{{ $activeTab }}';
+                this.formLevel = level;
+                this.formTitle = '';
+                this.formDocNumber = '';
+                this.formDocDate = '';
+                this.formNotes = '';
+                this.showSheet = true;
+            },
+            openEdit(emp, doc) {
+                this.modalMode = 'edit';
+                this.targetDocId = doc.id;
+                this.selectedEmp = emp;
+                this.formCategory = '{{ $activeTab }}';
+                this.formLevel = doc.level || 's1';
+                this.formTitle = doc.title || '';
+                this.formDocNumber = doc.document_number || '';
+                this.formDocDate = doc.document_date || '';
+                this.formNotes = doc.notes || '';
+                this.showSheet = true;
+            }
+         }">
 
         <!-- CATEGORY TABS -->
         <div class="grid grid-cols-3 p-1 rounded-2xl bg-slate-200/70 dark:bg-zinc-800/80 text-[11px] font-extrabold">
@@ -42,7 +78,7 @@
                             <h3 class="text-sm font-extrabold text-slate-900 dark:text-white mt-1 truncate">{{ $emp['name'] }}</h3>
                             <p class="text-[11px] text-slate-500 dark:text-zinc-400 truncate">{{ $emp['position'] ?? '-' }}</p>
                         </div>
-                        <button type="button" @click="selectedEmp = @js($emp)"
+                        <button type="button" @click='openCreate(@js($emp))'
                                 class="h-8 px-3 rounded-xl bg-[#009846] text-white text-[11px] font-extrabold shrink-0">+ Upload</button>
                     </div>
 
@@ -56,7 +92,10 @@
                                         {{ strtoupper($code) }}
                                     </a>
                                 @else
-                                    <span class="inline-flex items-center px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-400 text-[11px] font-semibold">{{ strtoupper($code) }}</span>
+                                    <button type="button" @click='openCreate(@js($emp), "{{ $code }}")'
+                                            class="inline-flex items-center px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-500 text-[11px] font-semibold">
+                                        + {{ strtoupper($code) }}
+                                    </button>
                                 @endif
                             @endforeach
                         </div>
@@ -72,6 +111,9 @@
                                 </div>
                                 <div class="flex items-center gap-1 shrink-0">
                                     <a href="{{ route('employees.documents.download', [$doc['source'], $doc['unit_id'], $doc['id'], 'preview' => 1]) }}" target="_blank" class="px-2 py-1 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-[10px] font-bold">Lihat</a>
+                                    @if($doc['source'] === 'hrd_doc')
+                                        <button type="button" @click='openEdit(@js($emp), @js($doc))' class="px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-[10px] font-bold">Edit</button>
+                                    @endif
                                     <form method="POST" action="{{ route('employees.documents.destroy', $doc['id']) }}" onsubmit="return confirm('Hapus dokumen ini?')">
                                         @csrf @method('DELETE')
                                         <input type="hidden" name="source" value="{{ $doc['source'] }}">
@@ -93,39 +135,46 @@
             @endforelse
         </div>
 
-        <!-- BOTTOM SHEET UPLOAD -->
-        <div x-show="selectedEmp" x-cloak class="fixed inset-0 z-[70] flex items-end justify-center">
-            <div @click="selectedEmp = null" class="fixed inset-0 bg-slate-950/55 backdrop-blur-xs"></div>
+        <!-- BOTTOM SHEET UPLOAD / EDIT -->
+        <div x-show="showSheet" x-cloak class="fixed inset-0 z-[70] flex items-end justify-center">
+            <div @click="showSheet = false" class="fixed inset-0 bg-slate-950/55 backdrop-blur-xs"></div>
             <div class="relative w-full max-w-xl bg-white dark:bg-zinc-900 rounded-t-3xl p-5 pb-8 border-t border-slate-200 dark:border-zinc-800 shadow-2xl space-y-4">
                 <div class="w-10 h-1 rounded-full bg-slate-300 dark:bg-zinc-700 mx-auto"></div>
                 <div class="flex items-center justify-between">
                     <div>
-                        <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Unggah {{ ['diploma' => 'Ijazah PDF', 'sk' => 'SK Pegawai (PDF)', 'other' => 'Dokumen Lainnya'][$activeTab] }}</h3>
+                        <h3 class="text-base font-extrabold text-slate-900 dark:text-white"
+                            x-text="(modalMode === 'edit' ? 'Edit ' : 'Unggah ') + {{ json_encode(['diploma' => 'Ijazah PDF', 'sk' => 'SK Pegawai (PDF)', 'other' => 'Dokumen Lainnya'][$activeTab]) }}"></h3>
                         <p class="text-xs text-slate-500" x-text="selectedEmp ? selectedEmp.name + ' • ' + selectedEmp.unit_name : ''"></p>
                     </div>
-                    <button type="button" @click="selectedEmp = null" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+                    <button type="button" @click="showSheet = false" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
                 </div>
-                <form method="POST" action="{{ route('employees.documents.store') }}" enctype="multipart/form-data" class="space-y-3 text-xs">
+                <form method="POST" :action="modalMode === 'edit' && targetDocId ? '/employees/documents/' + targetDocId : '{{ route('employees.documents.store') }}'" enctype="multipart/form-data" class="space-y-3 text-xs">
                     @csrf
+                    <template x-if="modalMode === 'edit'">
+                        <input type="hidden" name="_method" value="PUT">
+                    </template>
                     <input type="hidden" name="school_unit_id" :value="selectedEmp?.effective_unit_id">
                     <input type="hidden" name="employee_id" :value="selectedEmp?.effective_employee_id">
                     <input type="hidden" name="employee_email" :value="selectedEmp?.email">
                     <input type="hidden" name="category" value="{{ $activeTab }}">
+                    <input type="hidden" name="filter_unit" value="{{ request('unit') }}">
+                    <input type="hidden" name="filter_search" value="{{ request('search') }}">
                     @if($activeTab === 'diploma')
-                        <select name="level" required class="w-full h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 font-bold">
+                        <select name="level" x-model="formLevel" required class="w-full h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 font-bold">
                             @foreach($levels as $k => $v)<option value="{{ $k }}">{{ $v }}</option>@endforeach
                         </select>
-                        <input type="text" name="institution_name" placeholder="Nama Sekolah / Universitas" class="w-full h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
+                        <input type="text" name="institution_name" x-model="formTitle" placeholder="Nama Sekolah / Universitas" class="w-full h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
                     @else
-                        <input type="text" name="title" required placeholder="{{ $activeTab === 'sk' ? 'Judul SK (mis. SK Kepala Sekolah)' : 'Judul Dokumen (mis. KTP)' }}" class="w-full h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 font-bold">
+                        <input type="text" name="title" x-model="formTitle" required placeholder="{{ $activeTab === 'sk' ? 'Judul SK (mis. SK Kepala Sekolah) *' : 'Judul Dokumen (mis. KTP) *' }}" class="w-full h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 font-bold">
                         @if($activeTab === 'sk')
                             <div class="grid grid-cols-2 gap-2">
-                                <input type="text" name="document_number" placeholder="No. SK" class="h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
-                                <input type="date" name="document_date" class="h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
+                                <input type="text" name="document_number" x-model="formDocNumber" placeholder="No. SK" class="h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
+                                <input type="date" name="document_date" x-model="formDocDate" class="h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
                             </div>
                         @endif
+                        <input type="text" name="notes" x-model="formNotes" placeholder="Keterangan (opsional)" class="w-full h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
                     @endif
-                    <input type="file" name="file" required accept="{{ $activeTab === 'other' ? 'application/pdf,.pdf,image/*' : 'application/pdf,.pdf' }}"
+                    <input type="file" name="file" :required="modalMode !== 'edit'" accept="{{ $activeTab === 'other' ? 'application/pdf,.pdf,image/*' : 'application/pdf,.pdf' }}"
                            onchange="window.compressSelectedFile(this, 'hrdMobAdminOptInfo')"
                            class="w-full text-xs p-2.5 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
                     <p id="hrdMobAdminOptInfo" class="text-[11px] text-[#009846]"></p>
