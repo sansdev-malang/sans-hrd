@@ -382,7 +382,7 @@
                                                 @if(!empty($emp['is_linked_unit_employee']) && !empty($emp['linked_unit_name']))
                                                     <span class="ml-1 px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 font-semibold text-[9px]">Tautan {{ $emp['linked_unit_name'] }}</span>
                                                 @endif
-                                                @if(!empty($emp['is_central']))
+                                                @if(auth()->user()->isSuperAdmin() && !empty($emp['is_central']))
                                                     @if(!empty($emp['has_account']))
                                                         <span class="ml-1 px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 font-semibold text-[9px]" title="Sudah punya akun login: {{ $emp['account_email'] ?? '' }}">Akun Aktif</span>
                                                     @else
@@ -442,7 +442,7 @@
                                 </td>
                                 <td class="px-3 md:px-6 py-3 md:py-4 text-right">
                                     <div class="flex gap-2 justify-end">
-                                        @if(!empty($emp['is_central']) && empty($emp['has_account']))
+                                        @if(auth()->user()->isSuperAdmin() && !empty($emp['is_central']) && empty($emp['has_account']))
                                             <button type="button" @click='openCreateAccount(@json($emp))' class="h-8 px-2.5 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold rounded-lg border border-emerald-200/70 dark:border-emerald-800/50 transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap" title="Buatkan akun login HRD untuk pegawai Yayasan">
                                                 <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
                                                 Buat Akun
@@ -834,18 +834,20 @@
                     <!-- Footer -->
                     <div class="bg-slate-50 dark:bg-slate-900/50 px-6 py-4 flex items-center justify-between gap-3 border-t border-slate-200 dark:border-slate-800">
                         <div>
-                            <template x-if="selectedEmp && selectedEmp.is_central && selectedEmp.has_account">
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
-                                    Akun Login: <span class="font-mono" x-text="selectedEmp.account_email"></span>
-                                    <span class="uppercase text-[10px] opacity-80" x-text="'(' + (selectedEmp.account_role || '-') + ')'"></span>
-                                </span>
-                            </template>
-                            <template x-if="selectedEmp && selectedEmp.is_central && !selectedEmp.has_account">
-                                <button type="button" @click="openCreateAccount(selectedEmp)" class="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer">
-                                    <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
-                                    <span>Buatkan Akun Login</span>
-                                </button>
-                            </template>
+                            @if(auth()->user()->isSuperAdmin())
+                                <template x-if="selectedEmp && selectedEmp.is_central && selectedEmp.has_account">
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
+                                        Akun Login: <span class="font-mono" x-text="selectedEmp.account_email"></span>
+                                        <span class="uppercase text-[10px] opacity-80" x-text="'(' + (selectedEmp.account_role || '-') + ')'"></span>
+                                    </span>
+                                </template>
+                                <template x-if="selectedEmp && selectedEmp.is_central && !selectedEmp.has_account">
+                                    <button type="button" @click="openCreateAccount(selectedEmp)" class="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer">
+                                        <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+                                        <span>Buatkan Akun Login</span>
+                                    </button>
+                                </template>
+                            @endif
                         </div>
                         <button type="button" @click="showEmpDetailModal = false" class="h-9 px-4 inline-flex items-center justify-center rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold shadow-sm hover:bg-slate-800 dark:hover:bg-slate-200 transition-colors cursor-pointer">
                             Tutup
@@ -855,6 +857,7 @@
             </div>
         </div>
 
+        @if(auth()->user()->isSuperAdmin())
         <!-- MODAL BUAT AKUN LOGIN PEGAWAI YAYASAN -->
         <template x-teleport="body">
             <div x-show="showCreateAccountModal" x-cloak class="fixed inset-0 z-[105] overflow-y-auto" role="dialog" aria-modal="true">
@@ -906,6 +909,7 @@
                 </div>
             </div>
         </template>
+        @endif
 
         <!-- ===== MODAL TAMBAH PEGAWAI ===== -->
         <div x-show="showCreateModal" 
@@ -1033,6 +1037,7 @@
                                             </div>
                                         </div>
 
+                                        @if(auth()->user()->isSuperAdmin())
                                         <!-- Pembuatan Akun Login Langsung untuk Pegawai Yayasan -->
                                         <div id="pimpinan-account-box" class="pt-3 border-t border-indigo-200/70 dark:border-indigo-800/70 space-y-2.5">
                                             <label class="inline-flex items-center gap-2 cursor-pointer select-none">
@@ -1066,6 +1071,7 @@
                                                 </div>
                                             </div>
                                         </div>
+                                        @endif
                                     </div>
 
                                     <!-- Biodata Pegawai Non-Linked -->

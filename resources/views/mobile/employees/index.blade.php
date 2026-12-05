@@ -205,7 +205,7 @@
                                     <span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 text-[9px] font-extrabold uppercase">
                                         {{ $emp['unit_name'] ?? '-' }}
                                     </span>
-                                    @if(!empty($emp['is_central']))
+                                    @if(auth()->user()->isSuperAdmin() && !empty($emp['is_central']))
                                         <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold {{ !empty($emp['has_account']) ? 'bg-emerald-50 dark:bg-emerald-950/50 text-[#009846] dark:text-emerald-400' : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300' }}">
                                             {{ !empty($emp['has_account']) ? 'Akun Aktif' : 'Belum Ada Akun' }}
                                         </span>
@@ -327,14 +327,17 @@
                     </div>
                 </template>
 
+                @if(auth()->user()->isSuperAdmin())
                 <template x-if="detailEmp && detailEmp.is_central && detailEmp.has_account">
                     <div class="rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 p-3 text-xs flex items-center justify-between gap-2">
                         <span class="font-bold text-[#009846] dark:text-emerald-400">Akun Login Aktif</span>
                         <span class="font-mono text-[11px] text-slate-700 dark:text-zinc-200 truncate" x-text="detailEmp.account_email + ' (' + (detailEmp.account_role || '-') + ')'"></span>
                     </div>
                 </template>
+                @endif
 
                 <div class="grid grid-cols-2 gap-2.5">
+                    @if(auth()->user()->isSuperAdmin())
                     <template x-if="detailEmp && detailEmp.is_central && !detailEmp.has_account">
                         <button type="button" @click="openAccountSheet(detailEmp)"
                                 class="h-11 rounded-2xl bg-[#009846] text-white text-xs font-extrabold flex items-center justify-center gap-1.5">
@@ -342,6 +345,7 @@
                             <span>Buat Akun</span>
                         </button>
                     </template>
+                    @endif
                     <template x-if="detailEmp && !detailEmp.is_central && !detailEmp.is_linked_unit_employee">
                         <button type="button" @click="openMutate(detailEmp)"
                                 class="h-11 rounded-2xl bg-[#009846] text-white text-xs font-extrabold flex items-center justify-center gap-1.5">
@@ -358,6 +362,7 @@
             </div>
         </div>
 
+        @if(auth()->user()->isSuperAdmin())
         <!-- BOTTOM SHEET: BUAT AKUN LOGIN YAYASAN -->
         <div x-show="showAccountSheet" x-cloak class="fixed inset-0 z-[80] flex items-end justify-center">
             <div @click="showAccountSheet = false" class="fixed inset-0 bg-slate-950/55 backdrop-blur-xs"></div>
@@ -406,6 +411,7 @@
                 </form>
             </div>
         </div>
+        @endif
 
         <!-- BOTTOM SHEET: MUTASI LINTAS UNIT -->
         <div x-show="showMutateSheet" x-cloak class="fixed inset-0 z-[75] flex items-end justify-center">

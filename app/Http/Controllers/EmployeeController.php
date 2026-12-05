@@ -1318,6 +1318,10 @@ class EmployeeController extends Controller
      */
     public function createCentralAccount(Request $request, $unitId, $id)
     {
+        if (!auth()->user()?->isSuperAdmin()) {
+            abort(403, 'Hanya Super Admin yang dapat membuat akun login.');
+        }
+
         $unit = SchoolUnit::findOrFail($unitId);
         if ($unit->isExternal()) {
             abort(404);
@@ -1374,6 +1378,10 @@ class EmployeeController extends Controller
     {
         if (!$request->boolean('create_account')) {
             return null;
+        }
+
+        if (!auth()->user()?->isSuperAdmin()) {
+            abort(403, 'Hanya Super Admin yang dapat membuat akun login.');
         }
 
         $email = trim((string) ($request->input('account_email') ?: $fallbackEmail ?: ''));
