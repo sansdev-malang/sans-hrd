@@ -129,24 +129,24 @@
             </div>
         </section>
 
-        <!-- HORIZONTAL CAROUSEL: STATISTIK PER UNIT -->
+        <!-- STATISTIK PER UNIT (GRID 2 KOLOM) -->
         <section class="space-y-2">
             <h2 class="px-1 text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Kehadiran Per Unit</h2>
-            <div class="flex gap-3 overflow-x-auto no-scrollbar snap-x pb-1">
+            <div class="grid grid-cols-2 gap-2.5">
                 @foreach($unitStats as $unitName => $st)
                     @php $rate = $st['total'] > 0 ? round(($st['hadir'] / $st['total']) * 100) : 0; @endphp
-                    <div class="snap-start shrink-0 w-52 bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3.5 shadow-2xs space-y-2.5">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-extrabold text-slate-900 dark:text-white uppercase">{{ $unitName }}</span>
-                            <span class="text-xs font-extrabold text-[#009846] dark:text-emerald-400">{{ $rate }}%</span>
+                    <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3.5 shadow-2xs space-y-2">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-xs font-extrabold text-slate-900 dark:text-white uppercase truncate">{{ $unitName }}</span>
+                            <span class="text-xs font-extrabold text-[#009846] dark:text-emerald-400 shrink-0">{{ $rate }}%</span>
                         </div>
                         <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden">
                             <div class="h-full rounded-full bg-[#009846]" style="width: {{ $rate }}%"></div>
                         </div>
                         <div class="flex items-center justify-between text-[10px] font-bold text-slate-500 dark:text-zinc-400">
-                            <span>Hadir: <strong class="text-slate-900 dark:text-white">{{ $st['hadir'] }}</strong></span>
-                            <span>Izin: <strong class="text-amber-600">{{ $st['izin'] + $st['sakit'] }}</strong></span>
-                            <span>Alpa: <strong class="text-rose-600">{{ $st['alpa'] }}</strong></span>
+                            <span>H:<strong class="text-slate-900 dark:text-white">{{ $st['hadir'] }}</strong></span>
+                            <span>I:<strong class="text-amber-600">{{ $st['izin'] + $st['sakit'] }}</strong></span>
+                            <span>A:<strong class="text-rose-600">{{ $st['alpa'] }}</strong></span>
                         </div>
                     </div>
                 @endforeach
