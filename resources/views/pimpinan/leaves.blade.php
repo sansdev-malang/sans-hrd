@@ -22,16 +22,26 @@
             </div>
         @endif
 
-        <section>
-            <h2 class="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50">Pengajuan Izin, Sakit, Cuti &amp; Dinas</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400">
-                @if($user->isTopPimpinan())
-                    Pengajuan oleh role Pimpinan otomatis disetujui sistem dan tercatat di HRD Pusat.
-                @else
-                    Pengajuan oleh Kepala Sekolah / Waka / Manajemen akan diteruskan ke HRD Pusat untuk persetujuan.
-                @endif
-            </p>
+        <section class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+            <div>
+                <h2 class="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50">Pengajuan Izin, Sakit, Cuti &amp; Dinas</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">
+                    @if($user->isTopPimpinan())
+                        Pengajuan oleh role Pimpinan otomatis disetujui sistem dan tercatat di HRD Pusat.
+                    @else
+                        Pengajuan oleh Kepala Sekolah / Waka / Manajemen akan diteruskan ke HRD Pusat untuk persetujuan.
+                    @endif
+                </p>
+            </div>
+            @include('pimpinan.partials.unit-switcher')
         </section>
+
+        @if(count($context['available_contexts'] ?? []) > 1)
+            <div class="p-3.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-900/60 text-indigo-800 dark:text-indigo-200 text-xs flex items-center gap-2.5">
+                <i data-lucide="refresh-cw" class="w-4 h-4 shrink-0 text-indigo-600 dark:text-indigo-400"></i>
+                <span>Akun Anda terhubung ke beberapa unit ({{ collect($context['available_contexts'])->pluck('unit_code')->filter()->implode(', ') }}). Setiap pengajuan &amp; persetujuan izin otomatis tersinkron ke seluruh unit tersebut.</span>
+            </div>
+        @endif
 
         @if(!$context['employee'])
             <div class="p-5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-200">

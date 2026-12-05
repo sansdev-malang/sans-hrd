@@ -11,6 +11,7 @@ class LeaveRequest extends Model
 
     protected $fillable = [
         'remote_leave_id',
+        'sync_group_key',
         'employee_id',
         'school_unit_id',
         'status_code',

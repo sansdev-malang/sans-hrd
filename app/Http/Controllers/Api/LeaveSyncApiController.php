@@ -4,11 +4,16 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\LeaveRequest;
+use App\Services\CrossUnitLeaveSyncService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 class LeaveSyncApiController extends Controller
 {
+    public function __construct(
+        protected CrossUnitLeaveSyncService $leaveSync
+    ) {}
+
     /**
      * Store or update a leave request synced from a school unit.
      */
@@ -18,6 +23,9 @@ class LeaveSyncApiController extends Controller
             'school_unit_id' => 'required|integer',
             'remote_leave_id' => 'required|integer',
             'employee_id' => 'required|integer',
+            'type' => 'nullable|string|max:100',
+            'reason' => 'nullable|string',
+            'attachment' => 'nullable|string|max:500',
             'status_code' => 'required|string|max:10',
             'gets_presence_bonus' => 'required|boolean',
             'requires_attendance' => 'required|boolean',
@@ -36,6 +44,8 @@ class LeaveSyncApiController extends Controller
                 ],
                 $validated
             );
+
+            $this->leaveSync->syncLeaveToSiblings($leave);
 
             Log::info('Leave request synced successfully', [
                 'unit_id' => $validated['school_unit_id'],
@@ -89,6 +99,14 @@ class LeaveSyncApiController extends Controller
         ]);
 
         try {
+            $existingLeaves = LeaveRequest::where('school_unit_id', $validated['school_unit_id'])
+                ->where('remote_leave_id', $validated['remote_leave_id'])
+                ->get();
+
+            foreach ($existingLeaves as $existingLeave) {
+                $this->leaveSync->propagateDecisionToGroup($existingLeave, [], 'delete');
+            }
+
             $deleted = LeaveRequest::where('school_unit_id', $validated['school_unit_id'])
                 ->where('remote_leave_id', $validated['remote_leave_id'])
                 ->delete();

@@ -1,6 +1,15 @@
 <x-mobile-layout :title="'Izin & Cuti'" :subtitle="$user->isTopPimpinan() ? 'Auto-Approve Pimpinan' : 'Persetujuan HRD Pusat'">
     <div class="p-4 space-y-4" x-data="{ statusFilter: 'all', showLeaveSheet: {{ $errors->any() ? 'true' : 'false' }} }">
 
+        @include('mobile.pimpinan.partials.unit-switcher')
+
+        @if(count($context['available_contexts'] ?? []) > 1)
+            <div class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-200 text-[11px] flex items-center gap-2">
+                <i data-lucide="refresh-cw" class="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400"></i>
+                <span>Terhubung ke {{ collect($context['available_contexts'])->pluck('unit_code')->filter()->implode(' & ') }}. Pengajuan &amp; persetujuan izin otomatis tersinkron ke semua unit.</span>
+            </div>
+        @endif
+
         @if($errors->any())
             <div class="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs space-y-1">
                 @foreach($errors->all() as $err)

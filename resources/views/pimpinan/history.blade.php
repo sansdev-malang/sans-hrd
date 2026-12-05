@@ -3,12 +3,20 @@
         <section class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
             <div>
                 <h2 class="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50">Riwayat Absensi &amp; Uang Kehadiran</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Periode Cutoff ({{ $startDate->format('d M Y') }} – {{ $endDate->format('d M Y') }}).</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">
+                    Periode Cutoff ({{ $startDate->format('d M Y') }} – {{ $endDate->format('d M Y') }})
+                    @if($context['target_unit'])
+                        &bull; Unit: <strong>{{ $context['target_unit']->name }}</strong>
+                    @endif
+                </p>
             </div>
-            <form method="GET" action="{{ route('pimpinan.history') }}" class="flex items-center gap-2">
-                <input type="month" name="month" value="{{ $month }}" onchange="this.form.submit()"
-                       class="h-9 px-3 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100">
-            </form>
+            <div class="flex flex-wrap items-center gap-2">
+                @include('pimpinan.partials.unit-switcher')
+                <form method="GET" action="{{ route('pimpinan.history') }}" class="flex items-center gap-2">
+                    <input type="month" name="month" value="{{ $month }}" onchange="this.form.submit()"
+                           class="h-9 px-3 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100">
+                </form>
+            </div>
         </section>
 
         @if(!$report)

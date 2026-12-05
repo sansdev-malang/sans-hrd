@@ -33,7 +33,12 @@
                 <h2 class="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50">Portal Absensi &amp; Kedinasan Pimpinan</h2>
                 <p class="text-xs text-slate-500 dark:text-slate-400">{{ $today->translatedFormat('l, d F Y') }} &bull; Waktu Server: {{ $today->format('H:i') }} WIB</p>
             </div>
-            <div class="flex flex-wrap gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+                @include('pimpinan.partials.unit-switcher')
+                <a href="{{ route('pimpinan.payslips') }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50">
+                    <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
+                    Slip Gaji
+                </a>
                 <a href="{{ route('pimpinan.leaves') }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50">
                     <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
                     Ajukan Izin / Cuti

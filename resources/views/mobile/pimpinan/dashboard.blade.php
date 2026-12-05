@@ -25,6 +25,8 @@
 <x-mobile-layout :title="'Beranda'" :subtitle="$roleLabels[$user->role] ?? strtoupper($user->role)">
     <div class="p-4 space-y-4">
 
+        @include('mobile.pimpinan.partials.unit-switcher')
+
         <!-- HERO GREETING & LIVE CLOCK CARD (PLAY STORE APP FEEL) -->
         <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#009846] via-emerald-600 to-teal-700 text-white p-5 shadow-lg shadow-[#009846]/20"
                  x-data="{
@@ -221,24 +223,30 @@
             </section>
 
             <!-- QUICK SHORTCUTS -->
-            <section class="grid grid-cols-3 gap-2.5">
-                <a href="{{ route('pimpinan.leaves') }}" class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3.5 flex flex-col items-center text-center gap-2 active:scale-95 transition-transform">
-                    <span class="w-10 h-10 rounded-2xl bg-[#009846]/10 dark:bg-emerald-500/15 text-[#009846] dark:text-emerald-400 flex items-center justify-center">
-                        <i data-lucide="calendar-plus" class="w-5 h-5"></i>
+            <section class="grid grid-cols-4 gap-2">
+                <a href="{{ route('pimpinan.leaves') }}" class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3 flex flex-col items-center text-center gap-2 active:scale-95 transition-transform">
+                    <span class="w-9 h-9 rounded-xl bg-[#009846]/10 dark:bg-emerald-500/15 text-[#009846] dark:text-emerald-400 flex items-center justify-center">
+                        <i data-lucide="calendar-plus" class="w-4 h-4"></i>
                     </span>
-                    <span class="text-[11px] font-bold text-slate-700 dark:text-zinc-200">Ajukan Izin</span>
+                    <span class="text-[10px] font-bold text-slate-700 dark:text-zinc-200 leading-tight">Ajukan Izin</span>
                 </a>
-                <a href="{{ route('pimpinan.history') }}" class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3.5 flex flex-col items-center text-center gap-2 active:scale-95 transition-transform">
-                    <span class="w-10 h-10 rounded-2xl bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 flex items-center justify-center">
-                        <i data-lucide="wallet" class="w-5 h-5"></i>
+                <a href="{{ route('pimpinan.history') }}" class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3 flex flex-col items-center text-center gap-2 active:scale-95 transition-transform">
+                    <span class="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+                        <i data-lucide="clock" class="w-4 h-4"></i>
                     </span>
-                    <span class="text-[11px] font-bold text-slate-700 dark:text-zinc-200">Uang Hadir</span>
+                    <span class="text-[10px] font-bold text-slate-700 dark:text-zinc-200 leading-tight">Uang Hadir</span>
                 </a>
-                <a href="{{ route('pimpinan.profile') }}" class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3.5 flex flex-col items-center text-center gap-2 active:scale-95 transition-transform">
-                    <span class="w-10 h-10 rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                        <i data-lucide="file-badge" class="w-5 h-5"></i>
+                <a href="{{ route('pimpinan.payslips') }}" class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3 flex flex-col items-center text-center gap-2 active:scale-95 transition-transform">
+                    <span class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                        <i data-lucide="wallet" class="w-4 h-4"></i>
                     </span>
-                    <span class="text-[11px] font-bold text-slate-700 dark:text-zinc-200">Ijazah PDF</span>
+                    <span class="text-[10px] font-bold text-slate-700 dark:text-zinc-200 leading-tight">Slip Gaji</span>
+                </a>
+                <a href="{{ route('pimpinan.profile') }}" class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3 flex flex-col items-center text-center gap-2 active:scale-95 transition-transform">
+                    <span class="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                        <i data-lucide="file-badge" class="w-4 h-4"></i>
+                    </span>
+                    <span class="text-[10px] font-bold text-slate-700 dark:text-zinc-200 leading-tight">Ijazah PDF</span>
                 </a>
             </section>
 

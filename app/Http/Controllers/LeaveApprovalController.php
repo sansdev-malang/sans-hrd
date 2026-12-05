@@ -4,12 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Models\LeaveRequest;
 use App\Models\SchoolUnit;
+use App\Services\CrossUnitLeaveSyncService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class LeaveApprovalController extends Controller
 {
+    public function __construct(
+        protected CrossUnitLeaveSyncService $leaveSync
+    ) {}
     /**
      * Display a listing of leave requests from all units.
      */
@@ -157,6 +161,10 @@ class LeaveApprovalController extends Controller
                 'status' => 'Approved',
                 'notes' => 'Disetujui oleh HRD Pusat.',
             ]);
+            $this->leaveSync->propagateDecisionToGroup($leave, [
+                'status' => 'Approved',
+                'notes' => 'Disetujui oleh HRD Pusat.',
+            ]);
 
             return redirect()->back()
                 ->with('success', 'Pengajuan izin berhasil disetujui.');
@@ -176,6 +184,10 @@ class LeaveApprovalController extends Controller
 
             if ($response->successful()) {
                 $leave->update([
+                    'status' => 'Approved',
+                    'notes' => 'Disetujui oleh HRD Pusat.',
+                ]);
+                $this->leaveSync->propagateDecisionToGroup($leave, [
                     'status' => 'Approved',
                     'notes' => 'Disetujui oleh HRD Pusat.',
                 ]);
@@ -210,6 +222,10 @@ class LeaveApprovalController extends Controller
                 'status' => 'Rejected',
                 'notes' => $validated['notes'],
             ]);
+            $this->leaveSync->propagateDecisionToGroup($leave, [
+                'status' => 'Rejected',
+                'notes' => $validated['notes'],
+            ]);
 
             return redirect()->back()
                 ->with('success', 'Pengajuan izin berhasil ditolak.');
@@ -229,6 +245,10 @@ class LeaveApprovalController extends Controller
 
             if ($response->successful()) {
                 $leave->update([
+                    'status' => 'Rejected',
+                    'notes' => $validated['notes'],
+                ]);
+                $this->leaveSync->propagateDecisionToGroup($leave, [
                     'status' => 'Rejected',
                     'notes' => $validated['notes'],
                 ]);
@@ -288,6 +308,7 @@ class LeaveApprovalController extends Controller
                 $updateData['end_date'] = $validated['end_date'];
             }
             $leave->update($updateData);
+            $this->leaveSync->propagateDecisionToGroup($leave, $updateData);
 
             return redirect()->back()
                 ->with('success', 'Keputusan izin berhasil diperbarui.');
@@ -332,6 +353,7 @@ class LeaveApprovalController extends Controller
                 $updateData = [
                     'status' => $validated['status'],
                     'notes' => $validated['notes'],
+                    'type' => $validated['type'],
                     'status_code' => $statusCode,
                     'gets_presence_bonus' => $getsPresenceBonus,
                 ];
@@ -344,6 +366,7 @@ class LeaveApprovalController extends Controller
                 }
 
                 $leave->update($updateData);
+                $this->leaveSync->propagateDecisionToGroup($leave, $updateData);
 
                 return redirect()->back()
                     ->with('success', 'Keputusan izin berhasil diperbarui.');
@@ -365,6 +388,7 @@ class LeaveApprovalController extends Controller
         $unit = SchoolUnit::findOrFail($leave->school_unit_id);
 
         if (!$unit->isExternal()) {
+            $this->leaveSync->propagateDecisionToGroup($leave, [], 'delete');
             $leave->delete();
 
             return redirect()->back()
@@ -385,6 +409,7 @@ class LeaveApprovalController extends Controller
             ]);
 
             if ($response->successful()) {
+                $this->leaveSync->propagateDecisionToGroup($leave, [], 'delete');
                 // Delete locally
                 $leave->delete();
 

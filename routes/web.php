@@ -10,8 +10,11 @@ Route::get('/', [DashboardController::class, 'index'])
 
 Route::middleware(['auth', 'role:pimpinan,kepala_sekolah,waka,manajemen'])->prefix('pimpinan')->name('pimpinan.')->group(function () {
     Route::get('/', [\App\Http\Controllers\PimpinanPortalController::class, 'dashboard'])->name('dashboard');
+    Route::match(['get', 'post'], '/switch-unit', [\App\Http\Controllers\PimpinanPortalController::class, 'switchUnit'])->name('switch-unit');
     Route::post('/check-in-out', [\App\Http\Controllers\PimpinanPortalController::class, 'checkInOut'])->name('check-in-out');
     Route::get('/history', [\App\Http\Controllers\PimpinanPortalController::class, 'history'])->name('history');
+    Route::get('/payslips', [\App\Http\Controllers\PimpinanPortalController::class, 'payslips'])->name('payslips');
+    Route::get('/payslips/{payslip}/download', [\App\Http\Controllers\PimpinanPortalController::class, 'downloadPayslip'])->name('payslips.download');
     Route::get('/leaves', [\App\Http\Controllers\PimpinanPortalController::class, 'leaves'])->name('leaves');
     Route::post('/leaves', [\App\Http\Controllers\PimpinanPortalController::class, 'storeLeave'])->name('leaves.store');
     Route::get('/profile', [\App\Http\Controllers\PimpinanPortalController::class, 'profile'])->name('profile');

@@ -6,6 +6,8 @@
 <x-mobile-layout :title="'Riwayat & Uang Hadir'" :subtitle="$startDate->format('d M') . ' – ' . $endDate->format('d M Y')">
     <div class="p-4 space-y-4" x-data="{ selectedDay: null }">
 
+        @include('mobile.pimpinan.partials.unit-switcher')
+
         <!-- MONTH PICKER CARD -->
         <form method="GET" action="{{ route('pimpinan.history') }}"
               class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3 flex items-center justify-between gap-3 shadow-2xs">

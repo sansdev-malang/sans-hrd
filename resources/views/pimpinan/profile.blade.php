@@ -15,9 +15,12 @@
             </div>
         @endif
 
-        <section>
-            <h2 class="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50">Profil &amp; Berkas Ijazah PDF (SD–S3)</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Biodata kepegawaian dan arsip ijazah PDF mandiri Anda.</p>
+        <section class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+            <div>
+                <h2 class="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50">Profil &amp; Berkas Ijazah PDF (SD–S3)</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Biodata kepegawaian dan arsip ijazah PDF mandiri Anda.</p>
+            </div>
+            @include('pimpinan.partials.unit-switcher')
         </section>
 
         @php

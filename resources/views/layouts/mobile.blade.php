@@ -234,12 +234,13 @@
         <!-- BOTTOM NAVIGATION BAR (NATIVE ANDROID MATERIAL YOU STYLE) -->
         @if(!$hideBottomNav)
             <nav class="fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#0c0e12]/95 backdrop-blur-lg border-t border-slate-200/80 dark:border-zinc-800/80 safe-pb-nav shadow-[0_-4px_20px_rgba(0,0,0,0.04)] dark:shadow-none">
-                <div class="max-w-xl mx-auto px-2 pt-1.5 pb-1 grid {{ auth()->user()->isLeadership() ? 'grid-cols-4' : 'grid-cols-5' }} gap-1">
+                <div class="max-w-xl mx-auto px-2 pt-1.5 pb-1 grid grid-cols-5 gap-1">
                     @if(auth()->user()->isLeadership())
                         @php
                             $pNavs = [
                                 ['route' => 'pimpinan.dashboard', 'active' => Request::routeIs('pimpinan.dashboard', 'dashboard'), 'icon' => 'home', 'label' => 'Beranda'],
                                 ['route' => 'pimpinan.history', 'active' => Request::routeIs('pimpinan.history'), 'icon' => 'calendar-days', 'label' => 'Riwayat'],
+                                ['route' => 'pimpinan.payslips', 'active' => Request::routeIs('pimpinan.payslips*'), 'icon' => 'wallet', 'label' => 'Slip Gaji'],
                                 ['route' => 'pimpinan.leaves', 'active' => Request::routeIs('pimpinan.leaves*'), 'icon' => 'file-check-2', 'label' => 'Izin/Cuti'],
                                 ['route' => 'pimpinan.profile', 'active' => Request::routeIs('pimpinan.profile*'), 'icon' => 'user-round', 'label' => 'Profil'],
                             ];
@@ -249,7 +250,7 @@
                                data-mobile-nav-link
                                data-nav-title="{{ $item['label'] }}"
                                class="flex flex-col items-center justify-center py-1 rounded-2xl transition-all active:scale-95">
-                                <span data-nav-pill data-was-active="{{ $item['active'] ? '1' : '0' }}" class="w-14 h-7 rounded-full flex items-center justify-center transition-colors {{ $item['active'] ? 'bg-[#009846]/15 dark:bg-emerald-500/20 text-[#009846] dark:text-emerald-400' : 'text-slate-500 dark:text-zinc-400' }}">
+                                <span data-nav-pill data-was-active="{{ $item['active'] ? '1' : '0' }}" class="w-12 h-7 rounded-full flex items-center justify-center transition-colors {{ $item['active'] ? 'bg-[#009846]/15 dark:bg-emerald-500/20 text-[#009846] dark:text-emerald-400' : 'text-slate-500 dark:text-zinc-400' }}">
                                     <i data-lucide="{{ $item['icon'] }}" class="w-[19px] h-[19px] {{ $item['active'] ? 'stroke-[2.4]' : 'stroke-[1.9]' }}"></i>
                                 </span>
                                 <span data-nav-label class="text-[10px] mt-0.5 leading-none {{ $item['active'] ? 'font-extrabold text-[#009846] dark:text-emerald-400' : 'font-semibold text-slate-500 dark:text-zinc-400' }}">

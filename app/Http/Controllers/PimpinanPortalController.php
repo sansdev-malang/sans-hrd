@@ -7,9 +7,11 @@ use App\Models\CentralEmployee;
 use App\Models\CentralEmployeeDiploma;
 use App\Models\EmployeeWorkingShift;
 use App\Models\LeaveRequest;
+use App\Models\Payslip;
 use App\Models\SchoolUnit;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\CrossUnitLeaveSyncService;
 use App\Services\SchoolUnitService;
 use App\Support\AttendanceEmployeeHelper;
 use Carbon\Carbon;
@@ -18,12 +20,30 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class PimpinanPortalController extends Controller
 {
     public function __construct(
-        protected SchoolUnitService $unitService
+        protected SchoolUnitService $unitService,
+        protected CrossUnitLeaveSyncService $leaveSyncService
     ) {}
+
+    /**
+     * Ganti unit aktif yang sedang dilihat di Portal Pimpinan (untuk pimpinan lintas unit).
+     */
+    public function switchUnit(Request $request)
+    {
+        $unitId = (int) ($request->input('unit_id') ?? $request->query('unit_id') ?? 0);
+        $user = auth()->user();
+        $contexts = $this->leaveSyncService->resolveUserContexts($user);
+
+        if ($unitId > 0 && $contexts->contains(fn ($c) => (int) $c['unit_id'] === $unitId)) {
+            session(['pimpinan_active_unit_id' => $unitId]);
+        }
+
+        return redirect()->back(fallback: route('pimpinan.dashboard'));
+    }
 
     /**
      * Halaman utama Portal Pimpinan: Jadwal shift hari ini + Check-In/Check-Out + Log hari ini.
@@ -251,6 +271,74 @@ class PimpinanPortalController extends Controller
     }
 
     /**
+     * Slip Gaji pribadi pimpinan sesuai unit aktif.
+     */
+    public function payslips(Request $request)
+    {
+        $user = auth()->user();
+        $context = $this->resolveEmployeeContext($user);
+        $payslips = collect();
+        $periodNotes = [];
+        $globalNote = Setting::get('payslip_global_note', '');
+
+        if ($context['employee']) {
+            $payslips = Payslip::with('schoolUnit')
+                ->where('school_unit_id', $context['target_unit_id'])
+                ->where('employee_id', $context['target_employee_id'])
+                ->orderByDesc('period')
+                ->get();
+
+            foreach ($payslips->pluck('period')->unique() as $p) {
+                $periodNotes[$p] = Setting::get("payslip_note_{$p}", '');
+            }
+        }
+
+        return mobile_view('pimpinan.payslips', [
+            'user' => $user,
+            'context' => $context,
+            'payslips' => $payslips,
+            'globalNote' => $globalNote,
+            'periodNotes' => $periodNotes,
+        ]);
+    }
+
+    /**
+     * Unduh / pratinjau file Slip Gaji milik pimpinan sendiri (mendukung semua unit yang tertaut).
+     */
+    public function downloadPayslip(Request $request, Payslip $payslip)
+    {
+        $user = auth()->user();
+        $context = $this->resolveEmployeeContext($user);
+        $allowed = collect($context['available_contexts'] ?? [])->contains(function ($ctx) use ($payslip) {
+            return (int) $ctx['unit_id'] === (int) $payslip->school_unit_id
+                && (int) $ctx['employee_id'] === (int) $payslip->employee_id;
+        });
+
+        if (!$allowed) {
+            abort(403, 'Anda tidak berhak mengakses slip gaji ini.');
+        }
+
+        $isAttachment = $request->query('type') === 'attachment';
+        $relativePath = $isAttachment ? $payslip->attachment_path : $payslip->file_path;
+        if (empty($relativePath) || !Storage::disk('public')->exists($relativePath)) {
+            abort(404, 'Berkas slip gaji tidak ditemukan.');
+        }
+
+        $fullPath = Storage::disk('public')->path($relativePath);
+        $downloadName = $isAttachment
+            ? ($payslip->original_attachment_name ?: basename($relativePath))
+            : ($payslip->original_filename ?: ('Slip_Gaji_' . $payslip->period . '.pdf'));
+
+        if ($request->boolean('preview')) {
+            return response()->file($fullPath, [
+                'Content-Disposition' => 'inline; filename="' . addslashes($downloadName) . '"',
+            ]);
+        }
+
+        return response()->download($fullPath, $downloadName);
+    }
+
+    /**
      * Daftar pengajuan izin/cuti pribadi + formulir pengajuan.
      */
     public function leaves()
@@ -315,55 +403,70 @@ class PimpinanPortalController extends Controller
         if ($request->hasFile('attachment')) {
             $attachmentPath = $request->file('attachment')->store('leave-attachments', 'public');
         }
+        $attachmentUrl = $attachmentPath ? asset('storage/' . $attachmentPath) : null;
 
-        $remoteLeaveId = null;
-        if ($targetUnit && $targetUnit->isExternal()) {
-            try {
-                $response = Http::timeout(5)->withHeaders([
-                    'X-API-TOKEN' => $targetUnit->api_token,
-                    'Accept' => 'application/json',
-                ])->post(rtrim($targetUnit->api_url, '/') . '/leave-requests/from-hrd', [
-                    'employee_id' => $targetEmpId,
-                    'type' => $validated['type'],
-                    'status_code' => $statusCode,
-                    'start_date' => $validated['start_date'],
-                    'end_date' => $validated['end_date'],
-                    'reason' => $validated['reason'],
-                    'status' => $status,
-                    'notes' => $notes,
-                    'attachment_url' => $attachmentPath ? asset('storage/' . $attachmentPath) : null,
-                ]);
-
-                if ($response->successful()) {
-                    $remoteLeaveId = $response->json('leave_id');
-                } else {
-                    Log::warning("Gagal mengirim pengajuan cuti pimpinan ke SIM Unit {$targetUnit->name}: " . $response->body());
-                }
-            } catch (\Exception $e) {
-                Log::error("Error mirror pengajuan cuti ke unit {$targetUnit->name}: " . $e->getMessage());
-            }
+        $targetContexts = collect($context['available_contexts'] ?? []);
+        if ($targetContexts->isEmpty()) {
+            $targetContexts = collect([[
+                'unit_id' => $context['target_unit_id'],
+                'unit_name' => $context['target_unit']?->name ?? 'UNIT',
+                'employee_id' => $context['target_employee_id'],
+            ]]);
         }
 
-        LeaveRequest::create([
-            'school_unit_id' => $targetUnit->id,
-            'remote_leave_id' => $remoteLeaveId,
-            'employee_id' => $targetEmpId,
-            'type' => $validated['type'],
-            'status_code' => $statusCode,
-            'start_date' => $validated['start_date'],
-            'end_date' => $validated['end_date'],
-            'reason' => $validated['reason'],
-            'attachment' => $attachmentPath,
-            'status' => $status,
-            'notes' => $notes,
-            'gets_presence_bonus' => $getsPresenceBonus,
-            'requires_attendance' => false,
-            'requires_approval' => ! $isAutoApproved,
-        ]);
+        $syncGroupKey = $targetContexts->count() > 1 ? ('grp_' . Str::uuid()) : null;
+        $unitsById = SchoolUnit::where('is_active', true)->get()->keyBy('id');
+        $syncedNames = [];
 
+        foreach ($targetContexts as $ctx) {
+            $uId = (int) $ctx['unit_id'];
+            $eId = (int) $ctx['employee_id'];
+            $unitObj = $unitsById->get($uId) ?? SchoolUnit::find($uId);
+            if (!$unitObj || $eId <= 0) {
+                continue;
+            }
+
+            $remoteLeaveId = null;
+            if ($unitObj->isExternal()) {
+                $remoteLeaveId = $this->leaveSyncService->pushCreateToUnit(
+                    $unitObj,
+                    $eId,
+                    $validated['type'],
+                    $statusCode,
+                    $validated['start_date'],
+                    $validated['end_date'],
+                    $validated['reason'],
+                    $status,
+                    $notes,
+                    $attachmentUrl
+                );
+            }
+
+            LeaveRequest::create([
+                'school_unit_id' => $uId,
+                'remote_leave_id' => $remoteLeaveId,
+                'sync_group_key' => $syncGroupKey,
+                'employee_id' => $eId,
+                'type' => $validated['type'],
+                'status_code' => $statusCode,
+                'start_date' => $validated['start_date'],
+                'end_date' => $validated['end_date'],
+                'reason' => $validated['reason'],
+                'attachment' => $attachmentPath,
+                'status' => $status,
+                'notes' => $notes,
+                'gets_presence_bonus' => $getsPresenceBonus,
+                'requires_attendance' => false,
+                'requires_approval' => ! $isAutoApproved,
+            ]);
+
+            $syncedNames[] = $unitObj->name;
+        }
+
+        $syncInfo = count($syncedNames) > 1 ? (' Tersinkron otomatis ke ' . implode(' & ', $syncedNames) . '.') : '';
         $msg = $isAutoApproved
-            ? 'Pengajuan izin/cuti berhasil dikirim dan langsung disetujui otomatis.'
-            : 'Pengajuan izin/cuti berhasil dikirim dan menunggu persetujuan HRD Pusat.';
+            ? ('Pengajuan izin/cuti berhasil dikirim dan langsung disetujui otomatis.' . $syncInfo)
+            : ('Pengajuan izin/cuti berhasil dikirim dan menunggu persetujuan HRD Pusat.' . $syncInfo);
 
         return redirect()->route('pimpinan.leaves')->with('success', $msg);
     }
@@ -482,73 +585,70 @@ class PimpinanPortalController extends Controller
     }
 
     /**
-     * Resolve pegawai & unit efektif yang dimiliki user pimpinan saat ini.
+     * Resolve pegawai & unit efektif yang dimiliki user pimpinan saat ini (mendukung multi-unit switcher).
      */
     public function resolveEmployeeContext(User $user): array
     {
-        $central = null;
-        $rawEmp = null;
-        $targetUnit = null;
+        $availableContexts = $this->leaveSyncService->resolveUserContexts($user);
+        $primaryCentral = $user->central_employee_id
+            ? CentralEmployee::with(['diplomas', 'schoolUnit', 'linkedSchoolUnit'])->find($user->central_employee_id)
+            : null;
 
-        if ($user->central_employee_id) {
-            $central = CentralEmployee::with(['diplomas', 'schoolUnit', 'linkedSchoolUnit'])->find($user->central_employee_id);
-            if ($central) {
-                if ($central->isLinkedUnitEmployee()) {
-                    $targetUnit = $central->linkedSchoolUnit;
-                    $unitEmps = $this->unitService->getUnitEmployees($central->linked_school_unit_id);
-                    $linkedData = collect($unitEmps)->firstWhere('id', (int) $central->linked_employee_id);
-                    $rawEmp = $central->toHrdArray($central->schoolUnit, $linkedData);
-                } else {
-                    $targetUnit = $central->schoolUnit;
-                    $rawEmp = $central->toHrdArray($central->schoolUnit);
-                }
+        if ($availableContexts->isNotEmpty()) {
+            $requestedUnitId = (int) (request()->query('unit_id') ?? 0);
+            if ($requestedUnitId > 0 && $availableContexts->contains(fn ($c) => (int) $c['unit_id'] === $requestedUnitId)) {
+                session(['pimpinan_active_unit_id' => $requestedUnitId]);
             }
-        }
 
-        if (! $rawEmp && $user->linked_school_unit_id && $user->linked_employee_id) {
-            $targetUnit = SchoolUnit::find($user->linked_school_unit_id);
-            if ($targetUnit) {
-                $unitEmps = $this->unitService->getUnitEmployees($targetUnit->id);
-                $rawEmp = collect($unitEmps)->firstWhere('id', (int) $user->linked_employee_id);
+            $sessionUnitId = (int) session('pimpinan_active_unit_id', 0);
+            $activeCtx = $sessionUnitId > 0
+                ? $availableContexts->firstWhere('unit_id', $sessionUnitId)
+                : null;
+
+            if (!$activeCtx && $primaryCentral) {
+                $defaultUnitId = $primaryCentral->isLinkedUnitEmployee()
+                    ? (int) $primaryCentral->linked_school_unit_id
+                    : (int) $primaryCentral->school_unit_id;
+                $activeCtx = $availableContexts->firstWhere('unit_id', $defaultUnitId);
             }
-        }
 
-        if (! $rawEmp && $user->email) {
-            $all = collect($this->unitService->getAllEmployees());
-            $match = $all->first(function ($e) use ($user) {
-                return ! empty($e['email']) && strcasecmp(trim($e['email']), trim($user->email)) === 0;
-            });
-            if ($match) {
-                $rawEmp = $match;
-                if (! empty($match['is_central']) && ! empty($match['id'])) {
-                    $central = CentralEmployee::with(['diplomas', 'schoolUnit', 'linkedSchoolUnit'])->find($match['id']);
-                }
+            if (!$activeCtx && $user->linked_school_unit_id) {
+                $activeCtx = $availableContexts->firstWhere('unit_id', (int) $user->linked_school_unit_id);
             }
-        }
 
-        if (! $rawEmp) {
+            $activeCtx = $activeCtx ?: $availableContexts->first();
+            $rawEmp = $activeCtx['raw_employee'];
+            $targetUnit = SchoolUnit::find($activeCtx['unit_id']);
+            $prepared = AttendanceEmployeeHelper::prepareCollection(collect([$rawEmp]), 'preserve')->first();
+
+            $central = null;
+            if (!empty($activeCtx['is_central'])) {
+                $central = CentralEmployee::with(['diplomas', 'schoolUnit', 'linkedSchoolUnit'])->find($activeCtx['employee_id']);
+            } elseif ($primaryCentral && $primaryCentral->isLinkedUnitEmployee()
+                && (int) $primaryCentral->linked_school_unit_id === (int) $activeCtx['unit_id']
+                && (int) $primaryCentral->linked_employee_id === (int) $activeCtx['employee_id']) {
+                $central = $primaryCentral;
+            }
+
             return [
-                'employee' => null,
-                'prepared_employee' => null,
+                'employee' => $rawEmp,
+                'prepared_employee' => $prepared,
                 'central_employee' => $central,
-                'target_unit' => null,
-                'target_unit_id' => null,
-                'target_employee_id' => null,
+                'target_unit' => $targetUnit,
+                'target_unit_id' => (int) ($prepared['unit_id'] ?? $activeCtx['unit_id']),
+                'target_employee_id' => (int) ($prepared['id'] ?? $activeCtx['employee_id']),
+                'available_contexts' => $availableContexts,
             ];
         }
 
-        $prepared = AttendanceEmployeeHelper::prepareCollection(collect([$rawEmp]), 'preserve')->first();
-        if (! $targetUnit && ! empty($prepared['unit_id'])) {
-            $targetUnit = SchoolUnit::find($prepared['unit_id']);
-        }
-
         return [
-            'employee' => $rawEmp,
-            'prepared_employee' => $prepared,
-            'central_employee' => $central,
-            'target_unit' => $targetUnit,
-            'target_unit_id' => (int) ($prepared['unit_id'] ?? 0),
-            'target_employee_id' => (int) ($prepared['id'] ?? 0),
+            'employee' => null,
+            'prepared_employee' => null,
+            'central_employee' => $primaryCentral,
+            'target_unit' => null,
+            'target_unit_id' => null,
+            'target_employee_id' => null,
+            'available_contexts' => collect(),
         ];
     }
 

@@ -8,6 +8,8 @@
 <x-mobile-layout :title="'Profil Saya'" :subtitle="$user->email">
     <div class="p-4 space-y-4" x-data="{ uploadLevel: null, uploadLabel: '' }">
 
+        @include('mobile.pimpinan.partials.unit-switcher')
+
         @if($errors->any())
             <div class="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs space-y-1">
                 @foreach($errors->all() as $err)
