@@ -127,7 +127,7 @@ class RawAttendanceLogController extends Controller
                 ->toArray();
         }
 
-        return view('raw-attendance-logs.index', compact(
+        return mobile_view('raw-attendance-logs.index', compact(
             'logs', 'search', 'unitId', 'position', 'employeeMap', 
             'devices', 'employees', 'schoolUnits', 'positions', 'unitPositions',
             'startDate', 'endDate'

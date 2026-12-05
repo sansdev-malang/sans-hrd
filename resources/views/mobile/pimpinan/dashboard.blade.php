@@ -1,0 +1,280 @@
+@php
+    $roleLabels = [
+        'pimpinan' => 'Pimpinan Yayasan',
+        'kepala_sekolah' => 'Kepala Sekolah',
+        'waka' => 'Wakil Kepala Sekolah',
+        'manajemen' => 'Manajemen Yayasan',
+    ];
+    $emp = $context['employee'];
+    $attState = $attendanceState ?? [
+        'status' => 'not_checked_in',
+        'has_checked_in' => false,
+        'has_checked_out' => false,
+        'can_check_in' => true,
+        'can_check_out' => false,
+        'check_in_time' => null,
+        'check_in_source' => null,
+        'check_out_time' => null,
+        'check_out_source' => null,
+    ];
+    $jamMasuk = $attState['check_in_time'] ?? '-';
+    $jamPulang = $attState['check_out_time'] ?? '-';
+    $statusText = $todayBonusSummary['status'] ?? ($attState['has_checked_out'] ? 'Selesai' : ($attState['has_checked_in'] ? 'Sedang Bertugas' : 'Belum Absen'));
+@endphp
+
+<x-mobile-layout :title="'Beranda'" :subtitle="$roleLabels[$user->role] ?? strtoupper($user->role)">
+    <div class="p-4 space-y-4">
+
+        <!-- HERO GREETING & LIVE CLOCK CARD (PLAY STORE APP FEEL) -->
+        <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#009846] via-emerald-600 to-teal-700 text-white p-5 shadow-lg shadow-[#009846]/20"
+                 x-data="{
+                     clock: '{{ $today->format('H:i:s') }}',
+                     init() {
+                         setInterval(() => {
+                             const now = new Date();
+                             this.clock = now.toLocaleTimeString('id-ID', { hour12: false, timeZone: 'Asia/Jakarta' }).replace(/\./g, ':');
+                         }, 1000);
+                     }
+                 }">
+            <div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-white/10"></div>
+            <div class="absolute -bottom-10 -left-8 w-28 h-28 rounded-full bg-black/10"></div>
+
+            <div class="relative flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-xs text-[10px] font-bold uppercase tracking-wider">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#9fe870]"></span>
+                        {{ $roleLabels[$user->role] ?? strtoupper($user->role) }}
+                    </span>
+                    <h2 class="text-base font-extrabold mt-2 truncate">{{ $emp['name'] ?? $user->name }}</h2>
+                    <p class="text-[11px] text-emerald-100/90 mt-0.5 truncate">
+                        {{ $emp['position'] ?? ($emp['employee_type']['name'] ?? 'Pimpinan') }} • {{ $context['target_unit']?->name ?? ($emp['unit_name'] ?? 'YAYASAN') }}
+                    </p>
+                </div>
+                <div class="text-right shrink-0">
+                    <div class="text-xl font-extrabold font-mono tracking-tight" x-text="clock"></div>
+                    <div class="text-[10px] text-emerald-100 font-semibold">WIB • {{ $today->translatedFormat('d M') }}</div>
+                </div>
+            </div>
+
+            <!-- Today's Shift Pill -->
+            <div class="relative mt-4 pt-3 border-t border-white/15 flex items-center justify-between text-[11px]">
+                <div class="flex items-center gap-1.5 text-emerald-50">
+                    <i data-lucide="calendar-clock" class="w-3.5 h-3.5 shrink-0"></i>
+                    <span>Shift Hari Ini</span>
+                </div>
+                @if($todayShift && !$todayShift['is_off'])
+                    <span class="font-bold text-white">{{ $todayShift['shift_name'] }} ({{ $todayShift['start_time'] }}–{{ $todayShift['end_time'] }})</span>
+                @elseif($todayShift && $todayShift['is_off'])
+                    <span class="font-bold text-emerald-100">{{ $todayShift['shift_name'] }} (Libur)</span>
+                @else
+                    <span class="text-emerald-100/80">Belum terjadwal</span>
+                @endif
+            </div>
+        </section>
+
+        @if(!$emp)
+            <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-200 text-xs space-y-1">
+                <p class="font-extrabold">Akun Belum Terhubung ke Pegawai</p>
+                <p class="leading-relaxed">Akun ({{ $user->email }}) belum ditautkan ke data pegawai unit YAYASAN / sekolah. Hubungi HRD Pusat agar absensi dan cuti aktif.</p>
+            </div>
+        @else
+            <!-- LIVE CHECK-IN / OUT SUMMARY -->
+            <section class="grid grid-cols-3 gap-2.5">
+                <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3 text-center shadow-2xs">
+                    <span class="text-[10px] font-bold uppercase text-slate-400 block">Masuk</span>
+                    <span class="text-base font-extrabold font-mono text-slate-900 dark:text-white mt-1 block">{{ $jamMasuk }}</span>
+                </div>
+                <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3 text-center shadow-2xs">
+                    <span class="text-[10px] font-bold uppercase text-slate-400 block">Pulang</span>
+                    <span class="text-base font-extrabold font-mono text-slate-900 dark:text-white mt-1 block">{{ $jamPulang }}</span>
+                </div>
+                <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3 text-center shadow-2xs">
+                    <span class="text-[10px] font-bold uppercase text-slate-400 block">Status</span>
+                    <span class="text-xs font-extrabold text-[#009846] dark:text-emerald-400 mt-1.5 block truncate">{{ $statusText }}</span>
+                </div>
+            </section>
+
+            <!-- TACTILE CHECK-IN / CHECK-OUT STEPPER CARD -->
+            <section class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-3xl p-4 shadow-2xs space-y-3.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Presensi Harian</h3>
+                        @if(!empty($emp['zkteco_uid']))
+                            <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300">
+                                PIN {{ $emp['zkteco_uid'] }}
+                            </span>
+                        @endif
+                    </div>
+
+                    @if($attState['status'] === 'completed')
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#009846]/12 text-[#009846] dark:text-emerald-400 text-[10px] font-extrabold shrink-0">
+                            <i data-lucide="check-check" class="w-3 h-3"></i> Lengkap
+                        </span>
+                    @elseif($attState['status'] === 'checked_in')
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 text-[10px] font-extrabold shrink-0">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span> Bertugas
+                        </span>
+                    @else
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 text-[10px] font-extrabold shrink-0">
+                            Siap Check-In
+                        </span>
+                    @endif
+                </div>
+
+                <!-- 2-STEP VISUAL STATUS STEPPER -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="rounded-2xl p-3 border {{ $attState['has_checked_in'] ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-[#009846]/30' : 'bg-slate-50 dark:bg-zinc-950 border-slate-200/80 dark:border-zinc-800' }}">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wide {{ $attState['has_checked_in'] ? 'text-[#009846] dark:text-emerald-400' : 'text-slate-500' }}">1. Check-In</span>
+                            @if($attState['has_checked_in'])
+                                <i data-lucide="check-circle-2" class="w-4 h-4 text-[#009846] dark:text-emerald-400"></i>
+                            @else
+                                <i data-lucide="circle-dashed" class="w-4 h-4 text-slate-400"></i>
+                            @endif
+                        </div>
+                        <p class="text-sm font-extrabold font-mono mt-1 {{ $attState['has_checked_in'] ? 'text-slate-900 dark:text-white' : 'text-slate-400' }}">
+                            {{ $attState['check_in_time'] ? $attState['check_in_time'] . ' WIB' : '--:--' }}
+                        </p>
+                        <p class="text-[10px] mt-0.5 {{ $attState['has_checked_in'] ? 'text-[#009846] dark:text-emerald-400 font-bold' : 'text-slate-400' }}">
+                            {{ $attState['has_checked_in'] ? ('Tercatat • ' . ($attState['check_in_source'] ?? 'APP')) : 'Menunggu masuk' }}
+                        </p>
+                    </div>
+
+                    <div class="rounded-2xl p-3 border {{ $attState['has_checked_out'] ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-[#009846]/30' : ($attState['can_check_out'] ? 'bg-sky-50/60 dark:bg-sky-950/20 border-sky-300/60 dark:border-sky-800' : 'bg-slate-50/60 dark:bg-zinc-950/60 border-slate-200/70 dark:border-zinc-800 opacity-75') }}">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wide {{ $attState['has_checked_out'] ? 'text-[#009846] dark:text-emerald-400' : ($attState['can_check_out'] ? 'text-sky-700 dark:text-sky-300' : 'text-slate-400') }}">2. Check-Out</span>
+                            @if($attState['has_checked_out'])
+                                <i data-lucide="check-circle-2" class="w-4 h-4 text-[#009846] dark:text-emerald-400"></i>
+                            @elseif($attState['can_check_out'])
+                                <i data-lucide="log-out" class="w-4 h-4 text-sky-600 dark:text-sky-400"></i>
+                            @else
+                                <i data-lucide="lock" class="w-3.5 h-3.5 text-slate-400"></i>
+                            @endif
+                        </div>
+                        <p class="text-sm font-extrabold font-mono mt-1 {{ $attState['has_checked_out'] ? 'text-slate-900 dark:text-white' : 'text-slate-400' }}">
+                            {{ $attState['check_out_time'] ? $attState['check_out_time'] . ' WIB' : '--:--' }}
+                        </p>
+                        <p class="text-[10px] mt-0.5 {{ $attState['has_checked_out'] ? 'text-[#009846] dark:text-emerald-400 font-bold' : ($attState['can_check_out'] ? 'text-sky-700 dark:text-sky-300 font-bold' : 'text-slate-400') }}">
+                            @if($attState['has_checked_out'])
+                                Tercatat • {{ $attState['check_out_source'] ?? 'APP' }}
+                            @elseif($attState['can_check_out'])
+                                Terbuka untuk pulang
+                            @else
+                                Terkunci sblm masuk
+                            @endif
+                        </p>
+                    </div>
+                </div>
+
+                @if($attState['status'] === 'completed')
+                    <div class="rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-[#009846]/25 px-4 py-3 flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-[#009846] text-white flex items-center justify-center shrink-0">
+                            <i data-lucide="badge-check" class="w-5 h-5"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-xs font-extrabold text-slate-900 dark:text-white">Presensi Hari Ini Selesai</p>
+                            <p class="text-[11px] text-slate-600 dark:text-zinc-300 mt-0.5">
+                                Masuk <span class="font-mono font-bold">{{ $attState['check_in_time'] }}</span> &bull; Pulang <span class="font-mono font-bold">{{ $attState['check_out_time'] }}</span> WIB
+                            </p>
+                        </div>
+                    </div>
+                @else
+                    <form method="POST" action="{{ route('pimpinan.check-in-out') }}" class="space-y-3">
+                        @csrf
+                        <input type="text" name="notes" maxlength="255"
+                               placeholder="{{ $attState['can_check_in'] ? 'Catatan masuk (mis. Dinas luar / Rapat yayasan)...' : 'Catatan pulang (opsional)...' }}"
+                               class="w-full h-11 px-3.5 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-[#009846] focus:outline-none">
+
+                        @if($attState['can_check_in'])
+                            <div class="grid grid-cols-5 gap-2">
+                                <button type="submit" name="check_type" value="in"
+                                        class="col-span-3 h-12 rounded-2xl bg-[#009846] hover:bg-[#007d3a] active:scale-[0.97] text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-md shadow-[#009846]/25 transition-all">
+                                    <i data-lucide="log-in" class="w-4 h-4"></i>
+                                    <span>Check-In Masuk</span>
+                                </button>
+                                <button type="button" disabled aria-disabled="true"
+                                        class="col-span-2 h-12 rounded-2xl bg-slate-100 dark:bg-zinc-800 text-slate-400 dark:text-zinc-500 text-xs font-bold flex items-center justify-center gap-1.5 cursor-not-allowed">
+                                    <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                                    <span>Check-Out</span>
+                                </button>
+                            </div>
+                        @elseif($attState['can_check_out'])
+                            <div class="grid grid-cols-5 gap-2">
+                                <button type="button" disabled aria-disabled="true"
+                                        class="col-span-2 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-[#009846]/25 text-[#009846] dark:text-emerald-400 text-[11px] font-extrabold flex items-center justify-center gap-1.5 cursor-not-allowed">
+                                    <i data-lucide="check" class="w-4 h-4"></i>
+                                    <span>Sudah Masuk</span>
+                                </button>
+                                <button type="submit" name="check_type" value="out"
+                                        class="col-span-3 h-12 rounded-2xl bg-slate-900 dark:bg-white hover:bg-slate-800 active:scale-[0.97] text-white dark:text-slate-900 text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm transition-all">
+                                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                                    <span>Check-Out Pulang</span>
+                                </button>
+                            </div>
+                        @endif
+                    </form>
+                @endif
+
+                <p class="text-[11px] text-slate-400 dark:text-zinc-500 leading-relaxed">
+                    Tap mesin ZKTeco di unit mana pun otomatis terhubung dengan status Check-In / Check-Out aplikasi.
+                </p>
+            </section>
+
+            <!-- QUICK SHORTCUTS -->
+            <section class="grid grid-cols-3 gap-2.5">
+                <a href="{{ route('pimpinan.leaves') }}" class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3.5 flex flex-col items-center text-center gap-2 active:scale-95 transition-transform">
+                    <span class="w-10 h-10 rounded-2xl bg-[#009846]/10 dark:bg-emerald-500/15 text-[#009846] dark:text-emerald-400 flex items-center justify-center">
+                        <i data-lucide="calendar-plus" class="w-5 h-5"></i>
+                    </span>
+                    <span class="text-[11px] font-bold text-slate-700 dark:text-zinc-200">Ajukan Izin</span>
+                </a>
+                <a href="{{ route('pimpinan.history') }}" class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3.5 flex flex-col items-center text-center gap-2 active:scale-95 transition-transform">
+                    <span class="w-10 h-10 rounded-2xl bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+                        <i data-lucide="wallet" class="w-5 h-5"></i>
+                    </span>
+                    <span class="text-[11px] font-bold text-slate-700 dark:text-zinc-200">Uang Hadir</span>
+                </a>
+                <a href="{{ route('pimpinan.profile') }}" class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3.5 flex flex-col items-center text-center gap-2 active:scale-95 transition-transform">
+                    <span class="w-10 h-10 rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                        <i data-lucide="file-badge" class="w-5 h-5"></i>
+                    </span>
+                    <span class="text-[11px] font-bold text-slate-700 dark:text-zinc-200">Ijazah PDF</span>
+                </a>
+            </section>
+
+            <!-- TODAY TIMELINE LOGS -->
+            <section class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-3xl p-4 shadow-2xs space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Aktivitas Hari Ini</h3>
+                    <span class="text-[10px] font-bold text-[#009846] dark:text-emerald-400">{{ $todayLogs->count() }} Log</span>
+                </div>
+
+                @forelse($todayLogs as $log)
+                    <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-100 dark:border-zinc-800">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 {{ $log->source === 'app' ? 'bg-[#009846]/15 text-[#009846] dark:text-emerald-400' : 'bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400' }}">
+                                <i data-lucide="{{ $log->source === 'app' ? 'smartphone' : 'fingerprint' }}" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-xs font-extrabold font-mono text-slate-900 dark:text-white">{{ \Carbon\Carbon::parse($log->timestamp)->format('H:i:s') }} WIB</p>
+                                <p class="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+                                    {{ $log->source === 'app' ? ($log->check_type === 'out' ? 'Check-Out Aplikasi' : 'Check-In Aplikasi') : ('Mesin: ' . ($log->device?->name ?? 'ZKTeco')) }}
+                                </p>
+                                @if(!empty($log->notes))
+                                    <p class="text-[10px] text-slate-400 italic truncate">{{ $log->notes }}</p>
+                                @endif
+                            </div>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold {{ $log->source === 'app' ? 'bg-[#009846]/10 text-[#009846] dark:text-emerald-400' : 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300' }}">
+                            {{ $log->source === 'app' ? 'APP' : 'MESIN' }}
+                        </span>
+                    </div>
+                @empty
+                    <div class="py-6 text-center text-xs text-slate-400 dark:text-zinc-500">
+                        Belum ada tap mesin atau check-in aplikasi hari ini.
+                    </div>
+                @endforelse
+            </section>
+        @endif
+    </div>
+</x-mobile-layout>

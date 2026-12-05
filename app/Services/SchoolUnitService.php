@@ -89,9 +89,9 @@ class SchoolUnitService
 
             if ($internalUnits->isNotEmpty()) {
                 $internalMap = $internalUnits->keyBy('id');
-                $pimpinanUnit = $internalUnits->first(fn ($u) => strcasecmp((string) ($u->code ?: $u->name), 'PIMPINAN') === 0) ?? $internalUnits->first();
+                $pimpinanUnit = $internalUnits->first(fn ($u) => in_array(strtoupper((string) ($u->code ?: $u->name)), ['YAYASAN', 'PIMPINAN'], true)) ?? $internalUnits->first();
 
-                // Otomatis tautkan Kepsek / Waka / Manajemen aktif dari setiap unit PAUD/SD/SMP ke PIMPINAN (tanpa ganda)
+                // Otomatis tautkan Kepsek / Waka / Manajemen aktif dari setiap unit PAUD/SD/SMP ke unit internal YAYASAN (tanpa ganda)
                 if ($pimpinanUnit && ! empty($externalMap)) {
                     $existingAll = CentralEmployee::withTrashed()
                         ->where('school_unit_id', $pimpinanUnit->id)

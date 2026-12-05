@@ -20,7 +20,7 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): View
     {
-        return view('profile.edit', [
+        return mobile_view('profile.edit', [
             'user' => $request->user() ?? Auth::user(),
         ]);
     }

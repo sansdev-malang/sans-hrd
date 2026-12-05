@@ -13,7 +13,7 @@ class SettingController extends Controller
      */
     public function index()
     {
-        return view('admin.settings');
+        return mobile_view('admin.settings');
     }
 
     /**
@@ -80,7 +80,7 @@ class SettingController extends Controller
      */
     public function adms()
     {
-        return view('admin.settings-adms');
+        return mobile_view('admin.settings-adms');
     }
 
     /**

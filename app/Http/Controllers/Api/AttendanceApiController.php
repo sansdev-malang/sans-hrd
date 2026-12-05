@@ -100,58 +100,18 @@ class AttendanceApiController extends Controller
             }
         }
 
-        $leavesData = \App\Models\LeaveRequest::where(function($q) use ($startDate, $endDate) {
-            $q->whereBetween('start_date', [$startDate, $endDate])
-              ->orWhereBetween('end_date', [$startDate, $endDate]);
-        })->get();
+        $leaves = \App\Support\AttendanceEmployeeHelper::loadLeavesGrouped(
+            $employeesCollection,
+            $startDate->format('Y-m-d'),
+            $endDate->format('Y-m-d'),
+            []
+        );
 
-        $leaves = [];
-        foreach ($leavesData as $l) {
-            $key = $l->school_unit_id . '_' . $l->employee_id;
-            $leaves[$key][] = $l;
-        }
-
-        foreach ($leaves as $key => $empLeaves) {
-            usort($leaves[$key], function($a, $b) {
-                $statusOrder = ['Approved' => 1, 'Pending' => 2, 'Rejected' => 3];
-                $orderA = $statusOrder[$a->status] ?? 4;
-                $orderB = $statusOrder[$b->status] ?? 4;
-                return $orderA <=> $orderB;
-            });
-        }
-
-        $shiftsData = \App\Models\EmployeeWorkingShift::with('workingShift.details')
-            ->where(function($q) use ($startDate, $endDate) {
-                $q->where('start_date', '<=', $endDate->format('Y-m-d'))
-                  ->where(function($sq) use ($startDate) {
-                      $sq->whereNull('end_date')
-                         ->orWhere('end_date', '>=', $startDate->format('Y-m-d'));
-                  });
-            })->get();
-
-        $assignedShifts = [];
-        foreach ($shiftsData as $s) {
-            $key = $s->school_unit_id . '_' . $s->employee_id;
-            $assignedShifts[$key][] = $s;
-        }
-        foreach ($assignedShifts as $key => &$shifts) {
-            usort($shifts, function($a, $b) {
-                $scoreA = ($a->roster_name !== null && $a->roster_name !== '') ? 3 : ($a->end_date !== null ? 2 : 1);
-                $scoreB = ($b->roster_name !== null && $b->roster_name !== '') ? 3 : ($b->end_date !== null ? 2 : 1);
-                
-                if ($scoreA !== $scoreB) {
-                    return $scoreB <=> $scoreA; // Descending
-                }
-                
-                $dateA = $a->start_date instanceof \Carbon\Carbon ? $a->start_date->format('Y-m-d') : substr($a->start_date, 0, 10);
-                $dateB = $b->start_date instanceof \Carbon\Carbon ? $b->start_date->format('Y-m-d') : substr($b->start_date, 0, 10);
-                if ($dateA !== $dateB) {
-                    return strcmp($dateB, $dateA); // Descending
-                }
-                
-                return $b->id <=> $a->id; // Descending
-            });
-        }
+        $assignedShifts = \App\Support\AttendanceEmployeeHelper::loadShiftsGrouped(
+            $employeesCollection,
+            $startDate->format('Y-m-d'),
+            $endDate->format('Y-m-d')
+        );
 
         $holidayRewards = \App\Models\HolidayReward::where('end_date', '>=', $startDate->format('Y-m-d'))
             ->where('start_date', '<=', $endDate->format('Y-m-d'))
@@ -711,35 +671,12 @@ class AttendanceApiController extends Controller
             $endDate->copy()->addDay()->format('Y-m-d 12:00:00')
         );
 
-        // Pre-fetch Assigned Shifts
-        $assignedShifts = EmployeeWorkingShift::with(['workingShift.details'])
-            ->whereIn('employee_id', $employeeIds)
-            ->where(function ($query) use ($startDate, $endDate) {
-                $query->where('start_date', '<=', $endDate->format('Y-m-d'))
-                      ->where(function($q) use ($startDate) {
-                          $q->whereNull('end_date')
-                            ->orWhere('end_date', '>=', $startDate->format('Y-m-d'));
-                      });
-            })
-            ->get()
-            ->groupBy(function($shift) {
-                return $shift->school_unit_id . '_' . $shift->employee_id;
-            })
-            ->map(function($group) {
-                return $group->sort(function($a, $b) {
-                    $scoreA = ($a->roster_name !== null && $a->roster_name !== '') ? 3 : ($a->end_date !== null ? 2 : 1);
-                    $scoreB = ($b->roster_name !== null && $b->roster_name !== '') ? 3 : ($b->end_date !== null ? 2 : 1);
-                    if ($scoreA !== $scoreB) {
-                        return $scoreB <=> $scoreA; // Descending
-                    }
-                    $dateA = $a->start_date instanceof \Carbon\Carbon ? $a->start_date->format('Y-m-d') : substr($a->start_date, 0, 10);
-                    $dateB = $b->start_date instanceof \Carbon\Carbon ? $b->start_date->format('Y-m-d') : substr($b->start_date, 0, 10);
-                    if ($dateA !== $dateB) {
-                        return strcmp($dateB, $dateA); // Descending
-                    }
-                    return $b->id <=> $a->id; // Descending
-                });
-            });
+        // Pre-fetch Assigned Shifts (including pre-mutation shifts up to H-1 TMT)
+        $assignedShifts = \App\Support\AttendanceEmployeeHelper::loadShiftsGrouped(
+            $employeesCollection,
+            $startDate->format('Y-m-d'),
+            $endDate->format('Y-m-d')
+        );
 
         // Pre-fetch Holidays
         $holidays = \App\Models\Holiday::all();
@@ -782,17 +719,13 @@ class AttendanceApiController extends Controller
             }
         }
 
-        // Pre-fetch Leave Requests (Approved)
-        $leaves = \App\Models\LeaveRequest::whereIn('employee_id', $employeeIds)
-            ->where('status', 'Approved')
-            ->where(function($query) use ($startDate, $endDate) {
-                $query->where('start_date', '<=', $endDate->format('Y-m-d'))
-                      ->where('end_date', '>=', $startDate->format('Y-m-d'));
-            })
-            ->get()
-            ->groupBy(function($leave) {
-                return $leave->school_unit_id . '_' . $leave->employee_id;
-            });
+        // Pre-fetch Leave Requests (Approved, including pre-mutation leaves up to H-1 TMT)
+        $leaves = \App\Support\AttendanceEmployeeHelper::loadLeavesGrouped(
+            $employeesCollection,
+            $startDate->format('Y-m-d'),
+            $endDate->format('Y-m-d'),
+            ['Approved']
+        );
 
         // Pre-fetch Holiday Rewards
         $holidayRewards = \App\Models\HolidayReward::where('end_date', '>=', $startDate->format('Y-m-d'))

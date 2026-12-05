@@ -29,7 +29,7 @@ class CutoffSettingController extends Controller
         $picketBonusSchemaId = Setting::get('picket_bonus_schema_id');
         $bonusSchemas = BonusSchema::where('is_active', true)->with('tiers')->orderBy('name')->get();
 
-        return view('settings.index', compact('cutoffDate', 'defaultPicketEffectiveDate', 'schoolUnits', 'bonusSchemas', 'picketBonusSchemaId'));
+        return mobile_view('settings.index', compact('cutoffDate', 'defaultPicketEffectiveDate', 'schoolUnits', 'bonusSchemas', 'picketBonusSchemaId'));
     }
 
     /**

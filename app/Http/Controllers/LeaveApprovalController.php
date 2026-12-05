@@ -134,7 +134,7 @@ class LeaveApprovalController extends Controller
         $approvedCount = LeaveRequest::where('status', 'Approved')->count();
         $approvalRate = $processedCount > 0 ? round(($approvedCount / $processedCount) * 100) : 0;
 
-        return view('leave-approvals.index', compact(
+        return mobile_view('leave-approvals.index', compact(
             'paginatedLeaves',
             'schoolUnits',
             'leaveTypes',

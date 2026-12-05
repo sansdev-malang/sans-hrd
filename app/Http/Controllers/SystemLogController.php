@@ -116,7 +116,7 @@ class SystemLogController extends Controller
             ['path' => LengthAwarePaginator::resolveCurrentPath(), 'query' => $request->query()]
         );
 
-        return view('admin.system-logs.index', compact(
+        return mobile_view('admin.system-logs.index', compact(
             'files',
             'selectedFileName',
             'selectedFile',

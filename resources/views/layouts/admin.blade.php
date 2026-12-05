@@ -11,6 +11,8 @@
                 $routeTitles = [
                     'dashboard' => 'Dashboard',
                     'employees.index' => 'Data Pegawai',
+                    'employees.mutations' => 'Riwayat Mutasi Pegawai',
+                    'employees.diplomas' => 'Arsip Ijazah Pegawai',
                     'performance-reports.index' => 'Rapor Kinerja',
                     'performance-reports.show' => 'Detail Rapor Kinerja',
                     'attendance-logs.index' => 'Data Kehadiran',

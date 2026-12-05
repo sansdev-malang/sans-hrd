@@ -1,0 +1,405 @@
+@php
+    $isMutTab = ($activeTab ?? 'employees') === 'mutations';
+    $currUnit = request('unit');
+    $currStatus = request('status');
+    $totalRaw = count($rawEmployees ?? []);
+@endphp
+
+<x-mobile-layout :title="'Data Pegawai'" :subtitle="($isMutTab ? 'Riwayat Mutasi (' . ($mutationCount ?? 0) . ')' : ($employees->total() . ' Pegawai'))">
+    <div class="p-4 space-y-3.5" x-data="{
+        detailEmp: null,
+        showMutateSheet: false,
+        showExportSheet: false,
+        selectedEmp: null,
+        openDetail(emp) {
+            this.detailEmp = emp;
+        },
+        openMutate(emp) {
+            this.selectedEmp = emp;
+            this.detailEmp = null;
+            this.showMutateSheet = true;
+            this.$nextTick(() => {
+                if (window.initMobileMutateModal) window.initMobileMutateModal(emp);
+            });
+        }
+    }">
+
+        <!-- SEGMENTED TOP TABS -->
+        <div class="grid grid-cols-3 p-1 rounded-2xl bg-slate-200/70 dark:bg-zinc-800/80 text-xs font-extrabold">
+            <a href="{{ route('employees.index') }}"
+               class="h-9 rounded-xl flex items-center justify-center {{ !$isMutTab ? 'bg-white dark:bg-zinc-900 text-[#009846] dark:text-emerald-400 shadow-2xs' : 'text-slate-600 dark:text-zinc-300' }}">
+                Pegawai
+            </a>
+            <a href="{{ route('employees.index', ['tab' => 'mutations']) }}"
+               class="h-9 rounded-xl flex items-center justify-center gap-1 {{ $isMutTab ? 'bg-white dark:bg-zinc-900 text-[#009846] dark:text-emerald-400 shadow-2xs' : 'text-slate-600 dark:text-zinc-300' }}">
+                <span>Mutasi</span>
+                @if(($mutationCount ?? 0) > 0)
+                    <span class="px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-[#009846] dark:text-emerald-400 text-[9px]">{{ $mutationCount }}</span>
+                @endif
+            </a>
+            <a href="{{ route('employees.diplomas') }}"
+               class="h-9 rounded-xl flex items-center justify-center text-slate-600 dark:text-zinc-300">
+                Ijazah PDF
+            </a>
+        </div>
+
+        @if($isMutTab)
+            <!-- MUTATION HISTORY TAB -->
+            <form method="GET" action="{{ route('employees.index') }}" class="flex items-center gap-2">
+                <input type="hidden" name="tab" value="mutations">
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari pegawai atau No SK..."
+                           class="w-full h-11 pl-10 pr-3 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs">
+                </div>
+                <button type="submit" class="h-11 px-4 rounded-2xl bg-[#009846] text-white text-xs font-extrabold">Cari</button>
+            </form>
+
+            <div class="space-y-3">
+                @forelse($mutations ?? [] as $mut)
+                    <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-4 shadow-2xs space-y-2.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <h3 class="text-sm font-extrabold text-slate-900 dark:text-white truncate">{{ $mut->employee_name }}</h3>
+                                <p class="text-[11px] text-slate-500 dark:text-zinc-400">TMT: {{ $mut->mutation_date?->format('d M Y') ?? '-' }}</p>
+                            </div>
+                            @if($mut->sk_number)
+                                <span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 font-mono text-[10px] font-bold text-slate-600 dark:text-zinc-300 shrink-0">
+                                    {{ $mut->sk_number }}
+                                </span>
+                            @endif
+                        </div>
+
+                        <div class="flex items-center gap-2 text-xs font-bold">
+                            <span class="px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200">
+                                {{ $mut->fromSchoolUnit->name ?? '-' }}
+                            </span>
+                            <i data-lucide="arrow-right" class="w-4 h-4 text-[#009846] shrink-0"></i>
+                            <span class="px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-[#009846] dark:text-emerald-400">
+                                {{ $mut->toSchoolUnit->name ?? '-' }}
+                            </span>
+                        </div>
+
+                        <p class="text-[11px] text-slate-500 dark:text-zinc-400">
+                            Jabatan: {{ $mut->from_position ?: '-' }} → <strong class="text-slate-800 dark:text-slate-200">{{ $mut->to_position ?: '-' }}</strong>
+                        </p>
+                        @if($mut->notes)
+                            <p class="text-[11px] italic text-slate-400">{{ $mut->notes }}</p>
+                        @endif
+                    </div>
+                @empty
+                    <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-3xl py-12 text-center text-xs text-slate-400">
+                        Belum ada riwayat mutasi pegawai lintas unit.
+                    </div>
+                @endforelse
+            </div>
+
+            @if($mutations && $mutations->hasPages())
+                <div class="flex items-center justify-between pt-1">
+                    <a href="{{ $mutations->previousPageUrl() ?: '#' }}" class="h-10 px-4 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-bold flex items-center {{ $mutations->onFirstPage() ? 'opacity-40 pointer-events-none' : '' }}">Sebelumnya</a>
+                    <span class="text-[11px] font-bold text-slate-500">{{ $mutations->currentPage() }} / {{ $mutations->lastPage() }}</span>
+                    <a href="{{ $mutations->nextPageUrl() ?: '#' }}" class="h-10 px-4 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-bold flex items-center {{ !$mutations->hasMorePages() ? 'opacity-40 pointer-events-none' : '' }}">Berikutnya</a>
+                </div>
+            @endif
+        @else
+            <!-- EMPLOYEES LIST TAB -->
+            <form method="GET" action="{{ route('employees.index') }}" class="flex items-center gap-2">
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama, NIY, email..."
+                           class="w-full h-11 pl-10 pr-3 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs">
+                </div>
+                @if($currUnit) <input type="hidden" name="unit" value="{{ $currUnit }}"> @endif
+                @if($currStatus) <input type="hidden" name="status" value="{{ $currStatus }}"> @endif
+                <button type="button" @click="showExportSheet = true"
+                        class="h-11 px-3.5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-200 flex items-center justify-center shrink-0"
+                        title="Ekspor">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                </button>
+            </form>
+
+            <!-- UNIT HORIZONTAL CHIPS -->
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                <a href="{{ route('employees.index', array_filter(['search' => request('search'), 'status' => $currStatus])) }}"
+                   class="px-3.5 h-8 rounded-full flex items-center gap-1.5 text-[11px] font-extrabold whitespace-nowrap {{ !$currUnit ? 'bg-[#009846] text-white' : 'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300' }}">
+                    <span>Semua</span>
+                </a>
+                @foreach($schoolUnits as $su)
+                    @php $cnt = $unitCounts[$su->id] ?? 0; @endphp
+                    <a href="{{ route('employees.index', array_filter(['unit' => $su->id, 'search' => request('search'), 'status' => $currStatus])) }}"
+                       class="px-3.5 h-8 rounded-full flex items-center gap-1.5 text-[11px] font-extrabold whitespace-nowrap {{ (string) $currUnit === (string) $su->id ? 'bg-[#009846] text-white' : 'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300' }}">
+                        <span>{{ $su->name }}</span>
+                        <span class="opacity-75 font-mono">({{ $cnt }})</span>
+                    </a>
+                @endforeach
+            </div>
+
+            <!-- STATUS CHIPS -->
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                @foreach(['' => 'Semua Status', 'active' => 'Aktif', 'leave' => 'Cuti', 'inactive' => 'Nonaktif'] as $sv => $sl)
+                    <a href="{{ route('employees.index', array_filter(['unit' => $currUnit, 'search' => request('search'), 'status' => $sv ?: null])) }}"
+                       class="px-3 h-7 rounded-full flex items-center text-[10px] font-bold whitespace-nowrap {{ (string) $currStatus === (string) $sv ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900' : 'bg-slate-200/60 dark:bg-zinc-800/70 text-slate-600 dark:text-zinc-300' }}">
+                        {{ $sl }}
+                    </a>
+                @endforeach
+            </div>
+
+            <!-- EMPLOYEE CARD FEED -->
+            <div class="space-y-2.5">
+                @forelse($employees as $emp)
+                    @php
+                        $s = strtolower(trim((string) ($emp['status'] ?? 'active')));
+                        $isActive = in_array($s, ['active', 'aktif', '1', 'true'], true);
+                        $isLeave = in_array($s, ['leave', 'cuti'], true);
+                        $photoUrl = !empty($emp['photo_url']) ? $emp['photo_url'] : null;
+                        $rawName = $emp['name'] ?? 'Pegawai';
+                        $initials = strtoupper(substr($rawName, 0, 2));
+                    @endphp
+                    <button type="button" @click='openDetail(@json($emp))'
+                            class="w-full text-left bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3.5 flex items-center justify-between gap-3 active:scale-[0.98] transition-transform shadow-2xs">
+                        <div class="flex items-center gap-3 min-w-0">
+                            @if($photoUrl)
+                                <img src="{{ $photoUrl }}" alt="{{ $rawName }}" class="w-11 h-11 rounded-2xl object-cover shrink-0 border border-slate-200/60 dark:border-zinc-800">
+                            @else
+                                <div class="w-11 h-11 rounded-2xl bg-[#009846]/12 text-[#009846] dark:text-emerald-400 font-extrabold text-sm flex items-center justify-center shrink-0">
+                                    {{ $initials }}
+                                </div>
+                            @endif
+                            <div class="min-w-0">
+                                <h3 class="text-xs font-extrabold text-slate-900 dark:text-white truncate">{{ $rawName }}</h3>
+                                <p class="text-[11px] text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                                    {{ $emp['position'] ?? ($emp['subject_position'] ?? ($emp['employee_type']['name'] ?? '-')) }}
+                                </p>
+                                <div class="flex items-center gap-1.5 mt-1">
+                                    <span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 text-[9px] font-extrabold uppercase">
+                                        {{ $emp['unit_name'] ?? '-' }}
+                                    </span>
+                                    @if(!empty($emp['zkteco_uid']))
+                                        <span class="text-[10px] font-mono text-slate-400">PIN {{ $emp['zkteco_uid'] }}</span>
+                                    @endif
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col items-end gap-1.5 shrink-0">
+                            <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold {{ $isActive ? 'bg-emerald-50 dark:bg-emerald-950/50 text-[#009846] dark:text-emerald-400' : ($isLeave ? 'bg-amber-50 text-amber-600' : 'bg-rose-50 text-rose-600') }}">
+                                {{ $isActive ? 'Aktif' : ($isLeave ? 'Cuti' : 'Nonaktif') }}
+                            </span>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                        </div>
+                    </button>
+                @empty
+                    <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-3xl py-12 text-center text-xs text-slate-400">
+                        Tidak ada pegawai ditemukan.
+                    </div>
+                @endforelse
+            </div>
+
+            <!-- PAGINATION -->
+            @if($employees->hasPages())
+                <div class="flex items-center justify-between pt-1">
+                    <a href="{{ $employees->previousPageUrl() ?: '#' }}" class="h-10 px-4 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-bold flex items-center {{ $employees->onFirstPage() ? 'opacity-40 pointer-events-none' : '' }}">Sebelumnya</a>
+                    <span class="text-[11px] font-bold text-slate-500">{{ $employees->currentPage() }} / {{ $employees->lastPage() }}</span>
+                    <a href="{{ $employees->nextPageUrl() ?: '#' }}" class="h-10 px-4 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-bold flex items-center {{ !$employees->hasMorePages() ? 'opacity-40 pointer-events-none' : '' }}">Berikutnya</a>
+                </div>
+            @endif
+        @endif
+
+        <!-- BOTTOM SHEET: DETAIL PEGAWAI & AKSI -->
+        <div x-show="detailEmp" x-cloak class="fixed inset-0 z-[70] flex items-end justify-center">
+            <div @click="detailEmp = null" class="fixed inset-0 bg-slate-950/55 backdrop-blur-xs"></div>
+            <div class="relative w-full max-w-xl bg-white dark:bg-zinc-900 rounded-t-3xl p-5 pb-8 border-t border-slate-200 dark:border-zinc-800 shadow-2xl max-h-[88vh] overflow-y-auto space-y-4">
+                <div class="w-10 h-1 rounded-full bg-slate-300 dark:bg-zinc-700 mx-auto"></div>
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <span class="px-2 py-0.5 rounded-full bg-[#009846]/12 text-[#009846] dark:text-emerald-400 text-[10px] font-extrabold uppercase" x-text="detailEmp?.unit_name"></span>
+                        <h3 class="text-base font-extrabold text-slate-900 dark:text-white mt-1" x-text="detailEmp?.name"></h3>
+                        <p class="text-xs text-slate-500 dark:text-zinc-400" x-text="detailEmp?.position || detailEmp?.subject_position || '-'"></p>
+                    </div>
+                    <button type="button" @click="detailEmp = null" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-slate-500">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <div class="rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200/70 dark:border-zinc-800 p-3.5 space-y-2 text-xs">
+                    <div class="flex justify-between gap-2"><span class="text-slate-400">Email</span><span class="font-semibold truncate" x-text="detailEmp?.email || '-'"></span></div>
+                    <div class="flex justify-between gap-2"><span class="text-slate-400">NIK / NUPTK / NIY</span><span class="font-mono font-semibold" x-text="detailEmp?.nuptk_nip_nik || detailEmp?.niy || '-'"></span></div>
+                    <div class="flex justify-between gap-2"><span class="text-slate-400">PIN ZKTeco</span><span class="font-mono font-bold text-[#009846]" x-text="detailEmp?.zkteco_uid || '-'"></span></div>
+                    <div class="flex justify-between gap-2"><span class="text-slate-400">No. HP / WA</span><span class="font-mono" x-text="detailEmp?.phone || '-'"></span></div>
+                    <div class="flex justify-between gap-2"><span class="text-slate-400">Status</span><span class="font-bold" x-text="detailEmp?.status || 'Active'"></span></div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <template x-if="detailEmp && !detailEmp.is_central && !detailEmp.is_linked_unit_employee">
+                        <button type="button" @click="openMutate(detailEmp)"
+                                class="h-11 rounded-2xl bg-[#009846] text-white text-xs font-extrabold flex items-center justify-center gap-1.5">
+                            <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
+                            <span>Mutasi Unit</span>
+                        </button>
+                    </template>
+                    <a :href="detailEmp ? '/employees/' + detailEmp.unit_id + '/' + detailEmp.id + '/edit' : '#'"
+                       class="h-11 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-extrabold flex items-center justify-center gap-1.5">
+                        <i data-lucide="edit-3" class="w-4 h-4"></i>
+                        <span>Edit Data</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- BOTTOM SHEET: MUTASI LINTAS UNIT -->
+        <div x-show="showMutateSheet" x-cloak class="fixed inset-0 z-[75] flex items-end justify-center">
+            <div @click="showMutateSheet = false" class="fixed inset-0 bg-slate-950/55 backdrop-blur-xs"></div>
+            <div class="relative w-full max-w-xl bg-white dark:bg-zinc-900 rounded-t-3xl p-5 pb-8 border-t border-slate-200 dark:border-zinc-800 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4">
+                <div class="w-10 h-1 rounded-full bg-slate-300 dark:bg-zinc-700 mx-auto"></div>
+                <div class="flex items-start justify-between">
+                    <div>
+                        <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Mutasi Pegawai Lintas Unit</h3>
+                        <p class="text-xs text-slate-500" x-text="selectedEmp ? (selectedEmp.name + ' • Dari ' + selectedEmp.unit_name) : ''"></p>
+                    </div>
+                    <button type="button" @click="showMutateSheet = false" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-slate-500">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <form method="POST" :action="selectedEmp ? '/employees/' + selectedEmp.unit_id + '/' + selectedEmp.id + '/mutate' : ''" class="space-y-3">
+                    @csrf
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Unit Tujuan</label>
+                            <select id="m_mutate_to_unit" name="to_school_unit_id" required
+                                    onchange="window.loadMobileMutateTypes(this.value); window.refreshMobileMutateShifts(this.value);"
+                                    class="w-full h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
+                                <option value="">Pilih...</option>
+                                @foreach(($schoolUnits ?? collect())->filter(fn($u) => $u->isExternal()) as $u)
+                                    <option value="{{ $u->id }}">{{ $u->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Tipe Pegawai</label>
+                            <select id="m_mutate_type" name="employee_type_code" required
+                                    class="w-full h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
+                                <option value="">Pilih unit...</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">TMT Mutasi</label>
+                            <input type="date" name="mutation_date" value="{{ date('Y-m-d') }}" required
+                                   class="w-full h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Nomor SK</label>
+                            <input type="text" name="sk_number" placeholder="Opsional"
+                                   class="w-full h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Jabatan Unit Tujuan</label>
+                        <input type="text" id="m_mutate_position" name="position" list="m_unit_positions_datalist" placeholder="Pilih atau ketik jabatan baru..."
+                               class="w-full h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
+                        <datalist id="m_unit_positions_datalist"></datalist>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Jadwal / Shift</label>
+                            <select id="m_mutate_shift" name="working_shift_id"
+                                    class="w-full h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
+                                <option value="">Atur Nanti</option>
+                                @foreach($workingShifts ?? [] as $ws)
+                                    <option value="{{ $ws->id }}">{{ $ws->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Skema Bonus</label>
+                            <select name="bonus_schema_id"
+                                    class="w-full h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
+                                <option value="">Default</option>
+                                @foreach($bonusSchemas ?? [] as $bs)
+                                    <option value="{{ $bs->id }}">{{ $bs->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
+                    <textarea name="notes" rows="2" placeholder="Catatan mutasi (opsional)..."
+                              class="w-full p-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800"></textarea>
+
+                    <button type="submit" class="w-full h-12 rounded-2xl bg-[#009846] text-white font-extrabold text-sm shadow-lg shadow-[#009846]/25">
+                        Proses Mutasi Pegawai
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- BOTTOM SHEET EXPORT -->
+        <div x-show="showExportSheet" x-cloak class="fixed inset-0 z-[70] flex items-end justify-center">
+            <div @click="showExportSheet = false" class="fixed inset-0 bg-slate-950/55 backdrop-blur-xs"></div>
+            <div class="relative w-full max-w-xl bg-white dark:bg-zinc-900 rounded-t-3xl p-5 pb-8 border-t border-slate-200 dark:border-zinc-800 shadow-2xl space-y-3">
+                <div class="w-10 h-1 rounded-full bg-slate-300 dark:bg-zinc-700 mx-auto"></div>
+                <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Ekspor Data Pegawai</h3>
+                <a href="{{ route('employees.export.excel', request()->query()) }}" class="flex items-center gap-3 p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 text-[#009846] dark:text-emerald-400 font-extrabold text-xs">
+                    <i data-lucide="file-spreadsheet" class="w-5 h-5"></i> Unduh Excel (.xlsx)
+                </a>
+                <a href="{{ route('employees.export.pdf', request()->query()) }}" class="flex items-center gap-3 p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 font-extrabold text-xs">
+                    <i data-lucide="file-text" class="w-5 h-5"></i> Unduh PDF (.pdf)
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        window.mobileMutatePositions = @json(collect($rawEmployees ?? [])->filter(fn($e) => empty($e['is_central']) && empty($e['is_linked_unit_employee']))->groupBy('unit_id')->map(fn($items) => $items->map(fn($e) => trim((string) ($e['position'] ?? $e['subject_position'] ?? '')))->filter()->unique()->sort()->values()->all())->all());
+        window.mobileMutateShifts = @json(($workingShifts ?? collect())->map(fn($ws) => ['id' => $ws->id, 'name' => $ws->name, 'short_code' => $ws->short_code])->values()->all());
+        window.mobileUnitNames = @json(($schoolUnits ?? collect())->pluck('name', 'id')->all());
+
+        window.loadMobileMutateTypes = function(unitId, preferred = '') {
+            const typeSel = document.getElementById('m_mutate_type');
+            const dl = document.getElementById('m_unit_positions_datalist');
+            if (dl) {
+                const list = (window.mobileMutatePositions && window.mobileMutatePositions[String(unitId)]) || [];
+                dl.innerHTML = list.map(p => `<option value="${p.replace(/"/g, '&quot;')}"></option>`).join('');
+            }
+            if (!typeSel || !unitId) return;
+            typeSel.innerHTML = '<option value="">Memuat...</option>';
+            fetch(`/school-units/${unitId}/employee-types`).then(r => r.json()).then(data => {
+                typeSel.innerHTML = data.map(t => `<option value="${t.code}" ${preferred === t.code ? 'selected' : ''}>${t.name}</option>`).join('');
+            });
+        };
+
+        window.refreshMobileMutateShifts = function(unitId) {
+            const sel = document.getElementById('m_mutate_shift');
+            if (!sel) return;
+            const uName = String((window.mobileUnitNames && window.mobileUnitNames[String(unitId)]) || '').toUpperCase();
+            const sorted = [...(window.mobileMutateShifts || [])].sort((a, b) => {
+                const aHit = uName && String(a.name).toUpperCase().includes(uName) ? 0 : 1;
+                const bHit = uName && String(b.name).toUpperCase().includes(uName) ? 0 : 1;
+                return aHit - bHit;
+            });
+            sel.innerHTML = '<option value="">Atur Nanti</option>' + sorted.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+        };
+
+        window.initMobileMutateModal = function(emp) {
+            const unitSel = document.getElementById('m_mutate_to_unit');
+            const posInput = document.getElementById('m_mutate_position');
+            if (!unitSel || !emp) return;
+            let firstAvail = '';
+            Array.from(unitSel.options).forEach(opt => {
+                if (!opt.value) return;
+                const isOrigin = String(opt.value) === String(emp.unit_id);
+                opt.hidden = isOrigin;
+                opt.disabled = isOrigin;
+                if (!isOrigin && !firstAvail) firstAvail = opt.value;
+            });
+            unitSel.value = firstAvail;
+            if (posInput) posInput.value = emp.position || '';
+            window.loadMobileMutateTypes(firstAvail, emp.employee_type_code || '');
+            window.refreshMobileMutateShifts(firstAvail);
+        };
+    </script>
+</x-mobile-layout>

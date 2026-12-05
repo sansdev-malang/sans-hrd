@@ -135,60 +135,22 @@ class AttendanceHistoryController extends Controller
             }
         }
 
-        // 2. Fetch approved and pending leaves
-        $leavesData = LeaveRequest::whereIn('employee_id', $employeeIds)
-            ->whereIn('status', ['Approved', 'Pending'])
-            ->where(function($q) use ($startDate, $endDate) {
-                $q->where('start_date', '<=', $endDate->format('Y-m-d'))
-                  ->where('end_date', '>=', $startDate->format('Y-m-d'));
-            })
-            ->get()
-            ->groupBy(function($leave) {
-                return ($leave->school_unit_id ?: '') . '_' . $leave->employee_id;
-            })
-            ->map(function($group) {
-                return $group->sort(function($a, $b) {
-                    $statusOrder = ['Approved' => 1, 'Pending' => 2, 'Rejected' => 3];
-                    $orderA = $statusOrder[$a->status] ?? 4;
-                    $orderB = $statusOrder[$b->status] ?? 4;
-                    if ($orderA !== $orderB) {
-                        return $orderA <=> $orderB;
-                    }
-                    return $b->id <=> $a->id;
-                });
-            });
+        // 2. Fetch approved and pending leaves (including pre-mutation leaves up to H-1 TMT)
+        $leavesData = \App\Support\AttendanceEmployeeHelper::loadLeavesGrouped(
+            $employeesCollection,
+            $startDate->format('Y-m-d'),
+            $endDate->format('Y-m-d'),
+            ['Approved', 'Pending']
+        );
 
         $shiftsMonthStart = $startDate->copy()->startOfMonth()->format('Y-m-d');
         $shiftsMonthEnd = $endDate->copy()->endOfMonth()->format('Y-m-d');
 
-        $shiftsData = EmployeeWorkingShift::with(['workingShift.details'])
-            ->whereIn('employee_id', $employeeIds)
-            ->where(function ($query) use ($shiftsMonthStart, $shiftsMonthEnd) {
-                $query->where('start_date', '<=', $shiftsMonthEnd)
-                      ->where(function($q) use ($shiftsMonthStart) {
-                          $q->whereNull('end_date')
-                            ->orWhere('end_date', '>=', $shiftsMonthStart);
-                      });
-            })
-            ->get()
-            ->groupBy(function($shift) {
-                return $shift->school_unit_id . '_' . $shift->employee_id;
-            })
-            ->map(function($group) {
-                return $group->sort(function($a, $b) {
-                    $scoreA = ($a->roster_name !== null && $a->roster_name !== '') ? 3 : ($a->end_date !== null ? 2 : 1);
-                    $scoreB = ($b->roster_name !== null && $b->roster_name !== '') ? 3 : ($b->end_date !== null ? 2 : 1);
-                    if ($scoreA !== $scoreB) {
-                        return $scoreB <=> $scoreA;
-                    }
-                    $dateA = $a->start_date instanceof \Carbon\Carbon ? $a->start_date->format('Y-m-d') : substr($a->start_date, 0, 10);
-                    $dateB = $b->start_date instanceof \Carbon\Carbon ? $b->start_date->format('Y-m-d') : substr($b->start_date, 0, 10);
-                    if ($dateA !== $dateB) {
-                        return strcmp($dateB, $dateA);
-                    }
-                    return $b->id <=> $a->id;
-                });
-            });
+        $shiftsData = \App\Support\AttendanceEmployeeHelper::loadShiftsGrouped(
+            $employeesCollection,
+            $shiftsMonthStart,
+            $shiftsMonthEnd
+        );
 
         // 4. Fetch attendance logs (machine + app)
         $logsData = \App\Support\AttendanceEmployeeHelper::mapTimestampArraysByEffectiveUid(
@@ -724,7 +686,7 @@ class AttendanceHistoryController extends Controller
 
         $schoolUnits = SchoolUnit::where('is_active', true)->orderBy('name')->get();
 
-        return view('attendance-history.index', compact(
+        return mobile_view('attendance-history.index', compact(
             'paginatedHistory',
             'schoolUnits',
             'startDateReq',
@@ -799,60 +761,22 @@ class AttendanceHistoryController extends Controller
             }
         }
 
-        // 2. Fetch approved and pending leaves
-        $leavesData = LeaveRequest::whereIn('employee_id', $employeeIds)
-            ->whereIn('status', ['Approved', 'Pending'])
-            ->where(function($q) use ($startDate, $endDate) {
-                $q->where('start_date', '<=', $endDate->format('Y-m-d'))
-                  ->where('end_date', '>=', $startDate->format('Y-m-d'));
-            })
-            ->get()
-            ->groupBy(function($leave) {
-                return ($leave->school_unit_id ?: '') . '_' . $leave->employee_id;
-            })
-            ->map(function($group) {
-                return $group->sort(function($a, $b) {
-                    $statusOrder = ['Approved' => 1, 'Pending' => 2, 'Rejected' => 3];
-                    $orderA = $statusOrder[$a->status] ?? 4;
-                    $orderB = $statusOrder[$b->status] ?? 4;
-                    if ($orderA !== $orderB) {
-                        return $orderA <=> $orderB;
-                    }
-                    return $b->id <=> $a->id;
-                });
-            });
+        // 2. Fetch approved and pending leaves (including pre-mutation leaves up to H-1 TMT)
+        $leavesData = \App\Support\AttendanceEmployeeHelper::loadLeavesGrouped(
+            $employeesCollection,
+            $startDate->format('Y-m-d'),
+            $endDate->format('Y-m-d'),
+            ['Approved', 'Pending']
+        );
 
         $shiftsMonthStart = $startDate->copy()->startOfMonth()->format('Y-m-d');
         $shiftsMonthEnd = $endDate->copy()->endOfMonth()->format('Y-m-d');
 
-        $shiftsData = EmployeeWorkingShift::with(['workingShift.details'])
-            ->whereIn('employee_id', $employeeIds)
-            ->where(function ($query) use ($shiftsMonthStart, $shiftsMonthEnd) {
-                $query->where('start_date', '<=', $shiftsMonthEnd)
-                      ->where(function($q) use ($shiftsMonthStart) {
-                          $q->whereNull('end_date')
-                            ->orWhere('end_date', '>=', $shiftsMonthStart);
-                      });
-            })
-            ->get()
-            ->groupBy(function($shift) {
-                return $shift->school_unit_id . '_' . $shift->employee_id;
-            })
-            ->map(function($group) {
-                return $group->sort(function($a, $b) {
-                    $scoreA = ($a->roster_name !== null && $a->roster_name !== '') ? 3 : ($a->end_date !== null ? 2 : 1);
-                    $scoreB = ($b->roster_name !== null && $b->roster_name !== '') ? 3 : ($b->end_date !== null ? 2 : 1);
-                    if ($scoreA !== $scoreB) {
-                        return $scoreB <=> $scoreA;
-                    }
-                    $dateA = $a->start_date instanceof \Carbon\Carbon ? $a->start_date->format('Y-m-d') : substr($a->start_date, 0, 10);
-                    $dateB = $b->start_date instanceof \Carbon\Carbon ? $b->start_date->format('Y-m-d') : substr($b->start_date, 0, 10);
-                    if ($dateA !== $dateB) {
-                        return strcmp($dateB, $dateA);
-                    }
-                    return $b->id <=> $a->id;
-                });
-            });
+        $shiftsData = \App\Support\AttendanceEmployeeHelper::loadShiftsGrouped(
+            $employeesCollection,
+            $shiftsMonthStart,
+            $shiftsMonthEnd
+        );
 
         // 4. Fetch attendance logs (machine + app)
         $logsData = \App\Support\AttendanceEmployeeHelper::mapTimestampArraysByEffectiveUid(

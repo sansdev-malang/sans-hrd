@@ -38,6 +38,7 @@ class PimpinanPortalController extends Controller
         $todayShift = null;
         $todayLogs = collect();
         $todayBonusSummary = null;
+        $attendanceState = $this->resolveTodayAttendanceState($todayLogs, null);
 
         if ($context['employee']) {
             $targetUnitId = $context['target_unit_id'];
@@ -46,30 +47,23 @@ class PimpinanPortalController extends Controller
 
             $todayShift = $this->resolveShiftForDate($targetUnitId, $targetEmpId, $today);
             $todayLogs = $this->queryTodayLogs($preparedEmp, $todayStr);
-
-            $bonusController = app(AttendanceBonusReportController::class);
-            $cutoffDate = (int) Setting::get('payroll_cutoff_date', 25);
-            $reports = $bonusController->calculateBonusReportData(
-                $today->copy()->startOfDay(),
-                $today->copy()->endOfDay(),
-                collect([$preparedEmp]),
-                $cutoffDate
-            );
-            $todayBonusSummary = $reports[0]['daily_details'][$todayStr] ?? null;
+            $todayBonusSummary = $this->resolveTodayBonusSummary($preparedEmp, $today);
+            $attendanceState = $this->resolveTodayAttendanceState($todayLogs, $todayBonusSummary);
         }
 
-        return view('pimpinan.dashboard', [
+        return mobile_view('pimpinan.dashboard', [
             'user' => $user,
             'context' => $context,
             'today' => $today,
             'todayShift' => $todayShift,
             'todayLogs' => $todayLogs,
             'todayBonusSummary' => $todayBonusSummary,
+            'attendanceState' => $attendanceState,
         ]);
     }
 
     /**
-     * Catat Check-In atau Check-Out via Aplikasi (dengan catatan opsional).
+     * Catat Check-In atau Check-Out via Aplikasi (maksimal 1x Check-In dan 1x Check-Out per hari).
      */
     public function checkInOut(Request $request)
     {
@@ -82,17 +76,35 @@ class PimpinanPortalController extends Controller
         $context = $this->resolveEmployeeContext($user);
 
         if (! $context['employee']) {
-            return redirect()->back()->with('error', 'Akun Anda belum ditautkan ke data pegawai di unit PIMPINAN / Unit Sekolah. Silakan hubungi Admin/HRD.');
+            return redirect()->back()->with('error', 'Akun Anda belum ditautkan ke data pegawai di unit YAYASAN / Unit Sekolah. Silakan hubungi Admin/HRD.');
         }
 
         $emp = $context['prepared_employee'];
         $targetUnitId = $context['target_unit_id'];
         $targetEmpId = $context['target_employee_id'];
+        $now = Carbon::now('Asia/Jakarta');
+        $todayLogs = $this->queryTodayLogs($emp, $now->format('Y-m-d'));
+        $todayBonusSummary = $this->resolveTodayBonusSummary($emp, $now);
+        $state = $this->resolveTodayAttendanceState($todayLogs, $todayBonusSummary);
+
+        if ($validated['check_type'] === 'in' && $state['has_checked_in']) {
+            return redirect()->route('pimpinan.dashboard')
+                ->with('error', 'Anda sudah melakukan Check-In hari ini pada pukul ' . ($state['check_in_time'] ?? '-') . ' WIB.');
+        }
+
+        if ($validated['check_type'] === 'out' && ! $state['has_checked_in']) {
+            return redirect()->route('pimpinan.dashboard')
+                ->with('error', 'Silakan lakukan Check-In terlebih dahulu sebelum Check-Out.');
+        }
+
+        if ($validated['check_type'] === 'out' && $state['has_checked_out']) {
+            return redirect()->route('pimpinan.dashboard')
+                ->with('error', 'Anda sudah melakukan Check-Out hari ini pada pukul ' . ($state['check_out_time'] ?? '-') . ' WIB.');
+        }
+
         $uid = ! empty($emp['zkteco_uid'])
             ? (string) $emp['zkteco_uid']
             : 'APP-' . $targetUnitId . '-' . $targetEmpId;
-
-        $now = Carbon::now('Asia/Jakarta');
 
         AttendanceLog::create([
             'uid' => $uid,
@@ -113,6 +125,85 @@ class PimpinanPortalController extends Controller
 
         return redirect()->route('pimpinan.dashboard')
             ->with('success', "{$label} via aplikasi berhasil dicatat pada pukul " . $now->format('H:i:s') . ' WIB.');
+    }
+
+    protected function resolveTodayBonusSummary(array $preparedEmp, Carbon $date): ?array
+    {
+        $bonusController = app(AttendanceBonusReportController::class);
+        $cutoffDate = (int) Setting::get('payroll_cutoff_date', 25);
+        $reports = $bonusController->calculateBonusReportData(
+            $date->copy()->startOfDay(),
+            $date->copy()->endOfDay(),
+            collect([$preparedEmp]),
+            $cutoffDate
+        );
+
+        return $reports[0]['daily_details'][$date->format('Y-m-d')] ?? null;
+    }
+
+    /**
+     * Tentukan status Check-In & Check-Out hari ini dari gabungan log aplikasi & tap mesin.
+     */
+    protected function resolveTodayAttendanceState($todayLogs, ?array $todayBonusSummary = null): array
+    {
+        $logs = collect($todayLogs);
+        $appIn = $logs->first(fn ($l) => $l->source === 'app' && $l->check_type === 'in');
+        $appOut = $logs->filter(fn ($l) => $l->source === 'app' && $l->check_type === 'out')->last();
+        $firstNonOut = $logs->first(fn ($l) => ! ($l->source === 'app' && $l->check_type === 'out'));
+        $lastLog = $logs->last();
+
+        $summaryIn = (! empty($todayBonusSummary['check_in']) && $todayBonusSummary['check_in'] !== '-')
+            ? (string) $todayBonusSummary['check_in']
+            : null;
+        $summaryOut = (! empty($todayBonusSummary['check_out']) && $todayBonusSummary['check_out'] !== '-')
+            ? (string) $todayBonusSummary['check_out']
+            : null;
+
+        $checkInTime = null;
+        $checkInSource = null;
+        if ($appIn) {
+            $checkInTime = Carbon::parse($appIn->timestamp)->format('H:i');
+            $checkInSource = 'APP';
+        } elseif ($summaryIn) {
+            $checkInTime = $summaryIn;
+            $checkInSource = 'MESIN';
+        } elseif ($firstNonOut) {
+            $checkInTime = Carbon::parse($firstNonOut->timestamp)->format('H:i');
+            $checkInSource = $firstNonOut->source === 'app' ? 'APP' : 'MESIN';
+        }
+
+        $hasCheckedIn = $checkInTime !== null;
+
+        $checkOutTime = null;
+        $checkOutSource = null;
+        if ($appOut) {
+            $checkOutTime = Carbon::parse($appOut->timestamp)->format('H:i');
+            $checkOutSource = 'APP';
+        } elseif ($summaryOut && $summaryOut !== $summaryIn) {
+            $checkOutTime = $summaryOut;
+            $checkOutSource = 'MESIN';
+        } elseif ($hasCheckedIn && $firstNonOut && $lastLog && $lastLog->id !== $firstNonOut->id) {
+            $diffMinutes = Carbon::parse($firstNonOut->timestamp)->diffInMinutes(Carbon::parse($lastLog->timestamp));
+            if ($diffMinutes >= 10) {
+                $checkOutTime = Carbon::parse($lastLog->timestamp)->format('H:i');
+                $checkOutSource = $lastLog->source === 'app' ? 'APP' : 'MESIN';
+            }
+        }
+
+        $hasCheckedOut = $hasCheckedIn && $checkOutTime !== null;
+        $status = $hasCheckedOut ? 'completed' : ($hasCheckedIn ? 'checked_in' : 'not_checked_in');
+
+        return [
+            'status' => $status,
+            'has_checked_in' => $hasCheckedIn,
+            'has_checked_out' => $hasCheckedOut,
+            'can_check_in' => ! $hasCheckedIn,
+            'can_check_out' => $hasCheckedIn && ! $hasCheckedOut,
+            'check_in_time' => $checkInTime,
+            'check_in_source' => $checkInSource,
+            'check_out_time' => $checkOutTime,
+            'check_out_source' => $checkOutSource,
+        ];
     }
 
     /**
@@ -148,7 +239,7 @@ class PimpinanPortalController extends Controller
             $report = $reports[0] ?? null;
         }
 
-        return view('pimpinan.history', [
+        return mobile_view('pimpinan.history', [
             'user' => $user,
             'context' => $context,
             'month' => $month,
@@ -176,7 +267,7 @@ class PimpinanPortalController extends Controller
                 ->get();
         }
 
-        return view('pimpinan.leaves', [
+        return mobile_view('pimpinan.leaves', [
             'user' => $user,
             'context' => $context,
             'leaveRequests' => $leaveRequests,
@@ -285,7 +376,7 @@ class PimpinanPortalController extends Controller
         $user = auth()->user();
         $context = $this->resolveEmployeeContext($user);
 
-        return view('pimpinan.profile', [
+        return mobile_view('pimpinan.profile', [
             'user' => $user,
             'context' => $context,
             'levels' => CentralEmployeeDiploma::LEVELS,

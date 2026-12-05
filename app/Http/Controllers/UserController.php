@@ -34,7 +34,7 @@ class UserController extends Controller
         $centralEmployees = CentralEmployee::with('linkedSchoolUnit')->orderBy('name')->get();
         $schoolUnits = SchoolUnit::where('is_active', true)->external()->orderBy('name')->get();
 
-        return view('admin.users.index', compact('users', 'centralEmployees', 'schoolUnits'));
+        return mobile_view('admin.users.index', compact('users', 'centralEmployees', 'schoolUnits'));
     }
 
     public function store(Request $request)

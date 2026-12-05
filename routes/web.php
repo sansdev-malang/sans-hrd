@@ -30,6 +30,7 @@ Route::middleware(['auth', 'role:hrd'])->group(function () {
     Route::get('employees/export/excel', [\App\Http\Controllers\EmployeeController::class, 'exportExcel'])->name('employees.export.excel');
     Route::get('employees/export/pdf', [\App\Http\Controllers\EmployeeController::class, 'exportPdf'])->name('employees.export.pdf');
     Route::get('employees/diplomas', [\App\Http\Controllers\EmployeeController::class, 'diplomas'])->name('employees.diplomas');
+    Route::get('employees/mutations', [\App\Http\Controllers\EmployeeController::class, 'mutations'])->name('employees.mutations');
     Route::get('employees/diplomas/{unitId}/{diplomaId}/download', [\App\Http\Controllers\EmployeeController::class, 'downloadDiploma'])->name('employees.diplomas.download');
     Route::post('employees/diplomas/central/{centralEmployeeId}', [\App\Http\Controllers\EmployeeController::class, 'storeCentralDiploma'])->name('employees.diplomas.central.store');
     Route::delete('employees/diplomas/central/{diplomaId}', [\App\Http\Controllers\EmployeeController::class, 'destroyCentralDiploma'])->name('employees.diplomas.central.destroy');
@@ -37,6 +38,7 @@ Route::middleware(['auth', 'role:hrd'])->group(function () {
     Route::get('employees/create', [\App\Http\Controllers\EmployeeController::class, 'create'])->name('employees.create');
     Route::get('employees/generate-uid/{unitId}', [\App\Http\Controllers\EmployeeController::class, 'generateUid'])->name('employees.generate-uid');
     Route::post('employees', [\App\Http\Controllers\EmployeeController::class, 'store'])->name('employees.store');
+    Route::post('employees/{unitId}/{id}/mutate', [\App\Http\Controllers\EmployeeController::class, 'mutate'])->name('employees.mutate');
     Route::get('employees/{unitId}/{id}/edit', [\App\Http\Controllers\EmployeeController::class, 'edit'])->name('employees.edit');
     Route::put('employees/{unitId}/{id}', [\App\Http\Controllers\EmployeeController::class, 'update'])->name('employees.update');
     Route::delete('employees/{unitId}/{id}', [\App\Http\Controllers\EmployeeController::class, 'destroy'])->name('employees.destroy');
@@ -201,7 +203,21 @@ Route::middleware(['auth', 'role:super_admin'])->group(function () {
     Route::delete('system-logs/delete', [\App\Http\Controllers\SystemLogController::class, 'destroy'])->name('system-logs.destroy');
 });
 
+Route::get('/ui-mode/{mode}', function (string $mode) {
+    if (! in_array($mode, ['mobile', 'desktop'], true)) {
+        abort(404);
+    }
+
+    cookie()->queue(cookie('sans_ui_mode', $mode, 60 * 24 * 30, '/', null, false, false));
+
+    return redirect()->back(fallback: '/');
+})->name('ui-mode.switch');
+
 Route::middleware('auth')->group(function () {
+    Route::get('/mobile-menu', function () {
+        return view('mobile.menu');
+    })->name('mobile.menu');
+
     Route::get('/coming-soon', function () { return view('admin.coming-soon'); })->name('coming-soon');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

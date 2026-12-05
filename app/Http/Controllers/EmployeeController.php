@@ -3,16 +3,24 @@
 namespace App\Http\Controllers;
 
 use App\Models\AdmsCommand;
+use App\Models\BonusSchema;
 use App\Models\CentralEmployee;
 use App\Models\CentralEmployeeDiploma;
 use App\Models\EmployeeDeviceMapping;
+use App\Models\EmployeeMutation;
+use App\Models\EmployeeWorkingShift;
 use App\Models\SchoolUnit;
+use App\Models\User;
+use App\Models\WorkingShift;
 use App\Models\ZktecoDevice;
 use App\Services\SchoolUnitService;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -33,8 +41,10 @@ class EmployeeController extends Controller
     public function index(Request $request)
     {
         $schoolUnits = SchoolUnit::where('is_active', true)->get();
-        $rawEmployees = $this->service->getAllEmployees();
+        $rawEmployees = $this->excludeMutatedOutRecords($this->service->getAllEmployees());
         $unitCounts = collect($rawEmployees)->groupBy('unit_id')->map->count();
+        $activeTab = $request->query('tab') === 'mutations' ? 'mutations' : 'employees';
+        $mutationCount = EmployeeMutation::count();
         
         $unit = $request->query('unit');
 
@@ -142,22 +152,32 @@ class EmployeeController extends Controller
         );
 
         $devices = ZktecoDevice::all();
+        $workingShifts = WorkingShift::where('is_active', true)->orderBy('name')->get(['id', 'name', 'short_code', 'is_shift']);
+        $bonusSchemas = BonusSchema::where('is_active', true)->orderBy('name')->get(['id', 'name', 'calculation_mode']);
+        $mutations = $activeTab === 'mutations'
+            ? $this->buildMutationsQuery($request)->paginate(25)->withQueryString()
+            : null;
 
-        return view('employees.index', [
+        return mobile_view('employees.index', [
             'employees' => $paginatedEmployees,
             'schoolUnits' => $schoolUnits,
             'devices' => $devices,
+            'workingShifts' => $workingShifts,
+            'bonusSchemas' => $bonusSchemas,
             'positions' => $positions,
             'position' => $position,
             'status' => $status,
             'unitCounts' => $unitCounts,
             'rawEmployees' => $rawEmployees,
+            'activeTab' => $activeTab,
+            'mutations' => $mutations,
+            'mutationCount' => $mutationCount,
         ]);
     }
 
     public function exportExcel(Request $request)
     {
-        $rawEmployees = $this->service->getAllEmployees();
+        $rawEmployees = $this->excludeMutatedOutRecords($this->service->getAllEmployees());
         $employeesCollection = collect($rawEmployees);
 
         $search = $request->query('search');
@@ -307,7 +327,7 @@ class EmployeeController extends Controller
     public function exportPdf(Request $request)
     {
         ini_set('memory_limit', '512M');
-        $rawEmployees = $this->service->getAllEmployees();
+        $rawEmployees = $this->excludeMutatedOutRecords($this->service->getAllEmployees());
         $employeesCollection = collect($rawEmployees);
 
         $search = $request->query('search');
@@ -943,7 +963,7 @@ class EmployeeController extends Controller
             $unitCode = strtolower(trim($row[5] ?? ''));
             $unit = $activeUnits->first(function ($u) use ($unitCode) {
                 $name = strtolower($u->name);
-                if ($unitCode === 'pimpinan' && (!$u->isExternal() || str_contains($name, 'pimpinan'))) return true;
+                if (in_array($unitCode, ['yayasan', 'pimpinan'], true) && (!$u->isExternal() || str_contains($name, 'yayasan') || str_contains($name, 'pimpinan'))) return true;
                 if ($unitCode === 'paud' && str_contains($name, 'paud')) return true;
                 if ($unitCode === 'sd' && str_contains($name, 'sd')) return true;
                 if ($unitCode === 'smp' && str_contains($name, 'smp')) return true;
@@ -1132,7 +1152,7 @@ class EmployeeController extends Controller
     public function diplomas(Request $request)
     {
         $schoolUnits = SchoolUnit::where('is_active', true)->orderBy('name')->get();
-        $rawEmployees = $this->service->getAllEmployees();
+        $rawEmployees = $this->excludeMutatedOutRecords($this->service->getAllEmployees());
         $collection = collect($rawEmployees);
 
         if ($request->filled('unit')) {
@@ -1153,7 +1173,7 @@ class EmployeeController extends Controller
 
         $levels = CentralEmployeeDiploma::LEVELS;
 
-        return view('employees.diplomas', [
+        return mobile_view('employees.diplomas', [
             'employees' => $collection->sortBy('name')->values(),
             'schoolUnits' => $schoolUnits,
             'levels' => $levels,
@@ -1296,7 +1316,7 @@ class EmployeeController extends Controller
                 ->first();
 
             if ($existing && !$existing->trashed()) {
-                return redirect()->back()->withInput()->withErrors(['linked_employee_id' => 'Pegawai unit tersebut sudah ditautkan di unit PIMPINAN.']);
+                return redirect()->back()->withInput()->withErrors(['linked_employee_id' => 'Pegawai unit tersebut sudah ditautkan di unit YAYASAN.']);
             }
 
             $sourceEmp = collect($this->service->getUnitEmployees($sourceUnit->id))
@@ -1477,6 +1497,314 @@ class EmployeeController extends Controller
                 'command_string' => "DATA UPDATE USERINFO PIN={$zktecoUid}\tName={$name}",
             ]);
         }
+    }
+
+    /**
+     * Redirect legacy /employees/mutations URL to the Mutasi tab inside Data Pegawai.
+     */
+    public function mutations(Request $request)
+    {
+        return redirect()->route('employees.index', array_merge(['tab' => 'mutations'], $request->query()));
+    }
+
+    /**
+     * Shared query builder for employee mutation history filters.
+     */
+    protected function buildMutationsQuery(Request $request)
+    {
+        $query = EmployeeMutation::with(['fromSchoolUnit', 'toSchoolUnit', 'mutatedBy'])
+            ->orderByDesc('mutation_date')
+            ->orderByDesc('id');
+
+        if ($search = trim((string) $request->query('search'))) {
+            $query->where(function ($q) use ($search) {
+                $q->where('employee_name', 'like', "%{$search}%")
+                  ->orWhere('employee_niy', 'like', "%{$search}%")
+                  ->orWhere('employee_email', 'like', "%{$search}%")
+                  ->orWhere('sk_number', 'like', "%{$search}%");
+            });
+        }
+
+        if ($fromUnit = $request->query('from_unit')) {
+            $query->where('from_school_unit_id', $fromUnit);
+        }
+
+        if ($toUnit = $request->query('to_unit')) {
+            $query->where('to_school_unit_id', $toUnit);
+        }
+
+        return $query;
+    }
+
+    /**
+     * Exclude archived Inactive employee records whose origin entry was superseded by a cross-unit mutation.
+     */
+    protected function excludeMutatedOutRecords(array $rawEmployees): array
+    {
+        $mutatedOriginKeys = EmployeeMutation::query()
+            ->get(['from_school_unit_id', 'from_employee_id'])
+            ->mapWithKeys(fn ($m) => [$m->from_school_unit_id . ':' . $m->from_employee_id => true]);
+
+        return array_values(array_filter($rawEmployees, function ($emp) use ($mutatedOriginKeys) {
+            if (!empty($emp['is_central'])) {
+                return true;
+            }
+
+            $status = strtolower(trim((string) ($emp['status'] ?? 'active')));
+            if (!in_array($status, ['inactive', 'nonaktif', '0', 'false'], true)) {
+                return true;
+            }
+
+            $key = ($emp['unit_id'] ?? '') . ':' . ($emp['id'] ?? '');
+            if ($mutatedOriginKeys->has($key)) {
+                return false;
+            }
+
+            if (str_starts_with(trim((string) ($emp['notes'] ?? '')), '[Mutasi] Dipindahkan')) {
+                return false;
+            }
+
+            return true;
+        }));
+    }
+
+    /**
+     * Mutate an employee from one external unit (PAUD/SD/SMP) to another external unit.
+     */
+    public function mutate(Request $request, $unitId, $id)
+    {
+        $fromUnit = SchoolUnit::findOrFail($unitId);
+
+        if (!$fromUnit->isExternal()) {
+            return redirect()->back()->withErrors([
+                'mutate_error' => 'Mutasi unit hanya tersedia untuk pegawai unit PAUD, SD, atau SMP.',
+            ]);
+        }
+
+        $validated = $request->validate([
+            'to_school_unit_id' => 'required|exists:school_units,id|different:' . $fromUnit->id,
+            'employee_type_code' => 'required|string|max:100',
+            'position' => 'nullable|string|max:255',
+            'additional_position' => 'nullable|string|max:255',
+            'mutation_date' => 'required|date',
+            'sk_number' => 'nullable|string|max:255',
+            'working_shift_id' => 'nullable|exists:working_shifts,id',
+            'bonus_schema_id' => 'nullable|exists:bonus_schemas,id',
+            'notes' => 'nullable|string|max:1000',
+        ], [
+            'to_school_unit_id.required' => 'Unit tujuan wajib dipilih.',
+            'to_school_unit_id.different' => 'Unit tujuan harus berbeda dengan unit asal.',
+            'employee_type_code.required' => 'Tipe pegawai di unit tujuan wajib dipilih.',
+            'mutation_date.required' => 'Tanggal efektif (TMT) mutasi wajib diisi.',
+        ]);
+
+        $toUnit = SchoolUnit::findOrFail($validated['to_school_unit_id']);
+        if (!$toUnit->isExternal()) {
+            return redirect()->back()->withInput()->withErrors([
+                'mutate_error' => 'Unit tujuan harus berupa unit sekolah aktif (PAUD, SD, atau SMP).',
+            ]);
+        }
+
+        if ((int) $fromUnit->id === (int) $toUnit->id) {
+            return redirect()->back()->withInput()->withErrors([
+                'mutate_error' => 'Unit tujuan tidak boleh sama dengan unit asal.',
+            ]);
+        }
+
+        // 1. Fetch full snapshot from origin unit
+        try {
+            $snapshotResponse = Http::timeout(20)->withHeaders([
+                'X-API-TOKEN' => $fromUnit->api_token,
+                'Accept' => 'application/json',
+            ])->get(rtrim($fromUnit->api_url, '/') . "/employees/{$id}/mutation-snapshot");
+        } catch (\Throwable $e) {
+            return redirect()->back()->withInput()->withErrors([
+                'mutate_error' => "Gagal menghubungi unit asal {$fromUnit->name}: " . $e->getMessage(),
+            ]);
+        }
+
+        if (!$snapshotResponse->successful()) {
+            $errMsg = $snapshotResponse->json('message') ?? "Gagal mengambil data pegawai dari unit {$fromUnit->name}.";
+            return redirect()->back()->withInput()->withErrors([
+                'mutate_error' => $errMsg,
+            ]);
+        }
+
+        $snapshot = $snapshotResponse->json('data') ?? [];
+        $sourceEmp = $snapshot['employee'] ?? [];
+        if (empty($sourceEmp)) {
+            return redirect()->back()->withInput()->withErrors([
+                'mutate_error' => 'Snapshot data pegawai dari unit asal kosong.',
+            ]);
+        }
+
+        $tmtFormatted = Carbon::parse($validated['mutation_date'])->format('d-m-Y');
+        $incomingNote = "[Mutasi] Pindahan dari Unit {$fromUnit->name} per {$tmtFormatted}";
+        if (!empty($validated['sk_number'])) {
+            $incomingNote .= " (SK: {$validated['sk_number']})";
+        }
+        if (!empty($validated['notes'])) {
+            $incomingNote .= " - {$validated['notes']}";
+        }
+        $existingNote = trim((string) ($sourceEmp['notes'] ?? ''));
+        $destNotes = $existingNote !== '' ? ($incomingNote . "\n" . $existingNote) : $incomingNote;
+
+        $destEmpPayload = $sourceEmp;
+        $destEmpPayload['employee_type_code'] = $validated['employee_type_code'];
+        $destEmpPayload['position'] = $request->filled('position') ? $validated['position'] : ($sourceEmp['position'] ?? null);
+        $destEmpPayload['additional_position'] = $request->filled('additional_position') ? $validated['additional_position'] : ($sourceEmp['additional_position'] ?? null);
+        $destEmpPayload['task_start_date'] = $validated['mutation_date'];
+        $destEmpPayload['last_sk_date'] = $validated['mutation_date'];
+        $destEmpPayload['last_sk_number'] = $request->filled('sk_number') ? $validated['sk_number'] : ($sourceEmp['last_sk_number'] ?? null);
+        $destEmpPayload['notes'] = $destNotes;
+        $destEmpPayload['status'] = 'Active';
+
+        // 2. Push snapshot to destination unit (create new employee + diplomas + login user)
+        try {
+            $inResponse = Http::timeout(30)->withHeaders([
+                'X-API-TOKEN' => $toUnit->api_token,
+                'Accept' => 'application/json',
+            ])->post(rtrim($toUnit->api_url, '/') . '/employees/mutate-in', [
+                'employee' => $destEmpPayload,
+                'photo' => $snapshot['photo'] ?? null,
+                'diplomas' => $snapshot['diplomas'] ?? [],
+                'user' => $snapshot['user'] ?? null,
+            ]);
+        } catch (\Throwable $e) {
+            return redirect()->back()->withInput()->withErrors([
+                'mutate_error' => "Gagal mengirim data ke unit tujuan {$toUnit->name}: " . $e->getMessage(),
+            ]);
+        }
+
+        if (!$inResponse->successful()) {
+            $errMsg = $inResponse->json('message') ?? "Gagal menyimpan pegawai ke unit tujuan {$toUnit->name}.";
+            return redirect()->back()->withInput()->withErrors([
+                'mutate_error' => $errMsg,
+            ]);
+        }
+
+        $newEmp = $inResponse->json('data') ?? [];
+        $newEmployeeId = (int) ($newEmp['id'] ?? 0);
+        if ($newEmployeeId <= 0) {
+            return redirect()->back()->withInput()->withErrors([
+                'mutate_error' => "Unit tujuan {$toUnit->name} tidak mengembalikan ID pegawai baru.",
+            ]);
+        }
+
+        // 3. Deactivate employee at origin unit without cascade deletion (roll back unit tujuan if this step fails)
+        try {
+            $outResponse = Http::timeout(20)->withHeaders([
+                'X-API-TOKEN' => $fromUnit->api_token,
+                'Accept' => 'application/json',
+            ])->post(rtrim($fromUnit->api_url, '/') . "/employees/{$id}/mutate-out", [
+                'to_unit_name' => $toUnit->name,
+                'mutation_date' => $validated['mutation_date'],
+                'sk_number' => $validated['sk_number'] ?? null,
+                'notes' => $validated['notes'] ?? null,
+            ]);
+        } catch (\Throwable $e) {
+            Http::timeout(10)->withHeaders([
+                'X-API-TOKEN' => $toUnit->api_token,
+                'Accept' => 'application/json',
+            ])->delete(rtrim($toUnit->api_url, '/') . "/employees/{$newEmployeeId}");
+
+            return redirect()->back()->withInput()->withErrors([
+                'mutate_error' => "Gagal menonaktifkan pegawai di unit asal {$fromUnit->name} (perubahan di unit tujuan dibatalkan): " . $e->getMessage(),
+            ]);
+        }
+
+        if (!$outResponse->successful()) {
+            Http::timeout(10)->withHeaders([
+                'X-API-TOKEN' => $toUnit->api_token,
+                'Accept' => 'application/json',
+            ])->delete(rtrim($toUnit->api_url, '/') . "/employees/{$newEmployeeId}");
+
+            $errMsg = $outResponse->json('message') ?? "Gagal menonaktifkan pegawai di unit asal {$fromUnit->name}.";
+            return redirect()->back()->withInput()->withErrors([
+                'mutate_error' => $errMsg,
+            ]);
+        }
+
+        // 4. Record mutation audit log & update central links / working shifts
+        $fullDisplayName = trim(
+            (!empty($sourceEmp['front_title']) ? trim($sourceEmp['front_title']) . ' ' : '')
+            . ($sourceEmp['name'] ?? ($newEmp['raw_name'] ?? 'Pegawai'))
+            . (!empty($sourceEmp['back_title']) ? ', ' . trim($sourceEmp['back_title']) : '')
+        );
+
+        DB::transaction(function () use ($fromUnit, $id, $toUnit, $newEmployeeId, $sourceEmp, $destEmpPayload, $validated, $fullDisplayName) {
+            EmployeeMutation::create([
+                'from_school_unit_id' => $fromUnit->id,
+                'from_employee_id' => (int) $id,
+                'to_school_unit_id' => $toUnit->id,
+                'to_employee_id' => $newEmployeeId,
+                'employee_name' => $fullDisplayName,
+                'employee_niy' => $sourceEmp['niy'] ?? null,
+                'employee_email' => $sourceEmp['email'] ?? null,
+                'from_position' => $sourceEmp['position'] ?? null,
+                'to_position' => $destEmpPayload['position'] ?? null,
+                'from_employee_type_code' => $sourceEmp['employee_type_code'] ?? null,
+                'to_employee_type_code' => $validated['employee_type_code'],
+                'mutation_date' => $validated['mutation_date'],
+                'sk_number' => $validated['sk_number'] ?? null,
+                'notes' => $validated['notes'] ?? null,
+                'mutated_by' => auth()->id(),
+            ]);
+
+            // Update CentralEmployee leadership link if applicable
+            CentralEmployee::where('linked_school_unit_id', $fromUnit->id)
+                ->where('linked_employee_id', (int) $id)
+                ->update([
+                    'linked_school_unit_id' => $toUnit->id,
+                    'linked_employee_id' => $newEmployeeId,
+                    'position' => $destEmpPayload['position'] ?? null,
+                    'additional_position' => $destEmpPayload['additional_position'] ?? null,
+                ]);
+
+            // Update HRD leadership portal user link if applicable
+            User::where('linked_school_unit_id', $fromUnit->id)
+                ->where('linked_employee_id', (int) $id)
+                ->update([
+                    'linked_school_unit_id' => $toUnit->id,
+                    'linked_employee_id' => $newEmployeeId,
+                ]);
+
+            // Close open/future working shifts on the origin unit before mutation date
+            $prevDay = Carbon::parse($validated['mutation_date'])->subDay()->toDateString();
+            EmployeeWorkingShift::where('school_unit_id', $fromUnit->id)
+                ->where('employee_id', (int) $id)
+                ->where(function ($q) use ($validated) {
+                    $q->whereNull('end_date')
+                      ->orWhere('end_date', '>=', $validated['mutation_date']);
+                })
+                ->update(['end_date' => $prevDay]);
+
+            // Assign working shift & bonus schema at destination unit if chosen
+            if (!empty($validated['working_shift_id'])) {
+                EmployeeWorkingShift::create([
+                    'employee_id' => $newEmployeeId,
+                    'school_unit_id' => $toUnit->id,
+                    'working_shift_id' => (int) $validated['working_shift_id'],
+                    'bonus_schema_id' => !empty($validated['bonus_schema_id']) ? (int) $validated['bonus_schema_id'] : null,
+                    'start_date' => $validated['mutation_date'],
+                    'end_date' => null,
+                    'roster_name' => null,
+                ]);
+            }
+        });
+
+        $this->forgetEmployeeCaches();
+
+        try {
+            $shiftSyncCtrl = app(EmployeeWorkingShiftController::class);
+            $shiftSyncCtrl->syncSchedulesToUnit($fromUnit->id);
+            $shiftSyncCtrl->syncSchedulesToUnit($toUnit->id);
+        } catch (\Throwable $e) {
+            Log::warning('Auto syncSchedulesToUnit after mutation failed: ' . $e->getMessage());
+        }
+
+        return redirect()->route('employees.index')
+            ->with('success', "Mutasi berhasil: {$fullDisplayName} dipindahkan dari Unit {$fromUnit->name} ke Unit {$toUnit->name}.");
     }
 
     protected function forgetEmployeeCaches(): void

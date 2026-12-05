@@ -18,7 +18,7 @@ class BonusSchemaController extends Controller
     {
         $schemas = BonusSchema::with('tiers')->orderBy('name')->get();
         $picketBonusSchemaId = (int) Setting::get('picket_bonus_schema_id');
-        return view('bonus-schemas.index', compact('schemas', 'picketBonusSchemaId'));
+        return mobile_view('bonus-schemas.index', compact('schemas', 'picketBonusSchemaId'));
     }
 
     /**

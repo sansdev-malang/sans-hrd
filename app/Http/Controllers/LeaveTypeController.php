@@ -52,7 +52,7 @@ class LeaveTypeController extends Controller
         $bonusCount = LeaveType::where('gets_presence_bonus', true)->count();
         $autoApproveCount = LeaveType::where('requires_approval', false)->count();
 
-        return view('leave_types.index', compact(
+        return mobile_view('leave_types.index', compact(
             'leaveTypes',
             'schoolUnits',
             'totalCount',

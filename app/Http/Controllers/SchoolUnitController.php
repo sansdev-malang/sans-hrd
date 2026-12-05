@@ -13,7 +13,7 @@ class SchoolUnitController extends Controller
     public function index()
     {
         $units = SchoolUnit::orderBy('name')->get();
-        return view('school-units.index', compact('units'));
+        return mobile_view('school-units.index', compact('units'));
     }
 
     /**

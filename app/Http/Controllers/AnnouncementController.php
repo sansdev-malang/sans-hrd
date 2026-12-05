@@ -17,7 +17,7 @@ class AnnouncementController extends Controller
     public function index()
     {
         $announcements = Announcement::with('creator')->latest()->paginate(10);
-        return view('admin.announcements.index', compact('announcements'));
+        return mobile_view('admin.announcements.index', compact('announcements'));
     }
 
     /**
@@ -98,7 +98,7 @@ class AnnouncementController extends Controller
     public function show(Announcement $announcement)
     {
         $units = SchoolUnit::where('is_active', true)->get();
-        return view('admin.announcements.show', compact('announcement', 'units'));
+        return mobile_view('admin.announcements.show', compact('announcement', 'units'));
     }
 
     /**

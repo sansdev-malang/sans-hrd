@@ -120,7 +120,7 @@ class AttendanceBonusReportController extends Controller
         $totalSemuaBonus = collect($reports)->sum('bonus_nominal');
         $schoolUnits = SchoolUnit::where('is_active', true)->get();
 
-        return view('bonus-reports.index', compact('paginatedReports', 'schoolUnits', 'activeSchema', 'month', 'startDateReq', 'endDateReq', 'cutoffDate', 'totalSemuaBonus', 'positions', 'position'));
+        return mobile_view('bonus-reports.index', compact('paginatedReports', 'schoolUnits', 'activeSchema', 'month', 'startDateReq', 'endDateReq', 'cutoffDate', 'totalSemuaBonus', 'positions', 'position'));
     }
 
     public function export(Request $request)
@@ -337,35 +337,12 @@ class AttendanceBonusReportController extends Controller
         );
         unset($uLogs);
 
-        // 2. Pre-fetch Assigned Shifts
-        $assignedShifts = EmployeeWorkingShift::with(['workingShift.details'])
-            ->whereIn('employee_id', $employeeIds)
-            ->where(function ($query) use ($startDate, $endDate) {
-                $query->where('start_date', '<=', $endDate->format('Y-m-d'))
-                      ->where(function($q) use ($startDate) {
-                          $q->whereNull('end_date')
-                            ->orWhere('end_date', '>=', $startDate->format('Y-m-d'));
-                      });
-            })
-            ->get()
-            ->groupBy(function($shift) {
-                return $shift->school_unit_id . '_' . $shift->employee_id;
-            })
-            ->map(function($group) {
-                return $group->sort(function($a, $b) {
-                    $scoreA = ($a->roster_name !== null && $a->roster_name !== '') ? 3 : ($a->end_date !== null ? 2 : 1);
-                    $scoreB = ($b->roster_name !== null && $b->roster_name !== '') ? 3 : ($b->end_date !== null ? 2 : 1);
-                    if ($scoreA !== $scoreB) {
-                        return $scoreB <=> $scoreA;
-                    }
-                    $dateA = $a->start_date instanceof Carbon ? $a->start_date->format('Y-m-d') : substr($a->start_date, 0, 10);
-                    $dateB = $b->start_date instanceof Carbon ? $b->start_date->format('Y-m-d') : substr($b->start_date, 0, 10);
-                    if ($dateA !== $dateB) {
-                        return strcmp($dateB, $dateA);
-                    }
-                    return $b->id <=> $a->id;
-                });
-            });
+        // 2. Pre-fetch Assigned Shifts (including pre-mutation shifts up to H-1 TMT)
+        $assignedShifts = \App\Support\AttendanceEmployeeHelper::loadShiftsGrouped(
+            $employeesCollection,
+            $startDate->format('Y-m-d'),
+            $endDate->format('Y-m-d')
+        );
 
         // 3. Pre-fetch Holidays
         $holidays = \App\Models\Holiday::all();
@@ -411,17 +388,13 @@ class AttendanceBonusReportController extends Controller
             }
         }
 
-        // 4. Pre-fetch Leaves
-        $leaves = \App\Models\LeaveRequest::whereIn('employee_id', $employeeIds)
-            ->where('status', 'Approved')
-            ->where(function($query) use ($startDate, $endDate) {
-                $query->where('start_date', '<=', $endDate->format('Y-m-d'))
-                      ->where('end_date', '>=', $startDate->format('Y-m-d'));
-            })
-            ->get()
-            ->groupBy(function($leave) {
-                return $leave->school_unit_id . '_' . $leave->employee_id;
-            });
+        // 4. Pre-fetch Leaves (including pre-mutation leaves up to H-1 TMT)
+        $leaves = \App\Support\AttendanceEmployeeHelper::loadLeavesGrouped(
+            $employeesCollection,
+            $startDate->format('Y-m-d'),
+            $endDate->format('Y-m-d'),
+            ['Approved']
+        );
 
         // 5. Pre-fetch Picket Schedules & Swaps
         $picketData = $this->getPicketDataIndexed($startDateReq, $endDateReq);

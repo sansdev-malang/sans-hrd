@@ -48,7 +48,7 @@
         @if(!$emp)
             <div class="p-5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-200 text-xs space-y-1">
                 <p class="font-bold">Akun Belum Terhubung ke Data Pegawai</p>
-                <p>Akun Anda ({{ $user->email }}) belum ditautkan ke data pegawai di Unit PIMPINAN / Unit Sekolah. Silakan hubungi Admin IT / HRD untuk menautkan akun ini agar absensi &amp; izin dapat dicatat.</p>
+                <p>Akun Anda ({{ $user->email }}) belum ditautkan ke data pegawai di Unit YAYASAN / Unit Sekolah. Silakan hubungi Admin IT / HRD untuk menautkan akun ini agar absensi &amp; izin dapat dicatat.</p>
             </div>
         @else
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
@@ -77,24 +77,62 @@
                         </div>
                     </div>
 
-                    <!-- Ringkasan Masuk / Pulang -->
+                    @php
+                        $attState = $attendanceState ?? [
+                            'status' => 'not_checked_in',
+                            'has_checked_in' => false,
+                            'has_checked_out' => false,
+                            'can_check_in' => true,
+                            'can_check_out' => false,
+                            'check_in_time' => null,
+                            'check_in_source' => null,
+                            'check_out_time' => null,
+                            'check_out_source' => null,
+                        ];
+                    @endphp
+
+                    <!-- Ringkasan Masuk / Pulang + Stepper Status -->
                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-                        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
-                            <span class="block text-[10px] font-bold uppercase text-slate-400">Jam Masuk</span>
+                        <div class="p-3.5 rounded-xl border {{ $attState['has_checked_in'] ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/60' : 'bg-slate-50 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800' }}">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-bold uppercase {{ $attState['has_checked_in'] ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400' }}">1. Check-In (Masuk)</span>
+                                @if($attState['has_checked_in'])
+                                    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
+                                @endif
+                            </div>
                             <span class="text-base font-bold font-mono text-slate-900 dark:text-slate-100 mt-1 block">
-                                {{ $todayBonusSummary['check_in'] ?? ($todayLogs->first() ? \Carbon\Carbon::parse($todayLogs->first()->timestamp)->format('H:i') : '-') }}
+                                {{ $attState['check_in_time'] ?? '-' }}
+                            </span>
+                            <span class="text-[10px] text-slate-500 mt-0.5 block">
+                                {{ $attState['has_checked_in'] ? ('Tercatat • ' . ($attState['check_in_source'] ?? 'APP')) : 'Belum Check-In' }}
                             </span>
                         </div>
-                        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
-                            <span class="block text-[10px] font-bold uppercase text-slate-400">Jam Pulang</span>
+                        <div class="p-3.5 rounded-xl border {{ $attState['has_checked_out'] ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/60' : ($attState['can_check_out'] ? 'bg-indigo-50/60 dark:bg-indigo-950/30 border-indigo-200 dark:border-indigo-800/60' : 'bg-slate-50 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 opacity-75') }}">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-bold uppercase {{ $attState['has_checked_out'] ? 'text-emerald-700 dark:text-emerald-400' : ($attState['can_check_out'] ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-400') }}">2. Check-Out (Pulang)</span>
+                                @if($attState['has_checked_out'])
+                                    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
+                                @elseif(!$attState['can_check_out'])
+                                    <i data-lucide="lock" class="w-3.5 h-3.5 text-slate-400"></i>
+                                @endif
+                            </div>
                             <span class="text-base font-bold font-mono text-slate-900 dark:text-slate-100 mt-1 block">
-                                {{ $todayBonusSummary['check_out'] ?? ($todayLogs->count() > 1 ? \Carbon\Carbon::parse($todayLogs->last()->timestamp)->format('H:i') : '-') }}
+                                {{ $attState['check_out_time'] ?? '-' }}
+                            </span>
+                            <span class="text-[10px] text-slate-500 mt-0.5 block">
+                                @if($attState['has_checked_out'])
+                                    Tercatat • {{ $attState['check_out_source'] ?? 'APP' }}
+                                @elseif($attState['can_check_out'])
+                                    Siap untuk Check-Out
+                                @else
+                                    Terkunci sebelum Check-In
+                                @endif
                             </span>
                         </div>
                         <div class="col-span-2 sm:col-span-1 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
                             <span class="block text-[10px] font-bold uppercase text-slate-400">Status &amp; Terlambat</span>
                             <span class="text-xs font-bold text-slate-900 dark:text-slate-100 mt-1 block">
-                                {{ $todayBonusSummary['status'] ?? ($todayLogs->isNotEmpty() ? 'Tercatat' : 'Belum Absen') }}
+                                {{ $todayBonusSummary['status'] ?? ($attState['has_checked_out'] ? 'Presensi Lengkap' : ($attState['has_checked_in'] ? 'Sedang Bertugas' : 'Belum Absen')) }}
                                 @if(!empty($todayBonusSummary['late_minutes']) && $todayBonusSummary['late_minutes'] > 0)
                                     <span class="text-amber-600">(Telat {{ $todayBonusSummary['late_minutes'] }} mnt)</span>
                                 @endif
@@ -102,28 +140,55 @@
                         </div>
                     </div>
 
-                    <!-- Form Check-In / Check-Out Aplikasi -->
-                    <form method="POST" action="{{ route('pimpinan.check-in-out') }}" class="space-y-3 pt-2">
-                        @csrf
-                        <div>
-                            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Catatan Absensi (Opsional)</label>
-                            <input type="text" name="notes" maxlength="255" placeholder="Contoh: Rapat di yayasan / Dinas luar / Hadir di unit..."
-                                   class="w-full h-9 px-3 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500">
+                    @if($attState['status'] === 'completed')
+                        <div class="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                                <i data-lucide="badge-check" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-emerald-900 dark:text-emerald-200">Presensi Hari Ini Sudah Lengkap</p>
+                                <p class="text-[11px] text-emerald-700 dark:text-emerald-300 mt-0.5">
+                                    Check-In pukul <span class="font-mono font-bold">{{ $attState['check_in_time'] }} WIB</span> &bull; Check-Out pukul <span class="font-mono font-bold">{{ $attState['check_out_time'] }} WIB</span>.
+                                </p>
+                            </div>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <button type="submit" name="check_type" value="in"
-                                    class="h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors">
-                                <i data-lucide="log-in" class="w-4 h-4"></i>
-                                Check-In (Masuk) via Aplikasi
-                            </button>
-                            <button type="submit" name="check_type" value="out"
-                                    class="h-11 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors">
-                                <i data-lucide="log-out" class="w-4 h-4"></i>
-                                Check-Out (Pulang) via Aplikasi
-                            </button>
-                        </div>
-                        <p class="text-[11px] text-slate-400">Anda juga tetap dapat melakukan tap wajah/sidik jari di mesin ZKTeco mana pun; sistem otomatis menggabungkan absen mesin dan aplikasi.</p>
-                    </form>
+                    @else
+                        <!-- Form Check-In / Check-Out Aplikasi -->
+                        <form method="POST" action="{{ route('pimpinan.check-in-out') }}" class="space-y-3 pt-2">
+                            @csrf
+                            <div>
+                                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Catatan Absensi (Opsional)</label>
+                                <input type="text" name="notes" maxlength="255" placeholder="Contoh: Rapat di yayasan / Dinas luar / Hadir di unit..."
+                                       class="w-full h-9 px-3 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500">
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                @if($attState['can_check_in'])
+                                    <button type="submit" name="check_type" value="in"
+                                            class="h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors">
+                                        <i data-lucide="log-in" class="w-4 h-4"></i>
+                                        Check-In (Masuk) via Aplikasi
+                                    </button>
+                                    <button type="button" disabled aria-disabled="true"
+                                            class="h-11 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 text-xs font-bold flex items-center justify-center gap-2 cursor-not-allowed">
+                                        <i data-lucide="lock" class="w-4 h-4"></i>
+                                        Check-Out Terkunci (Belum Masuk)
+                                    </button>
+                                @elseif($attState['can_check_out'])
+                                    <button type="button" disabled aria-disabled="true"
+                                            class="h-11 px-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 text-xs font-bold flex items-center justify-center gap-2 cursor-not-allowed">
+                                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                                        Sudah Check-In ({{ $attState['check_in_time'] }} WIB)
+                                    </button>
+                                    <button type="submit" name="check_type" value="out"
+                                            class="h-11 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors">
+                                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                                        Check-Out (Pulang) via Aplikasi
+                                    </button>
+                                @endif
+                            </div>
+                        </form>
+                    @endif
+                    <p class="text-[11px] text-slate-400">Anda juga tetap dapat melakukan tap wajah/sidik jari di mesin ZKTeco mana pun; sistem otomatis menggabungkan absen mesin dan aplikasi.</p>
                 </div>
 
                 <!-- Log Hari Ini -->

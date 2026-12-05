@@ -274,7 +274,7 @@ class EmployeeWorkingShiftController extends Controller
             $neglectedEmployees = array_values($neglectedEmployees);
         }
 
-        return view('employee-working-shifts.index', [
+        return mobile_view('employee-working-shifts.index', [
             'batches' => $paginatedBatches,
             'units' => $units,
             'shifts' => $shifts,
@@ -607,7 +607,7 @@ class EmployeeWorkingShiftController extends Controller
     /**
      * Sync schedules of a unit.
      */
-    private function syncSchedulesToUnit($unitId)
+    public function syncSchedulesToUnit($unitId)
     {
         $unit = SchoolUnit::find($unitId);
         if (!$unit || !$unit->isExternal()) {

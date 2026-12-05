@@ -20,8 +20,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Share pending leaves with header component
-        view()->composer('partials.admin.header', function ($view) {
+        // Share pending leaves with header & mobile shell components
+        view()->composer(['partials.admin.header', 'layouts.mobile', 'mobile.menu', 'mobile.dashboard'], function ($view) {
             if (Auth::check()) {
                 $user = Auth::user();
                 

@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        <meta name="csrf-token" content="{{ csrf_token() }}">
+        <meta name="theme-color" content="#009846">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+        <meta name="apple-mobile-web-app-title" content="{{ setting('app_name', 'SANS HRD') }}">
+        <link rel="manifest" href="{{ asset('manifest.json') }}">
+        <link rel="apple-touch-icon" href="{{ asset('icons/icon-192x192.png') }}">
+
+        @if(setting('app_favicon'))
+            <link rel="icon" type="image/x-icon" href="{{ asset('storage/' . setting('app_favicon')) }}">
+        @endif
+
+        <title>{{ setting('app_name', 'SAANS') }} — {{ $title }}</title>
+
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/nprogress/0.2.0/nprogress.min.css" />
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/nprogress/0.2.0/nprogress.min.js"></script>
+
+        @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
+            @vite(['resources/css/app.css', 'resources/js/app.js'])
+        @else
+            <script src="https://cdn.tailwindcss.com"></script>
+            <script src="https://unpkg.com/@alpinejs/collapse@3.x.x/dist/cdn.min.js" defer></script>
+            <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+        @endif
+
+        <script>
+            if (typeof tailwind !== 'undefined') {
+                tailwind.config = { darkMode: 'class' };
+            }
+            if (localStorage.getItem('color-theme') === 'dark') {
+                document.documentElement.classList.add('dark');
+            } else if (localStorage.getItem('color-theme') === 'light') {
+                document.documentElement.classList.remove('dark');
+            } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                document.documentElement.classList.add('dark');
+            }
+        </script>
+
+        <style>
+            :root {
+                --saans-brand: #009846;
+                --saans-brand-deep: #007a38;
+                --saans-brand-soft: #ecfdf5;
+            }
+            * {
+                -webkit-tap-highlight-color: transparent;
+            }
+            html, body {
+                font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+                overscroll-behavior-y: contain;
+            }
+            input, select, textarea {
+                font-size: 16px !important;
+            }
+            @media (min-width: 768px) {
+                input, select, textarea {
+                    font-size: 14px !important;
+                }
+            }
+            [x-cloak] {
+                display: none !important;
+            }
+            .no-scrollbar::-webkit-scrollbar {
+                display: none;
+            }
+            .no-scrollbar {
+                -ms-overflow-style: none;
+                scrollbar-width: none;
+            }
+            #nprogress .bar {
+                background: #009846 !important;
+                height: 3.5px !important;
+                z-index: 999999 !important;
+            }
+            #nprogress .peg {
+                box-shadow: 0 0 10px #009846, 0 0 5px #009846 !important;
+            }
+            .safe-pb-nav {
+                padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+            }
+            @keyframes saansShimmer {
+                0% { background-position: 200% 0; }
+                100% { background-position: -200% 0; }
+            }
+            @keyframes saansSlideUp {
+                0% { opacity: 0; transform: translateY(8px); }
+                100% { opacity: 1; transform: translateY(0); }
+            }
+            .saans-skeleton-box {
+                background: linear-gradient(90deg, rgba(226,232,240,0.75) 25%, rgba(241,245,249,0.95) 50%, rgba(226,232,240,0.75) 75%);
+                background-size: 200% 100%;
+                animation: saansShimmer 1.35s infinite linear;
+            }
+            .dark .saans-skeleton-box {
+                background: linear-gradient(90deg, rgba(39,39,42,0.8) 25%, rgba(63,63,70,0.9) 50%, rgba(39,39,42,0.8) 75%);
+                background-size: 200% 100%;
+                animation: saansShimmer 1.35s infinite linear;
+            }
+            .saans-page-enter {
+                animation: saansSlideUp 180ms cubic-bezier(0.22, 1, 0.36, 1);
+            }
+        </style>
+    </head>
+    <body class="min-h-full bg-[#f3f6f4] dark:bg-[#09090b] text-slate-900 dark:text-slate-50 antialiased selection:bg-[#009846]/20"
+          x-data="{ showNotifSheet: false }">
+
+        @if(session()->has('impersonator_id'))
+            <div class="sticky top-0 z-50 bg-amber-500 text-slate-950 px-3.5 py-2 flex items-center justify-between gap-2 text-[11px] font-bold shadow-sm">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-2 h-2 rounded-full bg-rose-600 animate-ping shrink-0"></span>
+                    <span class="truncate">Impersonasi: {{ auth()->user()->name }}</span>
+                </div>
+                <form method="POST" action="{{ route('impersonate.leave') }}" class="m-0 shrink-0">
+                    @csrf
+                    <button type="submit" class="px-2.5 py-1 rounded-full bg-slate-950 text-white text-[10px] font-bold">
+                        Keluar
+                    </button>
+                </form>
+            </div>
+        @endif
+
+        <!-- NATIVE TOP APP BAR -->
+        <header class="sticky top-0 z-40 bg-white/95 dark:bg-[#0c0e12]/95 backdrop-blur-md border-b border-slate-200/70 dark:border-zinc-800/80 px-4 h-14 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                @if($backUrl)
+                    <a href="{{ $backUrl }}"
+                       class="w-9 h-9 -ml-1 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-zinc-800 active:scale-90 transition-all shrink-0">
+                        <i data-lucide="arrow-left" class="w-5 h-5"></i>
+                    </a>
+                @else
+                    <a href="{{ auth()->user()->isLeadership() ? route('pimpinan.dashboard') : route('dashboard') }}"
+                       class="w-9 h-9 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-2xs flex items-center justify-center overflow-hidden shrink-0">
+                        @if(setting('app_logo'))
+                            <img src="{{ asset('storage/' . setting('app_logo')) }}" alt="SAANS" class="w-full h-full object-contain p-0.5">
+                        @else
+                            <div class="w-full h-full bg-[#009846] text-white font-black text-sm flex items-center justify-center">S</div>
+                        @endif
+                    </a>
+                @endif
+
+                <div class="min-w-0 leading-tight">
+                    <h1 id="mobile-header-title" data-orig-title="{{ $title }}" class="text-[15px] font-extrabold tracking-tight text-slate-900 dark:text-white truncate">{{ $title }}</h1>
+                    <p id="mobile-header-subtitle" data-orig-subtitle="{{ $subtitle ?? (auth()->user()->isLeadership() ? 'Portal Pimpinan SAANS' : (setting('app_name', 'SAANS') . ' • Pusat SDM')) }}" class="text-[11px] font-medium text-slate-500 dark:text-zinc-400 truncate">
+                        {{ $subtitle ?? (auth()->user()->isLeadership() ? 'Portal Pimpinan SAANS' : (setting('app_name', 'SAANS') . ' • Pusat SDM')) }}
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+                @if(in_array(auth()->user()->role, ['super_admin', 'hrd'], true))
+                    <button type="button" @click="showNotifSheet = true"
+                            class="relative w-9 h-9 rounded-full bg-slate-100/80 dark:bg-zinc-900 text-slate-700 dark:text-slate-200 flex items-center justify-center active:scale-90 transition-transform"
+                            aria-label="Notifikasi">
+                        <i data-lucide="bell" class="w-[18px] h-[18px]"></i>
+                        @if(($pendingLeavesCount ?? 0) > 0)
+                            <span class="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-extrabold flex items-center justify-center ring-2 ring-white dark:ring-[#0c0e12]">
+                                {{ $pendingLeavesCount > 9 ? '9+' : $pendingLeavesCount }}
+                            </span>
+                        @endif
+                    </button>
+                @endif
+
+                <button type="button" id="mobile-theme-toggle"
+                        class="w-9 h-9 rounded-full bg-slate-100/80 dark:bg-zinc-900 text-slate-700 dark:text-slate-200 flex items-center justify-center active:scale-90 transition-transform"
+                        aria-label="Ubah Tema">
+                    <i data-lucide="sun" class="w-[18px] h-[18px] hidden dark:block text-amber-400"></i>
+                    <i data-lucide="moon" class="w-[18px] h-[18px] block dark:hidden text-slate-600"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- MAIN MOBILE APP VIEWPORT -->
+        <main class="w-full max-w-xl mx-auto {{ $hideBottomNav ? 'pb-8' : 'pb-24' }}">
+            <div id="mobile-page-content" class="saans-page-enter">
+                {{ $slot }}
+            </div>
+
+            <!-- INSTANT PLAY-STORE STYLE SKELETON SHELL -->
+            <div id="mobile-page-skeleton" class="hidden p-4 space-y-4 saans-page-enter" aria-hidden="true">
+                <!-- Search / Top Action Bar Skeleton -->
+                <div class="flex items-center gap-2">
+                    <div class="h-11 flex-1 rounded-2xl saans-skeleton-box"></div>
+                    <div class="h-11 w-11 rounded-2xl saans-skeleton-box shrink-0"></div>
+                </div>
+
+                <!-- Summary Metric Cards Skeleton -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-white dark:bg-zinc-900 border border-slate-200/70 dark:border-zinc-800 rounded-3xl p-4 space-y-2.5">
+                        <div class="h-3 w-16 rounded-full saans-skeleton-box"></div>
+                        <div class="h-7 w-24 rounded-xl saans-skeleton-box"></div>
+                        <div class="h-2.5 w-20 rounded-full saans-skeleton-box"></div>
+                    </div>
+                    <div class="bg-white dark:bg-zinc-900 border border-slate-200/70 dark:border-zinc-800 rounded-3xl p-4 space-y-2.5">
+                        <div class="h-3 w-20 rounded-full saans-skeleton-box"></div>
+                        <div class="h-7 w-16 rounded-xl saans-skeleton-box"></div>
+                        <div class="h-2.5 w-24 rounded-full saans-skeleton-box"></div>
+                    </div>
+                </div>
+
+                <!-- Filter Chips Skeleton -->
+                <div class="flex items-center gap-2 overflow-hidden">
+                    <div class="h-8 w-20 rounded-full saans-skeleton-box shrink-0"></div>
+                    <div class="h-8 w-24 rounded-full saans-skeleton-box shrink-0"></div>
+                    <div class="h-8 w-16 rounded-full saans-skeleton-box shrink-0"></div>
+                    <div class="h-8 w-24 rounded-full saans-skeleton-box shrink-0"></div>
+                </div>
+
+                <!-- Feed / Card List Skeletons -->
+                <div class="space-y-2.5">
+                    @for($sk = 0; $sk < 4; $sk++)
+                        <div class="bg-white dark:bg-zinc-900 border border-slate-200/70 dark:border-zinc-800 rounded-2xl p-4 flex items-center gap-3.5">
+                            <div class="w-11 h-11 rounded-2xl saans-skeleton-box shrink-0"></div>
+                            <div class="flex-1 min-w-0 space-y-2">
+                                <div class="h-3.5 w-3/4 rounded-full saans-skeleton-box"></div>
+                                <div class="h-2.5 w-1/2 rounded-full saans-skeleton-box"></div>
+                            </div>
+                            <div class="h-6 w-14 rounded-full saans-skeleton-box shrink-0"></div>
+                        </div>
+                    @endfor
+                </div>
+            </div>
+        </main>
+
+        <!-- BOTTOM NAVIGATION BAR (NATIVE ANDROID MATERIAL YOU STYLE) -->
+        @if(!$hideBottomNav)
+            <nav class="fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#0c0e12]/95 backdrop-blur-lg border-t border-slate-200/80 dark:border-zinc-800/80 safe-pb-nav shadow-[0_-4px_20px_rgba(0,0,0,0.04)] dark:shadow-none">
+                <div class="max-w-xl mx-auto px-2 pt-1.5 pb-1 grid {{ auth()->user()->isLeadership() ? 'grid-cols-4' : 'grid-cols-5' }} gap-1">
+                    @if(auth()->user()->isLeadership())
+                        @php
+                            $pNavs = [
+                                ['route' => 'pimpinan.dashboard', 'active' => Request::routeIs('pimpinan.dashboard', 'dashboard'), 'icon' => 'home', 'label' => 'Beranda'],
+                                ['route' => 'pimpinan.history', 'active' => Request::routeIs('pimpinan.history'), 'icon' => 'calendar-days', 'label' => 'Riwayat'],
+                                ['route' => 'pimpinan.leaves', 'active' => Request::routeIs('pimpinan.leaves*'), 'icon' => 'file-check-2', 'label' => 'Izin/Cuti'],
+                                ['route' => 'pimpinan.profile', 'active' => Request::routeIs('pimpinan.profile*'), 'icon' => 'user-round', 'label' => 'Profil'],
+                            ];
+                        @endphp
+                        @foreach($pNavs as $item)
+                            <a href="{{ route($item['route']) }}"
+                               data-mobile-nav-link
+                               data-nav-title="{{ $item['label'] }}"
+                               class="flex flex-col items-center justify-center py-1 rounded-2xl transition-all active:scale-95">
+                                <span data-nav-pill data-was-active="{{ $item['active'] ? '1' : '0' }}" class="w-14 h-7 rounded-full flex items-center justify-center transition-colors {{ $item['active'] ? 'bg-[#009846]/15 dark:bg-emerald-500/20 text-[#009846] dark:text-emerald-400' : 'text-slate-500 dark:text-zinc-400' }}">
+                                    <i data-lucide="{{ $item['icon'] }}" class="w-[19px] h-[19px] {{ $item['active'] ? 'stroke-[2.4]' : 'stroke-[1.9]' }}"></i>
+                                </span>
+                                <span data-nav-label class="text-[10px] mt-0.5 leading-none {{ $item['active'] ? 'font-extrabold text-[#009846] dark:text-emerald-400' : 'font-semibold text-slate-500 dark:text-zinc-400' }}">
+                                    {{ $item['label'] }}
+                                </span>
+                            </a>
+                        @endforeach
+                    @else
+                        @php
+                            $isAttTab = Request::routeIs('attendance-logs.*', 'bonus-reports.*', 'attendance-history.*', 'attendance-percentage-reports.*');
+                            $isEmpTab = Request::routeIs('employees.*');
+                            $isLeaveTab = Request::routeIs('leave-approvals.*');
+                            $isDashTab = Request::routeIs('dashboard');
+                            $isMenuTab = Request::routeIs('mobile.menu') || (!$isAttTab && !$isEmpTab && !$isLeaveTab && !$isDashTab);
+                            $hNavs = [
+                                ['route' => 'dashboard', 'active' => $isDashTab, 'icon' => 'layout-grid', 'label' => 'Beranda', 'badge' => 0],
+                                ['route' => 'attendance-logs.index', 'active' => $isAttTab, 'icon' => 'scan-face', 'label' => 'Hadir', 'badge' => 0],
+                                ['route' => 'leave-approvals.index', 'active' => $isLeaveTab, 'icon' => 'clipboard-check', 'label' => 'Izin', 'badge' => (int) ($pendingLeavesCount ?? 0)],
+                                ['route' => 'employees.index', 'active' => $isEmpTab, 'icon' => 'users', 'label' => 'Pegawai', 'badge' => 0],
+                                ['route' => 'mobile.menu', 'active' => $isMenuTab, 'icon' => 'grid', 'label' => 'Menu', 'badge' => 0],
+                            ];
+                        @endphp
+                        @foreach($hNavs as $item)
+                            <a href="{{ route($item['route']) }}"
+                               data-mobile-nav-link
+                               data-nav-title="{{ $item['label'] }}"
+                               class="relative flex flex-col items-center justify-center py-1 rounded-2xl transition-all active:scale-95">
+                                <span data-nav-pill data-was-active="{{ $item['active'] ? '1' : '0' }}" class="relative w-12 h-7 rounded-full flex items-center justify-center transition-colors {{ $item['active'] ? 'bg-[#009846]/15 dark:bg-emerald-500/20 text-[#009846] dark:text-emerald-400' : 'text-slate-500 dark:text-zinc-400' }}">
+                                    <i data-lucide="{{ $item['icon'] }}" class="w-[19px] h-[19px] {{ $item['active'] ? 'stroke-[2.4]' : 'stroke-[1.9]' }}"></i>
+                                    @if($item['badge'] > 0)
+                                        <span class="absolute -top-0.5 right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-600 text-white text-[9px] font-extrabold flex items-center justify-center ring-2 ring-white dark:ring-[#0c0e12]">
+                                            {{ $item['badge'] > 9 ? '9+' : $item['badge'] }}
+                                        </span>
+                                    @endif
+                                </span>
+                                <span data-nav-label class="text-[10px] mt-0.5 leading-none {{ $item['active'] ? 'font-extrabold text-[#009846] dark:text-emerald-400' : 'font-semibold text-slate-500 dark:text-zinc-400' }}">
+                                    {{ $item['label'] }}
+                                </span>
+                            </a>
+                        @endforeach
+                    @endif
+                </div>
+            </nav>
+        @endif
+
+        <!-- NOTIFICATION BOTTOM SHEET (HRD / SUPER ADMIN) -->
+        @if(in_array(auth()->user()->role, ['super_admin', 'hrd'], true))
+            <div x-show="showNotifSheet" x-cloak class="fixed inset-0 z-[70] flex items-end justify-center">
+                <div @click="showNotifSheet = false"
+                     x-show="showNotifSheet"
+                     x-transition.opacity.duration.150ms
+                     class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"></div>
+
+                <div x-show="showNotifSheet"
+                     x-transition:enter="transition ease-out duration-200"
+                     x-transition:enter-start="translate-y-full"
+                     x-transition:enter-end="translate-y-0"
+                     x-transition:leave="transition ease-in duration-150"
+                     x-transition:leave-start="translate-y-0"
+                     x-transition:leave-end="translate-y-full"
+                     class="relative w-full max-w-xl bg-white dark:bg-zinc-900 rounded-t-3xl shadow-2xl border-t border-slate-200 dark:border-zinc-800 max-h-[82vh] flex flex-col overflow-hidden">
+                    <div class="pt-3 pb-2 flex justify-center">
+                        <div class="w-10 h-1 rounded-full bg-slate-300 dark:bg-zinc-700"></div>
+                    </div>
+                    <div class="px-5 pb-3 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Notifikasi Pengajuan</h3>
+                            <p class="text-[11px] text-slate-500 dark:text-zinc-400">Permintaan izin terbaru dari seluruh unit</p>
+                        </div>
+                        <a href="{{ route('leave-approvals.index') }}" class="text-xs font-bold text-[#009846] dark:text-emerald-400">Semua</a>
+                    </div>
+                    <div class="overflow-y-auto divide-y divide-slate-100 dark:divide-zinc-800/70">
+                        @forelse($pendingLeaves ?? [] as $item)
+                            <a href="{{ route('leave-approvals.index', ['read_id' => $item->id]) }}"
+                               class="flex items-start gap-3 px-5 py-3.5 active:bg-slate-50 dark:active:bg-zinc-800/50">
+                                <div class="w-10 h-10 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                                    <i data-lucide="file-signature" class="w-5 h-5"></i>
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-xs font-bold text-slate-900 dark:text-white truncate">{{ $item->employee_name ?? 'Pegawai' }}</p>
+                                    <p class="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                                        Mengajukan <strong>{{ $item->type }}</strong> ({{ $item->start_date->format('d M Y') }})
+                                    </p>
+                                </div>
+                                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0 mt-1"></i>
+                            </a>
+                        @empty
+                            <div class="py-12 px-5 text-center text-slate-400 dark:text-zinc-500">
+                                <i data-lucide="bell-off" class="w-8 h-8 mx-auto mb-2 opacity-60"></i>
+                                <p class="text-xs font-medium">Tidak ada notifikasi izin baru.</p>
+                            </div>
+                        @endforelse
+                    </div>
+                    <div class="p-4 border-t border-slate-100 dark:border-zinc-800 safe-pb-nav">
+                        <button type="button" @click="showNotifSheet = false"
+                                class="w-full h-11 rounded-2xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-slate-200 font-bold text-xs">
+                            Tutup
+                        </button>
+                    </div>
+                </div>
+            </div>
+        @endif
+
+        <!-- ANDROID SNACKBAR / TOAST -->
+        <div id="mobile-toast" class="fixed top-16 inset-x-4 max-w-md mx-auto z-[9999] hidden bg-slate-900 dark:bg-zinc-800 text-white px-4 py-3 rounded-2xl shadow-2xl border border-white/10 flex items-center gap-3 transition-all duration-200 -translate-y-4 opacity-0">
+            <div id="mobile-toast-icon" class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"></div>
+            <div class="min-w-0 flex-1">
+                <p id="mobile-toast-title" class="text-xs font-extrabold leading-tight"></p>
+                <p id="mobile-toast-message" class="text-[11px] text-slate-300 mt-0.5 leading-snug"></p>
+            </div>
+        </div>
+
+        <!-- GLOBAL LOADING OVERLAY -->
+        <div id="global-loading-overlay" class="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/20 backdrop-blur-xs hidden">
+            <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl shadow-2xl px-5 py-3.5 flex items-center gap-3">
+                <span class="w-5 h-5 border-2 border-[#009846] border-t-transparent rounded-full animate-spin"></span>
+                <span class="text-xs font-bold text-slate-700 dark:text-slate-200">Memproses...</span>
+            </div>
+        </div>
+
+        <script src="https://unpkg.com/lucide@latest"></script>
+        <script>
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+
+            document.getElementById('mobile-theme-toggle')?.addEventListener('click', () => {
+                const isDark = document.documentElement.classList.toggle('dark');
+                localStorage.setItem('color-theme', isDark ? 'dark' : 'light');
+            });
+
+            let _mobileToastTimer = null;
+            window.showMobileToast = function(title, message, type = 'success') {
+                const toast = document.getElementById('mobile-toast');
+                const icon = document.getElementById('mobile-toast-icon');
+                const titleEl = document.getElementById('mobile-toast-title');
+                const msgEl = document.getElementById('mobile-toast-message');
+                if (!toast || !icon) return;
+
+                titleEl.textContent = title || (type === 'error' ? 'Gagal' : 'Berhasil');
+                msgEl.textContent = message || '';
+                icon.className = 'w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ' + (
+                    type === 'error' ? 'bg-rose-500/20 text-rose-400' : 'bg-[#009846]/25 text-emerald-400'
+                );
+                icon.innerHTML = type === 'error'
+                    ? '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></svg>'
+                    : '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M20 6 9 17l-5-5"/></svg>';
+
+                clearTimeout(_mobileToastTimer);
+                toast.classList.remove('hidden');
+                requestAnimationFrame(() => {
+                    toast.classList.remove('-translate-y-4', 'opacity-0');
+                    toast.classList.add('translate-y-0', 'opacity-100');
+                });
+                _mobileToastTimer = setTimeout(() => {
+                    toast.classList.remove('translate-y-0', 'opacity-100');
+                    toast.classList.add('-translate-y-4', 'opacity-0');
+                    setTimeout(() => toast.classList.add('hidden'), 200);
+                }, 4000);
+            };
+            window.showToast = (msg, type = 'info') => window.showMobileToast(type === 'error' ? 'Perhatian' : 'Info', msg, type);
+
+            (function() {
+                window.addEventListener('load', () => {
+                    if (typeof NProgress !== 'undefined') {
+                        NProgress.configure({ showSpinner: false, minimum: 0.35, speed: 200 });
+                    }
+                });
+
+                function activateBottomNavOptimistic(navLink) {
+                    if (!navLink) return;
+                    const navLinks = document.querySelectorAll('[data-mobile-nav-link]');
+                    navLinks.forEach((el) => {
+                        const pill = el.querySelector('[data-nav-pill]');
+                        const label = el.querySelector('[data-nav-label]');
+                        const isTarget = el === navLink;
+                        if (pill) {
+                            pill.classList.remove('bg-[#009846]/15', 'dark:bg-emerald-500/20', 'text-[#009846]', 'dark:text-emerald-400', 'text-slate-500', 'dark:text-zinc-400');
+                            if (isTarget) {
+                                pill.classList.add('bg-[#009846]/15', 'dark:bg-emerald-500/20', 'text-[#009846]', 'dark:text-emerald-400');
+                            } else {
+                                pill.classList.add('text-slate-500', 'dark:text-zinc-400');
+                            }
+                        }
+                        if (label) {
+                            label.classList.remove('font-extrabold', 'text-[#009846]', 'dark:text-emerald-400', 'font-semibold', 'text-slate-500', 'dark:text-zinc-400');
+                            if (isTarget) {
+                                label.classList.add('font-extrabold', 'text-[#009846]', 'dark:text-emerald-400');
+                            } else {
+                                label.classList.add('font-semibold', 'text-slate-500', 'dark:text-zinc-400');
+                            }
+                        }
+                    });
+                }
+
+                window.showMobilePageSkeleton = function(targetTitle = null) {
+                    const content = document.getElementById('mobile-page-content');
+                    const skeleton = document.getElementById('mobile-page-skeleton');
+                    const titleEl = document.getElementById('mobile-header-title');
+                    const subtitleEl = document.getElementById('mobile-header-subtitle');
+
+                    if (titleEl && targetTitle && targetTitle.trim().length > 0 && targetTitle.trim().length <= 36) {
+                        titleEl.textContent = targetTitle.trim();
+                    }
+                    if (subtitleEl) {
+                        subtitleEl.textContent = 'Memuat halaman...';
+                    }
+                    if (content && skeleton) {
+                        content.classList.add('hidden');
+                        skeleton.classList.remove('hidden');
+                        window.scrollTo(0, 0);
+                    }
+                    if (typeof NProgress !== 'undefined') {
+                        NProgress.start();
+                    }
+                };
+
+                window.resetMobilePageSkeleton = function() {
+                    const content = document.getElementById('mobile-page-content');
+                    const skeleton = document.getElementById('mobile-page-skeleton');
+                    const titleEl = document.getElementById('mobile-header-title');
+                    const subtitleEl = document.getElementById('mobile-header-subtitle');
+
+                    if (titleEl && titleEl.dataset.origTitle) titleEl.textContent = titleEl.dataset.origTitle;
+                    if (subtitleEl && subtitleEl.dataset.origSubtitle) subtitleEl.textContent = subtitleEl.dataset.origSubtitle;
+                    if (content) content.classList.remove('hidden');
+                    if (skeleton) skeleton.classList.add('hidden');
+                    document.getElementById('global-loading-overlay')?.classList.add('hidden');
+                    if (typeof NProgress !== 'undefined') NProgress.done();
+
+                    document.querySelectorAll('[data-mobile-nav-link]').forEach((el) => {
+                        const pill = el.querySelector('[data-nav-pill]');
+                        const label = el.querySelector('[data-nav-label]');
+                        const wasActive = pill?.dataset.wasActive === '1';
+                        if (pill) {
+                            pill.classList.remove('bg-[#009846]/15', 'dark:bg-emerald-500/20', 'text-[#009846]', 'dark:text-emerald-400', 'text-slate-500', 'dark:text-zinc-400');
+                            pill.classList.add(...(wasActive ? ['bg-[#009846]/15', 'dark:bg-emerald-500/20', 'text-[#009846]', 'dark:text-emerald-400'] : ['text-slate-500', 'dark:text-zinc-400']));
+                        }
+                        if (label) {
+                            label.classList.remove('font-extrabold', 'text-[#009846]', 'dark:text-emerald-400', 'font-semibold', 'text-slate-500', 'dark:text-zinc-400');
+                            label.classList.add(...(wasActive ? ['font-extrabold', 'text-[#009846]', 'dark:text-emerald-400'] : ['font-semibold', 'text-slate-500', 'dark:text-zinc-400']));
+                        }
+                    });
+                };
+
+                document.addEventListener('click', (e) => {
+                    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                    const link = e.target.closest('a[href]');
+                    if (!link) return;
+                    if (link.hasAttribute('data-no-loader') || link.hasAttribute('download') || link.target === '_blank') return;
+
+                    const rawHref = (link.getAttribute('href') || '').trim();
+                    if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('javascript:') || rawHref.startsWith('mailto:') || rawHref.startsWith('tel:')) return;
+
+                    let targetUrl;
+                    try {
+                        targetUrl = new URL(link.href, window.location.origin);
+                    } catch (_) {
+                        return;
+                    }
+                    if (targetUrl.origin !== window.location.origin) return;
+
+                    const pathLower = targetUrl.pathname.toLowerCase();
+                    if (pathLower.includes('/export') || pathLower.includes('/download') || pathLower.endsWith('.pdf') || pathLower.endsWith('.xlsx')) {
+                        return;
+                    }
+
+                    const navMatch = link.closest('[data-mobile-nav-link]');
+                    if (navMatch) activateBottomNavOptimistic(navMatch);
+
+                    const rawLabel = link.getAttribute('data-nav-title')
+                        || link.querySelector('[data-nav-label]')?.textContent
+                        || link.textContent;
+                    const cleanLabel = (rawLabel || '').replace(/\s+/g, ' ').trim();
+
+                    showMobilePageSkeleton(cleanLabel && cleanLabel !== 'Semua' ? cleanLabel : null);
+                });
+
+                document.addEventListener('submit', (e) => {
+                    const form = e.target.closest('form');
+                    if (e.defaultPrevented || !form || form.hasAttribute('data-no-loader') || form.target === '_blank') return;
+
+                    const method = (form.getAttribute('method') || 'GET').toUpperCase();
+                    if (method === 'GET') {
+                        showMobilePageSkeleton();
+                    } else {
+                        document.getElementById('global-loading-overlay')?.classList.remove('hidden');
+                        if (typeof NProgress !== 'undefined') NProgress.start();
+                    }
+                });
+
+                document.addEventListener('change', (e) => {
+                    const el = e.target;
+                    if (!el || el.tagName !== 'SELECT') return;
+                    const inlineHandler = el.getAttribute('onchange') || '';
+                    if (!inlineHandler.includes('submit')) return;
+                    const form = el.closest('form');
+                    if (!form || form.hasAttribute('data-no-loader')) return;
+                    const method = (form.getAttribute('method') || 'GET').toUpperCase();
+                    if (method === 'GET') {
+                        showMobilePageSkeleton();
+                    } else {
+                        document.getElementById('global-loading-overlay')?.classList.remove('hidden');
+                        if (typeof NProgress !== 'undefined') NProgress.start();
+                    }
+                });
+
+                window.addEventListener('pageshow', () => {
+                    resetMobilePageSkeleton();
+                });
+            })();
+
+            // Override native confirm into Android-style bottom sheet confirmation
+            window.confirm = function(message) {
+                const triggerEl = document.activeElement;
+                document.getElementById('mobile-confirm-sheet')?.remove();
+
+                const wrap = document.createElement('div');
+                wrap.id = 'mobile-confirm-sheet';
+                wrap.className = 'fixed inset-0 z-[99999] flex items-end justify-center';
+                wrap.innerHTML = `
+                    <div class="fixed inset-0 bg-slate-950/55 backdrop-blur-xs" data-cancel></div>
+                    <div class="relative w-full max-w-xl bg-white dark:bg-zinc-900 rounded-t-3xl p-5 pb-7 border-t border-slate-200 dark:border-zinc-800 shadow-2xl space-y-4">
+                        <div class="w-10 h-1 rounded-full bg-slate-300 dark:bg-zinc-700 mx-auto"></div>
+                        <div class="space-y-1">
+                            <h4 class="text-base font-extrabold text-slate-900 dark:text-white">Konfirmasi Tindakan</h4>
+                            <p class="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed"></p>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2.5 pt-1">
+                            <button type="button" data-cancel class="h-11 rounded-2xl border border-slate-200 dark:border-zinc-700 font-bold text-xs text-slate-700 dark:text-slate-200">Batal</button>
+                            <button type="button" data-ok class="h-11 rounded-2xl bg-rose-600 text-white font-bold text-xs shadow-sm">Ya, Lanjutkan</button>
+                        </div>
+                    </div>
+                `;
+                wrap.querySelector('p').textContent = message;
+                document.body.appendChild(wrap);
+
+                const close = () => wrap.remove();
+                wrap.querySelectorAll('[data-cancel]').forEach(b => b.addEventListener('click', close));
+                wrap.querySelector('[data-ok]').addEventListener('click', () => {
+                    close();
+                    if (!triggerEl) return;
+                    const form = triggerEl.closest('form');
+                    if (form) {
+                        const orig = form.getAttribute('onsubmit');
+                        form.removeAttribute('onsubmit');
+                        document.getElementById('global-loading-overlay')?.classList.remove('hidden');
+                        form.submit();
+                        if (orig) form.setAttribute('onsubmit', orig);
+                    } else if (triggerEl.tagName === 'A') {
+                        window.location.href = triggerEl.href;
+                    }
+                });
+                return false;
+            };
+
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', () => {
+                    navigator.serviceWorker.register('{{ asset('sw.js') }}').catch(() => {});
+                });
+            }
+        </script>
+
+        @if(session('success'))
+            <script>document.addEventListener('DOMContentLoaded', () => showMobileToast('Berhasil!', @json(session('success')), 'success'));</script>
+        @endif
+        @if(session('error'))
+            <script>document.addEventListener('DOMContentLoaded', () => showMobileToast('Perhatian', @json(session('error')), 'error'));</script>
+        @endif
+    </body>
+</html>

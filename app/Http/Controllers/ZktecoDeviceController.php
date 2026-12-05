@@ -14,7 +14,7 @@ class ZktecoDeviceController extends Controller
     public function index()
     {
         $devices = ZktecoDevice::orderBy('name')->get();
-        return view('zkteco-devices.index', compact('devices'));
+        return mobile_view('zkteco-devices.index', compact('devices'));
     }
 
     /**

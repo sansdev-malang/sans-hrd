@@ -3,11 +3,85 @@
 namespace App\Support;
 
 use App\Models\AttendanceLog;
+use App\Models\EmployeeMutation;
+use App\Models\EmployeeWorkingShift;
+use App\Models\LeaveRequest;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 class AttendanceEmployeeHelper
 {
+    /**
+     * Resolve historical unit/employee identities from employee_mutations for mid-cutoff continuity.
+     */
+    public static function resolveMutationLineage(Collection $employees): array
+    {
+        $mutationsByTarget = EmployeeMutation::orderByDesc('mutation_date')
+            ->orderByDesc('id')
+            ->get()
+            ->groupBy(fn ($m) => $m->to_school_unit_id . '_' . $m->to_employee_id);
+
+        $allEmpIds = [];
+        $allUnitIds = [];
+        $ancestorTargets = [];
+
+        foreach ($employees as $emp) {
+            $curUnit = (int) ($emp['unit_id'] ?? 0);
+            $curEmp = (int) ($emp['id'] ?? 0);
+            if (! $curUnit || ! $curEmp) {
+                continue;
+            }
+
+            $targetKey = $curUnit . '_' . $curEmp;
+            $effUid = $emp['effective_uid'] ?? (! empty($emp['zkteco_uid']) ? (string) $emp['zkteco_uid'] : 'APP-' . $curUnit . '-' . $curEmp);
+            $allEmpIds[] = $curEmp;
+            $allUnitIds[] = $curUnit;
+
+            $walkUnit = $curUnit;
+            $walkEmp = $curEmp;
+            $capMaxDate = null;
+            $visited = [$targetKey => true];
+
+            while ($mutationsByTarget->has($walkUnit . '_' . $walkEmp)) {
+                $mut = $mutationsByTarget->get($walkUnit . '_' . $walkEmp)->first();
+                if (! $mut) {
+                    break;
+                }
+
+                $srcUnit = (int) $mut->from_school_unit_id;
+                $srcEmp = (int) $mut->from_employee_id;
+                $srcKey = $srcUnit . '_' . $srcEmp;
+                if (isset($visited[$srcKey])) {
+                    break;
+                }
+                $visited[$srcKey] = true;
+
+                $prevDay = Carbon::parse($mut->mutation_date)->subDay()->toDateString();
+                $effectiveMax = $capMaxDate ? min($capMaxDate, $prevDay) : $prevDay;
+                $capMaxDate = $effectiveMax;
+
+                $allEmpIds[] = $srcEmp;
+                $allUnitIds[] = $srcUnit;
+                $ancestorTargets[$srcKey][] = [
+                    'target_key' => $targetKey,
+                    'target_uid' => $effUid,
+                    'source_unit_id' => $srcUnit,
+                    'source_emp_id' => $srcEmp,
+                    'max_end_date' => $effectiveMax,
+                ];
+
+                $walkUnit = $srcUnit;
+                $walkEmp = $srcEmp;
+            }
+        }
+
+        return [
+            'allEmpIds' => array_values(array_unique($allEmpIds)),
+            'allUnitIds' => array_values(array_unique($allUnitIds)),
+            'ancestorTargets' => $ancestorTargets,
+        ];
+    }
+
     /**
      * Prepare employee collection:
      * - Deduplicate linked unit employees when no unit filter is applied.
@@ -37,13 +111,14 @@ class AttendanceEmployeeHelper
     }
 
     /**
-     * Query all AttendanceLogs matching candidate ZKTeco UIDs OR App (school_unit_id, employee_id).
+     * Query all AttendanceLogs matching candidate ZKTeco UIDs OR App (school_unit_id, employee_id), including mutation ancestors.
      */
     public static function queryLogsForEmployees(Collection $employees, string $startDatetime, string $endDatetime): Collection
     {
+        $lineage = self::resolveMutationLineage($employees);
         $allUids = [];
-        $unitIds = [];
-        $empIds = [];
+        $unitIds = $lineage['allUnitIds'];
+        $empIds = $lineage['allEmpIds'];
 
         foreach ($employees as $emp) {
             $uId = (int) ($emp['unit_id'] ?? 0);
@@ -53,14 +128,16 @@ class AttendanceEmployeeHelper
             }
             if ($uId && $eId) {
                 $allUids[] = 'APP-' . $uId . '-' . $eId;
-                $unitIds[] = $uId;
-                $empIds[] = $eId;
+            }
+        }
+
+        foreach ($lineage['ancestorTargets'] as $ancList) {
+            foreach ($ancList as $anc) {
+                $allUids[] = 'APP-' . $anc['source_unit_id'] . '-' . $anc['source_emp_id'];
             }
         }
 
         $allUids = array_values(array_unique($allUids));
-        $unitIds = array_values(array_unique($unitIds));
-        $empIds = array_values(array_unique($empIds));
 
         if (empty($allUids) && empty($empIds)) {
             return collect();
@@ -88,10 +165,13 @@ class AttendanceEmployeeHelper
      */
     public static function mapTimestampArraysByEffectiveUid(Collection $employees, string $startDatetime, string $endDatetime): array
     {
+        $lineage = self::resolveMutationLineage($employees);
         $rawLogs = self::queryLogsForEmployees($employees, $startDatetime, $endDatetime);
 
         $uidToEffective = [];
         $targetToEffective = [];
+        $ancestorAppMap = [];
+
         foreach ($employees as $emp) {
             $effUid = $emp['effective_uid'] ?? (! empty($emp['zkteco_uid']) ? (string) $emp['zkteco_uid'] : 'APP-' . ($emp['unit_id'] ?? 0) . '-' . ($emp['id'] ?? 0));
             if (! empty($emp['zkteco_uid'])) {
@@ -104,9 +184,18 @@ class AttendanceEmployeeHelper
             }
         }
 
+        foreach ($lineage['ancestorTargets'] as $srcKey => $ancList) {
+            foreach ($ancList as $anc) {
+                $appUid = 'APP-' . $srcKey;
+                $ancestorAppMap[$appUid][] = $anc;
+                $ancestorAppMap[$srcKey][] = $anc;
+            }
+        }
+
         $attendanceLogs = [];
         foreach ($rawLogs as $log) {
             $tsStr = $log->timestamp instanceof Carbon ? $log->timestamp->format('Y-m-d H:i:s') : (string) $log->timestamp;
+            $dateOnly = substr($tsStr, 0, 10);
             $targets = [];
 
             if (! empty($log->uid) && isset($uidToEffective[(string) $log->uid])) {
@@ -116,6 +205,20 @@ class AttendanceEmployeeHelper
                 $tk = $log->school_unit_id . '_' . $log->employee_id;
                 if (isset($targetToEffective[$tk])) {
                     $targets[] = $targetToEffective[$tk];
+                }
+                if (isset($ancestorAppMap[$tk])) {
+                    foreach ($ancestorAppMap[$tk] as $anc) {
+                        if ($dateOnly <= $anc['max_end_date']) {
+                            $targets[] = $anc['target_uid'];
+                        }
+                    }
+                }
+            }
+            if (! empty($log->uid) && isset($ancestorAppMap[(string) $log->uid])) {
+                foreach ($ancestorAppMap[(string) $log->uid] as $anc) {
+                    if ($dateOnly <= $anc['max_end_date']) {
+                        $targets[] = $anc['target_uid'];
+                    }
                 }
             }
 
@@ -138,10 +241,13 @@ class AttendanceEmployeeHelper
      */
     public static function mapDailyLogsByEffectiveUid(Collection $employees, string $startDatetime, string $endDatetime): Collection
     {
+        $lineage = self::resolveMutationLineage($employees);
         $rawLogs = self::queryLogsForEmployees($employees, $startDatetime, $endDatetime);
 
         $uidToEffective = [];
         $targetToEffective = [];
+        $ancestorAppMap = [];
+
         foreach ($employees as $emp) {
             $effUid = $emp['effective_uid'] ?? (! empty($emp['zkteco_uid']) ? (string) $emp['zkteco_uid'] : 'APP-' . ($emp['unit_id'] ?? 0) . '-' . ($emp['id'] ?? 0));
             if (! empty($emp['zkteco_uid'])) {
@@ -151,6 +257,13 @@ class AttendanceEmployeeHelper
                 $appUid = 'APP-' . $emp['unit_id'] . '-' . $emp['id'];
                 $uidToEffective[$appUid][] = $effUid;
                 $targetToEffective[$emp['unit_id'] . '_' . $emp['id']] = $effUid;
+            }
+        }
+
+        foreach ($lineage['ancestorTargets'] as $srcKey => $ancList) {
+            foreach ($ancList as $anc) {
+                $ancestorAppMap['APP-' . $srcKey][] = $anc;
+                $ancestorAppMap[$srcKey][] = $anc;
             }
         }
 
@@ -167,6 +280,20 @@ class AttendanceEmployeeHelper
                 if (isset($targetToEffective[$tk])) {
                     $targets[] = $targetToEffective[$tk];
                 }
+                if (isset($ancestorAppMap[$tk])) {
+                    foreach ($ancestorAppMap[$tk] as $anc) {
+                        if ($dateStr <= $anc['max_end_date']) {
+                            $targets[] = $anc['target_uid'];
+                        }
+                    }
+                }
+            }
+            if (! empty($log->uid) && isset($ancestorAppMap[(string) $log->uid])) {
+                foreach ($ancestorAppMap[(string) $log->uid] as $anc) {
+                    if ($dateStr <= $anc['max_end_date']) {
+                        $targets[] = $anc['target_uid'];
+                    }
+                }
             }
 
             foreach (array_unique($targets) as $effUid) {
@@ -179,5 +306,129 @@ class AttendanceEmployeeHelper
         }
 
         return collect($grouped);
+    }
+
+    /**
+     * Load EmployeeWorkingShift records grouped by "{unit_id}_{employee_id}",
+     * bridging pre-mutation shifts from prior units up to H-1 of mutation_date.
+     */
+    public static function loadShiftsGrouped(Collection $employees, string $startDate, string $endDate): Collection
+    {
+        $lineage = self::resolveMutationLineage($employees);
+        if (empty($lineage['allEmpIds'])) {
+            return collect();
+        }
+
+        $shiftsData = EmployeeWorkingShift::with(['workingShift.details'])
+            ->whereIn('employee_id', $lineage['allEmpIds'])
+            ->where(function ($query) use ($startDate, $endDate) {
+                $query->where('start_date', '<=', $endDate)
+                    ->where(function ($q) use ($startDate) {
+                        $q->whereNull('end_date')
+                            ->orWhere('end_date', '>=', $startDate);
+                    });
+            })
+            ->get();
+
+        $grouped = [];
+        foreach ($shiftsData as $assignment) {
+            $rawKey = $assignment->school_unit_id . '_' . $assignment->employee_id;
+            $sStart = $assignment->start_date instanceof Carbon ? $assignment->start_date->format('Y-m-d') : substr((string) $assignment->start_date, 0, 10);
+            $sEnd = $assignment->end_date ? ($assignment->end_date instanceof Carbon ? $assignment->end_date->format('Y-m-d') : substr((string) $assignment->end_date, 0, 10)) : null;
+
+            $assignment->formatted_start = $sStart;
+            $assignment->formatted_end = $sEnd;
+            $grouped[$rawKey][] = $assignment;
+
+            if (isset($lineage['ancestorTargets'][$rawKey])) {
+                foreach ($lineage['ancestorTargets'][$rawKey] as $anc) {
+                    $cappedEnd = $sEnd ? min($sEnd, $anc['max_end_date']) : $anc['max_end_date'];
+                    if ($sStart > $cappedEnd || $cappedEnd < $startDate) {
+                        continue;
+                    }
+
+                    $cloned = clone $assignment;
+                    $cloned->end_date = Carbon::parse($cappedEnd);
+                    $cloned->formatted_start = $sStart;
+                    $cloned->formatted_end = $cappedEnd;
+                    $grouped[$anc['target_key']][] = $cloned;
+                }
+            }
+        }
+
+        return collect($grouped)->map(function ($items) {
+            return collect($items)->sort(function ($a, $b) {
+                $scoreA = ($a->roster_name !== null && $a->roster_name !== '') ? 3 : ($a->end_date !== null ? 2 : 1);
+                $scoreB = ($b->roster_name !== null && $b->roster_name !== '') ? 3 : ($b->end_date !== null ? 2 : 1);
+                if ($scoreA !== $scoreB) {
+                    return $scoreB <=> $scoreA;
+                }
+                if ($a->formatted_start !== $b->formatted_start) {
+                    return strcmp($b->formatted_start, $a->formatted_start);
+                }
+
+                return $b->id <=> $a->id;
+            })->values();
+        });
+    }
+
+    /**
+     * Load LeaveRequest records grouped by "{unit_id}_{employee_id}",
+     * bridging pre-mutation leaves from prior units up to H-1 of mutation_date.
+     */
+    public static function loadLeavesGrouped(Collection $employees, string $startDate, string $endDate, array $statuses = ['Approved']): Collection
+    {
+        $lineage = self::resolveMutationLineage($employees);
+        if (empty($lineage['allEmpIds'])) {
+            return collect();
+        }
+
+        $leavesData = LeaveRequest::whereIn('employee_id', $lineage['allEmpIds'])
+            ->when(! empty($statuses), fn ($q) => $q->whereIn('status', $statuses))
+            ->where(function ($query) use ($startDate, $endDate) {
+                $query->where('start_date', '<=', $endDate)
+                    ->where('end_date', '>=', $startDate);
+            })
+            ->get();
+
+        $grouped = [];
+        foreach ($leavesData as $leave) {
+            $rawKey = ($leave->school_unit_id ?: '') . '_' . $leave->employee_id;
+            $lStart = $leave->start_date instanceof Carbon ? $leave->start_date->format('Y-m-d') : substr((string) $leave->start_date, 0, 10);
+            $lEnd = $leave->end_date instanceof Carbon ? $leave->end_date->format('Y-m-d') : substr((string) $leave->end_date, 0, 10);
+
+            $leave->formatted_start = $lStart;
+            $leave->formatted_end = $lEnd;
+            $grouped[$rawKey][] = $leave;
+
+            if (isset($lineage['ancestorTargets'][$rawKey])) {
+                foreach ($lineage['ancestorTargets'][$rawKey] as $anc) {
+                    $cappedEnd = min($lEnd, $anc['max_end_date']);
+                    if ($lStart > $cappedEnd || $cappedEnd < $startDate) {
+                        continue;
+                    }
+
+                    $cloned = clone $leave;
+                    $cloned->end_date = Carbon::parse($cappedEnd);
+                    $cloned->formatted_start = $lStart;
+                    $cloned->formatted_end = $cappedEnd;
+                    $grouped[$anc['target_key']][] = $cloned;
+                }
+            }
+        }
+
+        $statusOrder = ['Approved' => 1, 'Pending' => 2, 'Rejected' => 3];
+
+        return collect($grouped)->map(function ($items) use ($statusOrder) {
+            return collect($items)->sort(function ($a, $b) use ($statusOrder) {
+                $orderA = $statusOrder[$a->status] ?? 4;
+                $orderB = $statusOrder[$b->status] ?? 4;
+                if ($orderA !== $orderB) {
+                    return $orderA <=> $orderB;
+                }
+
+                return $b->id <=> $a->id;
+            })->values();
+        });
     }
 }

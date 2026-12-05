@@ -80,40 +80,12 @@ class AttendancePercentageReportController extends Controller
             $endDate->format('Y-m-d 23:59:59')
         );
 
-        // Pre-fetch Assigned Shifts
-        $assignedShifts = EmployeeWorkingShift::with(['workingShift.details'])
-            ->whereIn('employee_id', $employeeIds)
-            ->where(function ($query) use ($startDate, $endDate) {
-                $query->where('start_date', '<=', $endDate->format('Y-m-d'))
-                      ->where(function($q) use ($startDate) {
-                          $q->whereNull('end_date')
-                            ->orWhere('end_date', '>=', $startDate->format('Y-m-d'));
-                      });
-            })
-            ->get()
-            ->map(function ($assignment) {
-                $assignment->formatted_start = $assignment->start_date instanceof \Carbon\Carbon ? $assignment->start_date->format('Y-m-d') : substr($assignment->start_date, 0, 10);
-                $assignment->formatted_end = $assignment->end_date ? ($assignment->end_date instanceof \Carbon\Carbon ? $assignment->end_date->format('Y-m-d') : substr($assignment->end_date, 0, 10)) : null;
-                return $assignment;
-            })
-            ->groupBy(function($shift) {
-                return $shift->school_unit_id . '_' . $shift->employee_id;
-            })
-            ->map(function($group) {
-                return $group->sort(function($a, $b) {
-                    $scoreA = ($a->roster_name !== null && $a->roster_name !== '') ? 3 : ($a->end_date !== null ? 2 : 1);
-                    $scoreB = ($b->roster_name !== null && $b->roster_name !== '') ? 3 : ($b->end_date !== null ? 2 : 1);
-                    if ($scoreA !== $scoreB) {
-                        return $scoreB <=> $scoreA; // Descending
-                    }
-                    $dateA = $a->formatted_start;
-                    $dateB = $b->formatted_start;
-                    if ($dateA !== $dateB) {
-                        return strcmp($dateB, $dateA); // Descending
-                    }
-                    return $b->id <=> $a->id; // Descending
-                });
-            });
+        // Pre-fetch Assigned Shifts (including pre-mutation shifts up to H-1 TMT)
+        $assignedShifts = \App\Support\AttendanceEmployeeHelper::loadShiftsGrouped(
+            $allEmployeesCollection,
+            $startDate->format('Y-m-d'),
+            $endDate->format('Y-m-d')
+        );
 
         // Pre-fetch Holidays, Adjustments, and Holiday Rewards
         $holidays = \App\Models\Holiday::all();
@@ -161,22 +133,13 @@ class AttendancePercentageReportController extends Controller
             }
         }
 
-        // Pre-fetch Leave Requests (Approved)
-        $leaves = \App\Models\LeaveRequest::whereIn('employee_id', $employeeIds)
-            ->where('status', 'Approved')
-            ->where(function($query) use ($startDate, $endDate) {
-                $query->where('start_date', '<=', $endDate->format('Y-m-d'))
-                      ->where('end_date', '>=', $startDate->format('Y-m-d'));
-            })
-            ->get()
-            ->map(function ($leave) {
-                $leave->formatted_start = $leave->start_date instanceof \Carbon\Carbon ? $leave->start_date->format('Y-m-d') : substr($leave->start_date, 0, 10);
-                $leave->formatted_end = $leave->end_date instanceof \Carbon\Carbon ? $leave->end_date->format('Y-m-d') : substr($leave->end_date, 0, 10);
-                return $leave;
-            })
-            ->groupBy(function($leave) {
-                return $leave->school_unit_id . '_' . $leave->employee_id;
-            });
+        // Pre-fetch Leave Requests (Approved, including pre-mutation leaves up to H-1 TMT)
+        $leaves = \App\Support\AttendanceEmployeeHelper::loadLeavesGrouped(
+            $allEmployeesCollection,
+            $startDate->format('Y-m-d'),
+            $endDate->format('Y-m-d'),
+            ['Approved']
+        );
 
         \Illuminate\Support\Facades\Log::info("DEBUG PERCENTAGE REPORT: " . json_encode([
             'employee_ids' => $employeeIds,
@@ -822,7 +785,7 @@ class AttendancePercentageReportController extends Controller
 
         $reports = $filteredCollection->values()->toArray();
 
-        return view('attendance-percentage-reports.index', compact(
+        return mobile_view('attendance-percentage-reports.index', compact(
             'reports',
             'schoolUnits',
             'month',

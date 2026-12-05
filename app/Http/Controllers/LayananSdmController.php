@@ -13,6 +13,6 @@ class LayananSdmController extends Controller
     public function index()
     {
         $units = SchoolUnit::where('is_active', true)->orderBy('name')->get();
-        return view('layanan-sdm.index', compact('units'));
+        return mobile_view('layanan-sdm.index', compact('units'));
     }
 }

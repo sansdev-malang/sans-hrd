@@ -73,7 +73,7 @@ class PerformanceReportController extends Controller
             return $emp['unit_id'] . '_' . $emp['id'];
         });
 
-        return view('performance-reports.index', compact('reports', 'schoolUnits', 'academicYears', 'employeesMap'));
+        return mobile_view('performance-reports.index', compact('reports', 'schoolUnits', 'academicYears', 'employeesMap'));
     }
 
     /**
@@ -123,7 +123,7 @@ class PerformanceReportController extends Controller
             $pos = 'Guru';
         }
 
-        return view('performance-reports.show', [
+        return mobile_view('performance-reports.show', [
             'report' => $report,
             'employee' => $employee,
             'pos' => $pos,

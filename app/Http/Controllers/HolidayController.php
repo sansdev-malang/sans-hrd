@@ -87,7 +87,7 @@ class HolidayController extends Controller
             return $emp['position'] ?? $emp['subject_position'] ?? null;
         })->filter()->unique()->sort()->values();
 
-        return view('holidays.index', compact('groupedHolidays', 'units', 'adjustments', 'holidayRewards', 'rawEmployees', 'positions'));
+        return mobile_view('holidays.index', compact('groupedHolidays', 'units', 'adjustments', 'holidayRewards', 'rawEmployees', 'positions'));
     }
 
     /**

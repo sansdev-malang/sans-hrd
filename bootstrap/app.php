@@ -12,6 +12,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->web(append: [
+            \App\Http\Middleware\DetectMobileUi::class,
+        ]);
+
         $middleware->alias([
             'role' => \App\Http\Middleware\CheckRole::class,
             'verify_school_unit_token' => \App\Http\Middleware\VerifySchoolUnitToken::class,
@@ -25,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->encryptCookies(except: [
             'download_token',
+            'sans_ui_mode',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

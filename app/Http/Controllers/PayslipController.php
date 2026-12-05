@@ -107,7 +107,7 @@ class PayslipController extends Controller
         $globalNote = Setting::get('payslip_global_note', '');
         $periodNote = Setting::get("payslip_note_{$month}", '');
 
-        return view('payslips.index', compact('paginatedEmployees', 'units', 'month', 'unitId', 'positions', 'position', 'lastMonth', 'currentMonth', 'latestPeriod', 'cutoffDate', 'globalNote', 'periodNote'));
+        return mobile_view('payslips.index', compact('paginatedEmployees', 'units', 'month', 'unitId', 'positions', 'position', 'lastMonth', 'currentMonth', 'latestPeriod', 'cutoffDate', 'globalNote', 'periodNote'));
     }
 
     public function store(Request $request)

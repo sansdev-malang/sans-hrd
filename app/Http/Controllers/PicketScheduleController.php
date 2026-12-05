@@ -122,7 +122,7 @@ class PicketScheduleController extends Controller
             6 => 'Sabtu',
         ];
 
-        return view('picket-schedules.index', compact(
+        return mobile_view('picket-schedules.index', compact(
             'activeUnits',
             'unitBoards',
             'swaps',

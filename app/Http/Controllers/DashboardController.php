@@ -255,7 +255,7 @@ class DashboardController extends Controller
             ->take(5)
             ->get();
 
-        return view('dashboard', compact(
+        return mobile_view('dashboard', compact(
             'date',
             'sdEmployees',
             'attendanceMap',

@@ -68,7 +68,7 @@ class WorkingShiftController extends Controller
 
         $schoolUnits = SchoolUnit::where('is_active', true)->orderBy('name')->get();
 
-        return view('working-shifts.index', compact('activeShifts', 'inactiveShifts', 'perPage', 'schoolUnits', 'unitId'));
+        return mobile_view('working-shifts.index', compact('activeShifts', 'inactiveShifts', 'perPage', 'schoolUnits', 'unitId'));
     }
 
     /**
