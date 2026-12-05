@@ -240,37 +240,7 @@
                                 ->filter(fn($att) => isset($att['status']) && ($att['status'] == 'Present' || $att['status'] == 'Late') && (isset($att['clock_in']) || isset($att['clock_out'])))
                                 ->sortByDesc(fn($att) => $att['last_activity'] ?? ($att['clock_out'] ?? $att['clock_in']));
 
-                            // Calculate statistics per unit
-                            $unitStats = [];
-                            foreach ($sdEmployees as $emp) {
-                                $empId = $emp['id'];
-                                $unitId = $emp['unit_id'] ?? 0;
-                                $unitName = $emp['unit_name'] ?? 'Lainnya';
-                                $key = "{$unitId}_{$empId}";
-                                
-                                if (!isset($unitStats[$unitName])) {
-                                    $unitStats[$unitName] = ['total' => 0, 'hadir' => 0, 'sakit' => 0, 'izin' => 0, 'alpa' => 0, 'belum_absen' => 0];
-                                }
-                                
-                                $unitStats[$unitName]['total']++;
-                                
-                                if (isset($attendanceMap[$key])) {
-                                    $status = $attendanceMap[$key]['status'] ?? '';
-                                    if ($status === 'Present' || $status === 'Late') {
-                                        $unitStats[$unitName]['hadir']++;
-                                    } elseif ($status === 'Sick' || $status === 'Sakit') {
-                                        $unitStats[$unitName]['sakit']++;
-                                    } elseif ($status === 'Leave' || $status === 'Permit') {
-                                        $unitStats[$unitName]['izin']++;
-                                    } elseif ($status === 'Absent' || $status === 'Alpa') {
-                                        $unitStats[$unitName]['alpa']++;
-                                    } else {
-                                        $unitStats[$unitName]['alpa']++;
-                                    }
-                                } else {
-                                    $unitStats[$unitName]['alpa']++;
-                                }
-                            }
+                            $unitStats = $unitStats ?? [];
                             @endphp
 
                         @forelse($recentAtts as $uniqueKey => $att)

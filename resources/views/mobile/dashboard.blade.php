@@ -1,24 +1,5 @@
 @php
-    $unitStats = [];
-    foreach ($sdEmployees as $emp) {
-        $empId = $emp['id'];
-        $unitId = $emp['unit_id'] ?? 0;
-        $unitName = $emp['unit_name'] ?? 'Lainnya';
-        $key = "{$unitId}_{$empId}";
-        if (!isset($unitStats[$unitName])) {
-            $unitStats[$unitName] = ['total' => 0, 'hadir' => 0, 'sakit' => 0, 'izin' => 0, 'alpa' => 0];
-        }
-        $unitStats[$unitName]['total']++;
-        if (isset($attendanceMap[$key])) {
-            $st = $attendanceMap[$key]['status'] ?? '';
-            if (in_array($st, ['Present', 'Late'], true)) $unitStats[$unitName]['hadir']++;
-            elseif (in_array($st, ['Sick', 'Sakit'], true)) $unitStats[$unitName]['sakit']++;
-            elseif (in_array($st, ['Leave', 'Permit'], true)) $unitStats[$unitName]['izin']++;
-            else $unitStats[$unitName]['alpa']++;
-        } else {
-            $unitStats[$unitName]['alpa']++;
-        }
-    }
+    $unitStats = $unitStats ?? [];
     $attendanceRateAll = $employeesCount > 0 ? round(($hadir / $employeesCount) * 100) : 0;
 @endphp
 

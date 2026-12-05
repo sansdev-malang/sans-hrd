@@ -8,11 +8,16 @@
 <x-mobile-layout :title="'Data Pegawai'" :subtitle="($isMutTab ? 'Riwayat Mutasi (' . ($mutationCount ?? 0) . ')' : ($employees->total() . ' Pegawai'))">
     <div class="p-4 space-y-3.5" x-data="{
         detailEmp: null,
+        previewPhoto: null,
         showMutateSheet: false,
         showExportSheet: false,
         selectedEmp: null,
         openDetail(emp) {
             this.detailEmp = emp;
+        },
+        openPhotoPreview(url, name = 'Pegawai', meta = '') {
+            if (!url) return;
+            this.previewPhoto = { url, name, meta };
         },
         openMutate(emp) {
             this.selectedEmp = emp;
@@ -151,15 +156,29 @@
                         $s = strtolower(trim((string) ($emp['status'] ?? 'active')));
                         $isActive = in_array($s, ['active', 'aktif', '1', 'true'], true);
                         $isLeave = in_array($s, ['leave', 'cuti'], true);
-                        $photoUrl = !empty($emp['photo_url']) ? $emp['photo_url'] : null;
+                        $photoUrl = !empty($emp['photo_url'])
+                            ? $emp['photo_url']
+                            : (!empty($emp['photo'])
+                                ? (str_contains($emp['photo'], 'photos/')
+                                    ? rtrim($emp['unit_url'] ?? '', '/') . '/storage/' . ltrim($emp['photo'], '/')
+                                    : rtrim($emp['unit_url'] ?? '', '/') . '/storage/photos/' . ltrim($emp['photo'], '/'))
+                                : null);
+                        $emp['photo_url'] = $photoUrl;
                         $rawName = $emp['name'] ?? 'Pegawai';
                         $initials = strtoupper(substr($rawName, 0, 2));
                     @endphp
-                    <button type="button" @click='openDetail(@json($emp))'
-                            class="w-full text-left bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3.5 flex items-center justify-between gap-3 active:scale-[0.98] transition-transform shadow-2xs">
+                    <div @click='openDetail(@json($emp))'
+                         role="button"
+                         tabindex="0"
+                         class="w-full text-left bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3.5 flex items-center justify-between gap-3 active:scale-[0.98] transition-transform shadow-2xs cursor-pointer">
                         <div class="flex items-center gap-3 min-w-0">
                             @if($photoUrl)
-                                <img src="{{ $photoUrl }}" alt="{{ $rawName }}" class="w-11 h-11 rounded-2xl object-cover shrink-0 border border-slate-200/60 dark:border-zinc-800">
+                                <button type="button"
+                                        @click.stop="openPhotoPreview(@js($photoUrl), @js($rawName), @js(($emp['unit_name'] ?? '-') . (!empty($emp['position']) ? ' • ' . $emp['position'] : '')))"
+                                        class="relative shrink-0 rounded-2xl overflow-hidden group focus:outline-none"
+                                        title="Lihat foto profil">
+                                    <img src="{{ $photoUrl }}" alt="{{ $rawName }}" class="w-11 h-11 rounded-2xl object-cover border border-slate-200/60 dark:border-zinc-800">
+                                </button>
                             @else
                                 <div class="w-11 h-11 rounded-2xl bg-[#009846]/12 text-[#009846] dark:text-emerald-400 font-extrabold text-sm flex items-center justify-center shrink-0">
                                     {{ $initials }}
@@ -187,7 +206,7 @@
                             </span>
                             <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
                         </div>
-                    </button>
+                    </div>
                 @empty
                     <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-3xl py-12 text-center text-xs text-slate-400">
                         Tidak ada pegawai ditemukan.
@@ -211,12 +230,22 @@
             <div class="relative w-full max-w-xl bg-white dark:bg-zinc-900 rounded-t-3xl p-5 pb-8 border-t border-slate-200 dark:border-zinc-800 shadow-2xl max-h-[88vh] overflow-y-auto space-y-4">
                 <div class="w-10 h-1 rounded-full bg-slate-300 dark:bg-zinc-700 mx-auto"></div>
                 <div class="flex items-start justify-between gap-3">
-                    <div>
-                        <span class="px-2 py-0.5 rounded-full bg-[#009846]/12 text-[#009846] dark:text-emerald-400 text-[10px] font-extrabold uppercase" x-text="detailEmp?.unit_name"></span>
-                        <h3 class="text-base font-extrabold text-slate-900 dark:text-white mt-1" x-text="detailEmp?.name"></h3>
-                        <p class="text-xs text-slate-500 dark:text-zinc-400" x-text="detailEmp?.position || detailEmp?.subject_position || '-'"></p>
+                    <div class="flex items-center gap-3 min-w-0">
+                        <template x-if="detailEmp && detailEmp.photo_url">
+                            <button type="button"
+                                    @click="openPhotoPreview(detailEmp.photo_url, detailEmp.name, detailEmp.unit_name)"
+                                    class="shrink-0 rounded-2xl overflow-hidden border border-slate-200 dark:border-zinc-700 focus:outline-none"
+                                    title="Perbesar foto">
+                                <img :src="detailEmp.photo_url" :alt="detailEmp.name" class="w-14 h-14 object-cover">
+                            </button>
+                        </template>
+                        <div class="min-w-0">
+                            <span class="px-2 py-0.5 rounded-full bg-[#009846]/12 text-[#009846] dark:text-emerald-400 text-[10px] font-extrabold uppercase" x-text="detailEmp?.unit_name"></span>
+                            <h3 class="text-base font-extrabold text-slate-900 dark:text-white mt-1 truncate" x-text="detailEmp?.name"></h3>
+                            <p class="text-xs text-slate-500 dark:text-zinc-400 truncate" x-text="detailEmp?.position || detailEmp?.subject_position || '-'"></p>
+                        </div>
                     </div>
-                    <button type="button" @click="detailEmp = null" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-slate-500">
+                    <button type="button" @click="detailEmp = null" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-slate-500 shrink-0">
                         <i data-lucide="x" class="w-4 h-4"></i>
                     </button>
                 </div>
@@ -351,6 +380,25 @@
                 </a>
             </div>
         </div>
+
+        <!-- POPUP PREVIEW FOTO PROFIL PEGAWAI (LIGHTBOX) -->
+        <template x-teleport="body">
+            <div x-show="previewPhoto" x-cloak @keydown.escape.window="previewPhoto = null"
+                 class="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-xs"
+                 @click.self="previewPhoto = null">
+                <div class="relative w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-3xl overflow-hidden shadow-2xl">
+                    <button type="button" @click="previewPhoto = null"
+                            class="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-black/60 text-white flex items-center justify-center">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                    <img :src="previewPhoto?.url" :alt="previewPhoto?.name" class="w-full max-h-[70vh] object-contain bg-black">
+                    <div class="p-4 bg-zinc-900 text-white">
+                        <p class="text-sm font-extrabold truncate" x-text="previewPhoto?.name"></p>
+                        <p class="text-[11px] text-zinc-400 truncate mt-0.5" x-text="previewPhoto?.meta"></p>
+                    </div>
+                </div>
+            </div>
+        </template>
     </div>
 
     <script>

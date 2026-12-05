@@ -27,8 +27,9 @@ class DashboardController extends Controller
         $date = $request->input('date', Carbon::today()->toDateString());
 
         // Fetch data from all school unit APIs (only active employees for daily attendance dashboard)
+        $rawActiveEmployees = $this->schoolService->getAllEmployees(true);
         $sdEmployees = \App\Support\AttendanceEmployeeHelper::prepareCollection(
-            collect($this->schoolService->getAllEmployees(true))
+            collect($rawActiveEmployees)
         )->toArray();
         $sdAttendances = $this->schoolService->getAllAttendances($date);
 
@@ -221,6 +222,41 @@ class DashboardController extends Controller
                 }
             }
         }
+        // Calculate per-unit statistics including linked leadership employees (Kepsek/Waka/Manajemen) under YAYASAN
+        $unitStats = [];
+        foreach (\App\Models\SchoolUnit::where('is_active', true)->orderBy('id')->get() as $u) {
+            $unitStats[$u->name] = ['total' => 0, 'hadir' => 0, 'sakit' => 0, 'izin' => 0, 'alpa' => 0, 'belum_absen' => 0];
+        }
+        foreach ($rawActiveEmployees as $emp) {
+            $unitName = $emp['unit_name'] ?? 'Lainnya';
+            if (!isset($unitStats[$unitName])) {
+                $unitStats[$unitName] = ['total' => 0, 'hadir' => 0, 'sakit' => 0, 'izin' => 0, 'alpa' => 0, 'belum_absen' => 0];
+            }
+            $lookupUnit = (!empty($emp['is_linked_unit_employee']) && !empty($emp['linked_school_unit_id']))
+                ? (int) $emp['linked_school_unit_id']
+                : (int) ($emp['unit_id'] ?? 0);
+            $lookupEmp = (!empty($emp['is_linked_unit_employee']) && !empty($emp['linked_employee_id']))
+                ? (int) $emp['linked_employee_id']
+                : (int) ($emp['id'] ?? 0);
+            $lookupKey = "{$lookupUnit}_{$lookupEmp}";
+
+            $unitStats[$unitName]['total']++;
+            if (isset($attendanceMap[$lookupKey])) {
+                $st = $attendanceMap[$lookupKey]['status'] ?? '';
+                if ($st === 'Present' || $st === 'Late') {
+                    $unitStats[$unitName]['hadir']++;
+                } elseif ($st === 'Sick' || $st === 'Sakit') {
+                    $unitStats[$unitName]['sakit']++;
+                } elseif ($st === 'Leave' || $st === 'Permit') {
+                    $unitStats[$unitName]['izin']++;
+                } else {
+                    $unitStats[$unitName]['alpa']++;
+                }
+            } else {
+                $unitStats[$unitName]['alpa']++;
+            }
+        }
+
         // Fetch latest leave requests for the widget (any status)
         $recentLeaves = \App\Models\LeaveRequest::with('schoolUnit')
             ->orderBy('created_at', 'desc')
@@ -259,6 +295,7 @@ class DashboardController extends Controller
             'date',
             'sdEmployees',
             'attendanceMap',
+            'unitStats',
             'employeesCount',
             'hadir',
             'izin',

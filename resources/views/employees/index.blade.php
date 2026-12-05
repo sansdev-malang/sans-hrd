@@ -1,5 +1,5 @@
 <x-admin-layout>
-    <div class="p-3.5 sm:p-5 lg:p-6 space-y-3.5 sm:space-y-5 lg:space-y-6 text-left" x-data="{ showEmpDetailModal: false, showImportModal: false, showCreateModal: {{ $errors->any() && !old('_edit_id') && !old('_mutate_emp_data') && !$errors->has('mutate_error') ? 'true' : 'false' }}, showEditModal: {{ $errors->any() && old('_edit_id') ? 'true' : 'false' }}, showDeleteModal: false, showMutateModal: {{ ($errors->has('mutate_error') || ($errors->any() && old('_mutate_emp_data'))) ? 'true' : 'false' }}, selectedEmp: {{ old('_edit_emp_data') ? json_encode(array_merge(json_decode(old('_edit_emp_data'), true) ?? [], request()->old(), ['raw_name' => old('name', json_decode(old('_edit_emp_data'), true)['raw_name'] ?? '')])) : (old('_mutate_emp_data') ? old('_mutate_emp_data') : 'null') }} }">
+    <div class="p-3.5 sm:p-5 lg:p-6 space-y-3.5 sm:space-y-5 lg:space-y-6 text-left" x-data="{ previewPhoto: null, showEmpDetailModal: false, showImportModal: false, showCreateModal: {{ $errors->any() && !old('_edit_id') && !old('_mutate_emp_data') && !$errors->has('mutate_error') ? 'true' : 'false' }}, showEditModal: {{ $errors->any() && old('_edit_id') ? 'true' : 'false' }}, showDeleteModal: false, showMutateModal: {{ ($errors->has('mutate_error') || ($errors->any() && old('_mutate_emp_data'))) ? 'true' : 'false' }}, selectedEmp: {{ old('_edit_emp_data') ? json_encode(array_merge(json_decode(old('_edit_emp_data'), true) ?? [], request()->old(), ['raw_name' => old('name', json_decode(old('_edit_emp_data'), true)['raw_name'] ?? '')])) : (old('_mutate_emp_data') ? old('_mutate_emp_data') : 'null') }} }">
         <div id="employee-table-container" class="w-full space-y-3.5 sm:space-y-5 lg:space-y-6">
 
         <!-- HEADER -->
@@ -368,7 +368,7 @@
                                             $color = $colors[$index % count($colors)];
                                         @endphp
                                         @if(!empty($resolvedPhoto))
-                                            <img @click='selectedEmp = @json($emp); showEmpDetailModal = true' src="{{ $resolvedPhoto }}" class="w-8 h-8 cursor-pointer rounded-full object-cover shrink-0 border border-slate-200/50 dark:border-slate-800/40">
+                                            <img @click.stop='previewPhoto = { url: @js($resolvedPhoto), name: @js($emp["name"] ?? "Pegawai"), meta: @js(($emp["unit_name"] ?? "-") . (!empty($emp["position"]) ? " • " . $emp["position"] : "")) }' src="{{ $resolvedPhoto }}" title="Klik untuk perbesar foto" class="w-8 h-8 cursor-pointer rounded-full object-cover shrink-0 border border-slate-200/50 dark:border-slate-800/40 hover:ring-2 hover:ring-indigo-500 transition-all">
                                         @else
                                             @php $avatarColor = $colors[$index % count($colors)]; @endphp
                                             <div @click='selectedEmp = @json($emp); showEmpDetailModal = true' class="w-8 h-8 cursor-pointer rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 shadow-sm" style="background:{{ $avatarColor }}">
@@ -587,6 +587,25 @@
             </div>
         </div>
 
+        <!-- POPUP PREVIEW FOTO PROFIL PEGAWAI (DESKTOP LIGHTBOX) -->
+        <template x-teleport="body">
+            <div x-show="previewPhoto" x-cloak @keydown.escape.window="previewPhoto = null"
+                 class="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm"
+                 @click.self="previewPhoto = null">
+                <div class="relative w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
+                    <button type="button" @click="previewPhoto = null"
+                            class="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center cursor-pointer">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                    <img :src="previewPhoto?.url" :alt="previewPhoto?.name" class="w-full max-h-[75vh] object-contain bg-black">
+                    <div class="p-4 bg-slate-900 text-white">
+                        <p class="text-sm font-bold truncate" x-text="previewPhoto?.name"></p>
+                        <p class="text-xs text-slate-400 truncate mt-0.5" x-text="previewPhoto?.meta"></p>
+                    </div>
+                </div>
+            </div>
+        </template>
+
         <!-- MODAL DETAIL PEGAWAI -->
         <div x-show="showEmpDetailModal" 
              style="display: none;"
@@ -635,7 +654,7 @@
                                 <!-- Photo / Initials -->
                                 <div class="shrink-0">
                                     <template x-if="selectedEmp && selectedEmp.photo_url">
-                                        <img :src="selectedEmp.photo_url" class="w-16 h-16 rounded-xl object-cover border border-slate-200 dark:border-slate-800 shadow-sm">
+                                        <img @click="previewPhoto = { url: selectedEmp.photo_url, name: selectedEmp.name, meta: (selectedEmp.unit_name || '-') + (selectedEmp.position ? ' • ' + selectedEmp.position : '') }" :src="selectedEmp.photo_url" title="Klik untuk perbesar foto" class="w-16 h-16 rounded-xl object-cover border border-slate-200 dark:border-slate-800 shadow-sm cursor-pointer hover:ring-2 hover:ring-indigo-500 transition-all">
                                     </template>
                                     <template x-if="!selectedEmp || !selectedEmp.photo_url">
                                         <div class="w-16 h-16 rounded-xl bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 font-bold flex items-center justify-center text-2xl uppercase border border-slate-200 dark:border-slate-800 shadow-sm">
