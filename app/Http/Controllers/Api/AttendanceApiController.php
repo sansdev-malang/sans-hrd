@@ -58,7 +58,10 @@ class AttendanceApiController extends Controller
                 return str_contains($eUnit, strtolower($unitId)) || (string)($e['unit_id'] ?? '') === (string)$unitId;
             });
         }
-        $employeesCollection = $rawEmployees->values();
+        $employeesCollection = \App\Support\AttendanceEmployeeHelper::filterAndAnnotateForPeriod(
+            $rawEmployees->values(),
+            $startDate->format('Y-m-d')
+        );
 
         $holidays = \App\Models\Holiday::all();
         $holidayAdjustments = \App\Models\HolidayAdjustment::all();
@@ -190,6 +193,10 @@ class AttendanceApiController extends Controller
             
             while ($currentDate <= $lastDay) {
                 $dateStr = $currentDate->format('Y-m-d');
+                if (!empty($emp['_mutated_out_date']) && $dateStr >= $emp['_mutated_out_date']) {
+                    $currentDate->addDay();
+                    continue;
+                }
                 $dayOfWeek = $currentDate->dayOfWeek; // 0 (Sun) to 6 (Sat)
 
                 // Reset daily calculation variables
@@ -659,6 +666,10 @@ class AttendanceApiController extends Controller
             });
         }
         $employeesCollection = \App\Support\AttendanceEmployeeHelper::prepareCollection($employeesCollection, $unitId);
+        $employeesCollection = \App\Support\AttendanceEmployeeHelper::filterAndAnnotateForPeriod(
+            $employeesCollection,
+            $startDate->format('Y-m-d')
+        );
 
         // 4. Pre-fetch related data
         $uids = $employeesCollection->pluck('effective_uid')->filter()->toArray();
@@ -785,6 +796,10 @@ class AttendanceApiController extends Controller
             $currentDate = $startDate->copy();
             while ($currentDate <= $endDate) {
                 $dateStr = $currentDate->format('Y-m-d');
+                if (!empty($emp['_mutated_out_date']) && $dateStr >= $emp['_mutated_out_date']) {
+                    $currentDate->addDay();
+                    continue;
+                }
                 $dayOfWeek = $currentDate->dayOfWeek; // 0 (Sun) - 6 (Sat)
 
                 $shiftStartTime = null;
@@ -1935,6 +1950,7 @@ class AttendanceApiController extends Controller
         $employees = [];
 
         $preparedDaily = \App\Support\AttendanceEmployeeHelper::prepareCollection(collect($rawEmployees), $unit);
+        $preparedDaily = \App\Support\AttendanceEmployeeHelper::filterAndAnnotateForPeriod($preparedDaily, $date);
         $employees = [];
         foreach ($preparedDaily as $emp) {
             $empUnit = strtolower($emp['unit_name'] ?? '');

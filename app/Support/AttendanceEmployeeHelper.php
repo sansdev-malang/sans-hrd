@@ -111,6 +111,57 @@ class AttendanceEmployeeHelper
     }
 
     /**
+     * Map mutated-out origin records ("{from_school_unit_id}_{from_employee_id}") to TMT mutation_date ("Y-m-d").
+     */
+    public static function resolveMutationOutCutoffs(): array
+    {
+        $map = [];
+        foreach (EmployeeMutation::orderBy('mutation_date')->get(['from_school_unit_id', 'from_employee_id', 'mutation_date']) as $m) {
+            $key = $m->from_school_unit_id . '_' . $m->from_employee_id;
+            $dateStr = $m->mutation_date instanceof Carbon
+                ? $m->mutation_date->copy()->timezone(config('app.timezone', 'Asia/Jakarta'))->format('Y-m-d')
+                : substr((string) $m->mutation_date, 0, 10);
+            if (! isset($map[$key]) || $dateStr < $map[$key]) {
+                $map[$key] = $dateStr;
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * Exclude mutated-out origin employees from periods starting on/after their TMT mutation_date,
+     * exclude regular Inactive employees, and annotate transition-period records with "_mutated_out_date"
+     * so days >= TMT are left empty on the origin unit.
+     */
+    public static function filterAndAnnotateForPeriod(Collection $employees, string $periodStartDate): Collection
+    {
+        $mutatedOutCutoffs = self::resolveMutationOutCutoffs();
+
+        return $employees->map(function ($emp) use ($mutatedOutCutoffs, $periodStartDate) {
+            $unitId = (int) ($emp['unit_id'] ?? 0);
+            $empId = (int) ($emp['id'] ?? 0);
+            $key = $unitId . '_' . $empId;
+
+            if ($unitId && $empId && isset($mutatedOutCutoffs[$key])) {
+                $tmtDate = $mutatedOutCutoffs[$key];
+                if ($periodStartDate >= $tmtDate) {
+                    return null;
+                }
+                $emp['_mutated_out_date'] = $tmtDate;
+                return $emp;
+            }
+
+            $status = strtolower(trim((string) ($emp['status'] ?? '')));
+            if (in_array($status, ['inactive', 'nonaktif', '0', 'false'], true)) {
+                return null;
+            }
+
+            return $emp;
+        })->filter()->values();
+    }
+
+    /**
      * Query all AttendanceLogs matching candidate ZKTeco UIDs OR App (school_unit_id, employee_id), including mutation ancestors.
      */
     public static function queryLogsForEmployees(Collection $employees, string $startDatetime, string $endDatetime): Collection
