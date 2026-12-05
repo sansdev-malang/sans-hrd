@@ -38,6 +38,7 @@ Route::middleware(['auth', 'role:hrd'])->group(function () {
     Route::get('employees/create', [\App\Http\Controllers\EmployeeController::class, 'create'])->name('employees.create');
     Route::get('employees/generate-uid/{unitId}', [\App\Http\Controllers\EmployeeController::class, 'generateUid'])->name('employees.generate-uid');
     Route::post('employees', [\App\Http\Controllers\EmployeeController::class, 'store'])->name('employees.store');
+    Route::post('employees/{unitId}/{id}/create-account', [\App\Http\Controllers\EmployeeController::class, 'createCentralAccount'])->name('employees.create-account');
     Route::post('employees/{unitId}/{id}/mutate', [\App\Http\Controllers\EmployeeController::class, 'mutate'])->name('employees.mutate');
     Route::get('employees/{unitId}/{id}/edit', [\App\Http\Controllers\EmployeeController::class, 'edit'])->name('employees.edit');
     Route::put('employees/{unitId}/{id}', [\App\Http\Controllers\EmployeeController::class, 'update'])->name('employees.update');

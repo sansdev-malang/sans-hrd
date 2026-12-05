@@ -19,6 +19,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -142,9 +143,26 @@ class EmployeeController extends Controller
         }
         
         $page = $request->query('page', 1);
-        
+
+        $allUsers = User::get(['id', 'email', 'role', 'central_employee_id']);
+        $usersByCentralId = $allUsers->whereNotNull('central_employee_id')->keyBy('central_employee_id');
+        $usersByEmail = $allUsers->keyBy(fn ($u) => strtolower((string) $u->email));
+
+        $pageItems = $employeesCollection->forPage($page, $perPage)->values()->map(function ($emp) use ($usersByCentralId, $usersByEmail) {
+            if (!empty($emp['is_central'])) {
+                $acc = $usersByCentralId->get((int) ($emp['id'] ?? 0));
+                if (!$acc && !empty($emp['email'])) {
+                    $acc = $usersByEmail->get(strtolower((string) $emp['email']));
+                }
+                $emp['has_account'] = (bool) $acc;
+                $emp['account_email'] = $acc?->email;
+                $emp['account_role'] = $acc?->role;
+            }
+            return $emp;
+        });
+
         $paginatedEmployees = new \Illuminate\Pagination\LengthAwarePaginator(
-            $employeesCollection->forPage($page, $perPage)->values(),
+            $pageItems,
             $total,
             $perPage,
             $page,
@@ -1290,6 +1308,111 @@ class EmployeeController extends Controller
         return redirect()->back()->with('success', 'Berkas ijazah PDF berhasil dihapus.');
     }
 
+    /**
+     * Role non-super_admin yang boleh dibuatkan akun langsung dari data pegawai Yayasan.
+     */
+    protected const CENTRAL_ACCOUNT_ROLES = ['pimpinan', 'manajemen', 'kepala_sekolah', 'waka', 'hrd'];
+
+    /**
+     * Buat akun login HRD langsung untuk pegawai unit Yayasan yang belum memiliki akun.
+     */
+    public function createCentralAccount(Request $request, $unitId, $id)
+    {
+        $unit = SchoolUnit::findOrFail($unitId);
+        if ($unit->isExternal()) {
+            abort(404);
+        }
+
+        $central = CentralEmployee::where('school_unit_id', $unit->id)->findOrFail($id);
+
+        if ($existingUser = $this->findCentralEmployeeAccount($central)) {
+            return redirect()->back()->with('error', "Pegawai {$central->full_name} sudah memiliki akun login ({$existingUser->email}).");
+        }
+
+        $validated = $request->validate([
+            'email' => 'required|email|max:255|unique:users,email',
+            'role' => 'required|in:' . implode(',', self::CENTRAL_ACCOUNT_ROLES),
+            'password' => 'required|string|min:8',
+        ], [
+            'email.required' => 'Email akun wajib diisi.',
+            'email.email' => 'Format email akun tidak valid.',
+            'email.unique' => 'Email tersebut sudah terdaftar pada akun lain.',
+            'role.required' => 'Hak akses (role) wajib dipilih.',
+            'role.in' => 'Hak akses (role) tidak valid.',
+            'password.required' => 'Password akun wajib diisi.',
+            'password.min' => 'Password akun minimal 8 karakter.',
+        ]);
+
+        $user = $this->provisionCentralEmployeeAccount(
+            $central,
+            $validated['email'],
+            $validated['password'],
+            $validated['role']
+        );
+
+        $this->forgetEmployeeCaches();
+
+        return redirect()->back()
+            ->with('success', "Akun login ({$user->email}) berhasil dibuat untuk {$central->full_name}.");
+    }
+
+    protected function findCentralEmployeeAccount(CentralEmployee $central): ?User
+    {
+        $byId = User::where('central_employee_id', $central->id)->first();
+        if ($byId) {
+            return $byId;
+        }
+
+        if (!empty($central->email)) {
+            return User::whereRaw('LOWER(email) = ?', [strtolower($central->email)])->first();
+        }
+
+        return null;
+    }
+
+    protected function validateOptionalCentralAccount(Request $request, ?string $fallbackEmail = null): ?array
+    {
+        if (!$request->boolean('create_account')) {
+            return null;
+        }
+
+        $email = trim((string) ($request->input('account_email') ?: $fallbackEmail ?: ''));
+        $request->merge(['account_email' => $email]);
+
+        return $request->validate([
+            'account_email' => 'required|email|max:255|unique:users,email',
+            'account_role' => 'required|in:' . implode(',', self::CENTRAL_ACCOUNT_ROLES),
+            'account_password' => 'required|string|min:8',
+        ], [
+            'account_email.required' => 'Email akun login wajib diisi saat membuat akun.',
+            'account_email.email' => 'Format email akun login tidak valid.',
+            'account_email.unique' => 'Email akun login sudah digunakan oleh akun lain.',
+            'account_role.required' => 'Hak akses (role) akun wajib dipilih.',
+            'account_role.in' => 'Hak akses (role) akun tidak valid.',
+            'account_password.required' => 'Password akun login wajib diisi.',
+            'account_password.min' => 'Password akun login minimal 8 karakter.',
+        ]);
+    }
+
+    protected function provisionCentralEmployeeAccount(CentralEmployee $central, string $email, string $password, string $role): User
+    {
+        $user = User::create([
+            'name' => $central->full_name ?: $central->name,
+            'email' => $email,
+            'password' => Hash::make($password),
+            'role' => $role,
+            'central_employee_id' => $central->id,
+            'linked_school_unit_id' => $central->isLinkedUnitEmployee() ? $central->linked_school_unit_id : null,
+            'linked_employee_id' => $central->isLinkedUnitEmployee() ? $central->linked_employee_id : null,
+        ]);
+
+        if (empty($central->email)) {
+            $central->update(['email' => $email]);
+        }
+
+        return $user;
+    }
+
     protected function storeInternalEmployee(Request $request, SchoolUnit $unit)
     {
         if ($request->input('pimpinan_mode') === 'linked') {
@@ -1327,12 +1450,14 @@ class EmployeeController extends Controller
                 return redirect()->back()->withInput()->withErrors(['linked_employee_id' => 'Data pegawai tidak ditemukan di unit asal.']);
             }
 
+            $accountData = $this->validateOptionalCentralAccount($request, $sourceEmp['email'] ?? null);
+
             $payload = [
                 'school_unit_id' => $unit->id,
                 'linked_school_unit_id' => $sourceUnit->id,
                 'linked_employee_id' => (int) $validated['linked_employee_id'],
                 'name' => $sourceEmp['raw_name'] ?? $sourceEmp['name'],
-                'email' => $sourceEmp['email'] ?? null,
+                'email' => $sourceEmp['email'] ?? ($accountData['account_email'] ?? null),
                 'employee_type_code' => $sourceEmp['employee_type']['code'] ?? 'management',
                 'gender' => $sourceEmp['gender'] ?? 'Male',
                 'position' => ($validated['position'] ?? null) ?: ($sourceEmp['position'] ?? null),
@@ -1342,32 +1467,55 @@ class EmployeeController extends Controller
                 'status' => $validated['status'] ?? ($sourceEmp['status'] ?? 'Active'),
             ];
 
-            if ($existing) {
-                $existing->restore();
-                $existing->update($payload);
-            } else {
-                // getUnitEmployees() di atas dapat memicu auto-sync Pimpinan saat cache kosong; hindari duplikasi baris.
-                $autoSynced = CentralEmployee::withTrashed()
-                    ->where('school_unit_id', $unit->id)
-                    ->where('linked_school_unit_id', $sourceUnit->id)
-                    ->where('linked_employee_id', $validated['linked_employee_id'])
-                    ->first();
-
-                if ($autoSynced) {
-                    $autoSynced->restore();
-                    $autoSynced->update($payload);
+            $createdUser = null;
+            DB::transaction(function () use ($existing, $unit, $sourceUnit, $validated, $payload, $accountData, &$createdUser) {
+                if ($existing) {
+                    $existing->restore();
+                    $existing->update($payload);
+                    $central = $existing->fresh();
                 } else {
-                    CentralEmployee::create($payload);
+                    // getUnitEmployees() di atas dapat memicu auto-sync Pimpinan saat cache kosong; hindari duplikasi baris.
+                    $autoSynced = CentralEmployee::withTrashed()
+                        ->where('school_unit_id', $unit->id)
+                        ->where('linked_school_unit_id', $sourceUnit->id)
+                        ->where('linked_employee_id', $validated['linked_employee_id'])
+                        ->first();
+
+                    if ($autoSynced) {
+                        $autoSynced->restore();
+                        $autoSynced->update($payload);
+                        $central = $autoSynced->fresh();
+                    } else {
+                        $central = CentralEmployee::create($payload);
+                    }
                 }
-            }
+
+                if ($accountData && !$this->findCentralEmployeeAccount($central)) {
+                    $createdUser = $this->provisionCentralEmployeeAccount(
+                        $central,
+                        $accountData['account_email'],
+                        $accountData['account_password'],
+                        $accountData['account_role']
+                    );
+                }
+            });
 
             $this->forgetEmployeeCaches();
 
-            return redirect()->route('employees.index')
-                ->with('success', "Pegawai {$sourceEmp['name']} berhasil ditautkan ke unit {$unit->name} (tanpa data ganda).");
+            $msg = "Pegawai {$sourceEmp['name']} berhasil ditautkan ke unit {$unit->name} (tanpa data ganda).";
+            if ($createdUser) {
+                $msg .= " Akun login ({$createdUser->email}) juga berhasil dibuat.";
+            }
+
+            return redirect()->route('employees.index')->with('success', $msg);
         }
 
         $validated = $this->validateCentralBiodata($request);
+        $accountData = $this->validateOptionalCentralAccount($request, $validated['email'] ?? null);
+        if ($accountData && empty($validated['email'])) {
+            $validated['email'] = $accountData['account_email'];
+        }
+
         if ($request->hasFile('photo')) {
             $validated['photo'] = $request->file('photo')->store('central-employees/photos', 'public');
         }
@@ -1378,7 +1526,20 @@ class EmployeeController extends Controller
             default => 'Male',
         };
 
-        $central = CentralEmployee::create($validated);
+        $central = null;
+        $createdUser = null;
+        DB::transaction(function () use ($validated, $accountData, &$central, &$createdUser) {
+            $central = CentralEmployee::create($validated);
+            if ($accountData) {
+                $createdUser = $this->provisionCentralEmployeeAccount(
+                    $central,
+                    $accountData['account_email'],
+                    $accountData['account_password'],
+                    $accountData['account_role']
+                );
+            }
+        });
+
         $this->forgetEmployeeCaches();
         $this->syncZktecoDevices(
             $validated['zkteco_uid'] ?? null,
@@ -1386,8 +1547,12 @@ class EmployeeController extends Controller
             $request->input('zkteco_device_ids', [])
         );
 
-        return redirect()->route('employees.index')
-            ->with('success', "Pegawai pusat {$central->full_name} berhasil ditambahkan ke unit {$unit->name}.");
+        $msg = "Pegawai pusat {$central->full_name} berhasil ditambahkan ke unit {$unit->name}.";
+        if ($createdUser) {
+            $msg .= " Akun login ({$createdUser->email}) siap digunakan.";
+        }
+
+        return redirect()->route('employees.index')->with('success', $msg);
     }
 
     protected function updateInternalEmployee(Request $request, SchoolUnit $unit, int $id)

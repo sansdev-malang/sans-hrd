@@ -1,5 +1,5 @@
 <x-admin-layout>
-    <div class="p-3.5 sm:p-5 lg:p-6 space-y-3.5 sm:space-y-5 lg:space-y-6 text-left" x-data="{ previewPhoto: null, showEmpDetailModal: false, showImportModal: false, showCreateModal: {{ $errors->any() && !old('_edit_id') && !old('_mutate_emp_data') && !$errors->has('mutate_error') ? 'true' : 'false' }}, showEditModal: {{ $errors->any() && old('_edit_id') ? 'true' : 'false' }}, showDeleteModal: false, showMutateModal: {{ ($errors->has('mutate_error') || ($errors->any() && old('_mutate_emp_data'))) ? 'true' : 'false' }}, selectedEmp: {{ old('_edit_emp_data') ? json_encode(array_merge(json_decode(old('_edit_emp_data'), true) ?? [], request()->old(), ['raw_name' => old('name', json_decode(old('_edit_emp_data'), true)['raw_name'] ?? '')])) : (old('_mutate_emp_data') ? old('_mutate_emp_data') : 'null') }} }">
+    <div class="p-3.5 sm:p-5 lg:p-6 space-y-3.5 sm:space-y-5 lg:space-y-6 text-left" x-data="{ previewPhoto: null, showEmpDetailModal: false, showImportModal: false, showCreateModal: {{ $errors->any() && !old('_edit_id') && !old('_mutate_emp_data') && !$errors->has('mutate_error') && !old('_create_account_emp') ? 'true' : 'false' }}, showEditModal: {{ $errors->any() && old('_edit_id') ? 'true' : 'false' }}, showDeleteModal: false, showMutateModal: {{ ($errors->has('mutate_error') || ($errors->any() && old('_mutate_emp_data'))) ? 'true' : 'false' }}, showCreateAccountModal: {{ $errors->any() && old('_create_account_emp') ? 'true' : 'false' }}, accountEmp: {!! old('_create_account_emp') ? old('_create_account_emp') : 'null' !!}, accountEmailInput: '{{ old("email") }}', accountRoleInput: '{{ old("role", "manajemen") }}', openCreateAccount(emp) { this.accountEmp = emp; this.accountEmailInput = (emp && emp.email) ? emp.email : ''; const code = emp && (emp.employee_type_code || (emp.employee_type ? emp.employee_type.code : '')); this.accountRoleInput = code === 'pimpinan' ? 'pimpinan' : 'manajemen'; this.showEmpDetailModal = false; this.showCreateAccountModal = true; }, selectedEmp: {{ old('_edit_emp_data') ? json_encode(array_merge(json_decode(old('_edit_emp_data'), true) ?? [], request()->old(), ['raw_name' => old('name', json_decode(old('_edit_emp_data'), true)['raw_name'] ?? '')])) : (old('_mutate_emp_data') ? old('_mutate_emp_data') : 'null') }} }">
         <div id="employee-table-container" class="w-full space-y-3.5 sm:space-y-5 lg:space-y-6">
 
         <!-- HEADER -->
@@ -382,6 +382,13 @@
                                                 @if(!empty($emp['is_linked_unit_employee']) && !empty($emp['linked_unit_name']))
                                                     <span class="ml-1 px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 font-semibold text-[9px]">Tautan {{ $emp['linked_unit_name'] }}</span>
                                                 @endif
+                                                @if(!empty($emp['is_central']))
+                                                    @if(!empty($emp['has_account']))
+                                                        <span class="ml-1 px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 font-semibold text-[9px]" title="Sudah punya akun login: {{ $emp['account_email'] ?? '' }}">Akun Aktif</span>
+                                                    @else
+                                                        <span class="ml-1 px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 font-semibold text-[9px]">Belum Ada Akun</span>
+                                                    @endif
+                                                @endif
                                             </div>
                                         </div>
                                     </div>
@@ -435,6 +442,12 @@
                                 </td>
                                 <td class="px-3 md:px-6 py-3 md:py-4 text-right">
                                     <div class="flex gap-2 justify-end">
+                                        @if(!empty($emp['is_central']) && empty($emp['has_account']))
+                                            <button type="button" @click='openCreateAccount(@json($emp))' class="h-8 px-2.5 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold rounded-lg border border-emerald-200/70 dark:border-emerald-800/50 transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap" title="Buatkan akun login HRD untuk pegawai Yayasan">
+                                                <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+                                                Buat Akun
+                                            </button>
+                                        @endif
                                         @if(empty($emp['is_central']) && empty($emp['is_linked_unit_employee']) && !in_array($s, ['inactive', 'nonaktif', '0', 'false']))
                                             <button type="button" @click='selectedEmp = @json($emp); showMutateModal = true; if(window.initMutateModal) window.initMutateModal(selectedEmp);' class="h-8 px-2.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 text-xs font-semibold rounded-lg border border-indigo-200/70 dark:border-indigo-800/50 transition-all cursor-pointer flex items-center gap-1" title="Mutasi pegawai ke unit lain">
                                                 <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i>
@@ -819,7 +832,21 @@
                     </div>
 
                     <!-- Footer -->
-                    <div class="bg-slate-50 dark:bg-slate-900/50 px-6 py-4 flex items-center justify-end border-t border-slate-200 dark:border-slate-800">
+                    <div class="bg-slate-50 dark:bg-slate-900/50 px-6 py-4 flex items-center justify-between gap-3 border-t border-slate-200 dark:border-slate-800">
+                        <div>
+                            <template x-if="selectedEmp && selectedEmp.is_central && selectedEmp.has_account">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
+                                    Akun Login: <span class="font-mono" x-text="selectedEmp.account_email"></span>
+                                    <span class="uppercase text-[10px] opacity-80" x-text="'(' + (selectedEmp.account_role || '-') + ')'"></span>
+                                </span>
+                            </template>
+                            <template x-if="selectedEmp && selectedEmp.is_central && !selectedEmp.has_account">
+                                <button type="button" @click="openCreateAccount(selectedEmp)" class="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer">
+                                    <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+                                    <span>Buatkan Akun Login</span>
+                                </button>
+                            </template>
+                        </div>
                         <button type="button" @click="showEmpDetailModal = false" class="h-9 px-4 inline-flex items-center justify-center rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold shadow-sm hover:bg-slate-800 dark:hover:bg-slate-200 transition-colors cursor-pointer">
                             Tutup
                         </button>
@@ -827,6 +854,58 @@
                 </div>
             </div>
         </div>
+
+        <!-- MODAL BUAT AKUN LOGIN PEGAWAI YAYASAN -->
+        <template x-teleport="body">
+            <div x-show="showCreateAccountModal" x-cloak class="fixed inset-0 z-[105] overflow-y-auto" role="dialog" aria-modal="true">
+                <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs" @click="showCreateAccountModal = false"></div>
+                <div class="flex min-h-full items-center justify-center p-4">
+                    <div @click.outside="showCreateAccountModal = false" class="relative w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl overflow-hidden text-left text-xs">
+                        <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex items-center justify-between">
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50">Buat Akun Login Yayasan</h3>
+                                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5" x-text="accountEmp ? (accountEmp.name + ' (' + (accountEmp.unit_name || 'YAYASAN') + ')') : ''"></p>
+                            </div>
+                            <button type="button" @click="showCreateAccountModal = false" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 flex items-center justify-center cursor-pointer">
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                            </button>
+                        </div>
+                        <form method="POST" :action="accountEmp ? ('/employees/' + accountEmp.unit_id + '/' + accountEmp.id + '/create-account') : ''" class="p-5 space-y-4">
+                            @csrf
+                            <input type="hidden" name="_create_account_emp" :value="accountEmp ? JSON.stringify(accountEmp) : ''">
+                            <div class="space-y-1.5">
+                                <label class="block font-bold text-slate-700 dark:text-slate-300">Email Login <span class="text-rose-500">*</span></label>
+                                <input type="email" name="email" x-model="accountEmailInput" required placeholder="nama@sans.dev"
+                                       class="w-full h-9 px-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100">
+                                @error('email')<span class="text-[10px] text-rose-500 font-medium block">{{ $message }}</span>@enderror
+                            </div>
+                            <div class="space-y-1.5">
+                                <label class="block font-bold text-slate-700 dark:text-slate-300">Hak Akses (Role) <span class="text-rose-500">*</span></label>
+                                <select name="role" x-model="accountRoleInput" required class="w-full h-9 px-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100">
+                                    <option value="manajemen">Manajemen Yayasan</option>
+                                    <option value="pimpinan">Pimpinan Yayasan (Auto-Approve Cuti)</option>
+                                    <option value="kepala_sekolah">Kepala Sekolah</option>
+                                    <option value="waka">Wakil Kepala Sekolah</option>
+                                    <option value="hrd">Staf HRD</option>
+                                </select>
+                                @error('role')<span class="text-[10px] text-rose-500 font-medium block">{{ $message }}</span>@enderror
+                            </div>
+                            <div class="space-y-1.5">
+                                <label class="block font-bold text-slate-700 dark:text-slate-300">Password Login <span class="text-rose-500">*</span></label>
+                                <input type="password" name="password" minlength="8" required placeholder="Minimal 8 karakter..."
+                                       class="w-full h-9 px-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100">
+                                @error('password')<span class="text-[10px] text-rose-500 font-medium block">{{ $message }}</span>@enderror
+                            </div>
+                            <p class="text-[10px] text-slate-400">Pegawai dapat langsung login ke SAANS HRD menggunakan email dan password ini.</p>
+                            <div class="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
+                                <button type="button" @click="showCreateAccountModal = false" class="h-9 px-4 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-semibold cursor-pointer">Batal</button>
+                                <button type="submit" class="h-9 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer">Buat Akun Sekarang</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </template>
 
         <!-- ===== MODAL TAMBAH PEGAWAI ===== -->
         <div x-show="showCreateModal" 
@@ -951,6 +1030,40 @@
                                             <div class="col-span-full">
                                                 <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase mb-1">Catatan</label>
                                                 <input type="text" name="notes" value="{{ old('notes') }}" placeholder="Catatan penautan pimpinan unit" class="w-full h-9 px-3 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
+                                            </div>
+                                        </div>
+
+                                        <!-- Pembuatan Akun Login Langsung untuk Pegawai Yayasan -->
+                                        <div id="pimpinan-account-box" class="pt-3 border-t border-indigo-200/70 dark:border-indigo-800/70 space-y-2.5">
+                                            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                                                <input type="checkbox" name="create_account" id="modal_create_account_cb" value="1" {{ old('create_account') ? 'checked' : '' }}
+                                                       class="rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500">
+                                                <span class="font-bold text-slate-800 dark:text-slate-100 text-xs">Sekaligus buatkan akun login HRD</span>
+                                            </label>
+                                            <div id="pimpinan-account-fields" class="{{ old('create_account') ? '' : 'hidden' }} grid grid-cols-1 md:grid-cols-3 gap-3 bg-white dark:bg-slate-900 p-3 rounded-lg border border-indigo-100 dark:border-indigo-900">
+                                                <div>
+                                                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase mb-1">Email Akun Login <span class="text-rose-500">*</span></label>
+                                                    <input type="email" name="account_email" id="modal_account_email" value="{{ old('account_email') }}" placeholder="nama@sans.dev"
+                                                           class="w-full h-9 px-3 text-xs bg-white dark:bg-slate-900 border @error('account_email') border-rose-500 @else border-slate-200 dark:border-slate-800 @enderror rounded-lg">
+                                                    @error('account_email')<span class="text-[10px] text-rose-500 font-medium block mt-0.5">{{ $message }}</span>@enderror
+                                                </div>
+                                                <div>
+                                                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase mb-1">Hak Akses (Role) <span class="text-rose-500">*</span></label>
+                                                    <select name="account_role" id="modal_account_role" class="w-full h-9 px-3 text-xs bg-white dark:bg-slate-900 border @error('account_role') border-rose-500 @else border-slate-200 dark:border-slate-800 @enderror rounded-lg">
+                                                        <option value="manajemen" {{ old('account_role', 'manajemen') === 'manajemen' ? 'selected' : '' }}>Manajemen Yayasan</option>
+                                                        <option value="pimpinan" {{ old('account_role') === 'pimpinan' ? 'selected' : '' }}>Pimpinan Yayasan</option>
+                                                        <option value="kepala_sekolah" {{ old('account_role') === 'kepala_sekolah' ? 'selected' : '' }}>Kepala Sekolah</option>
+                                                        <option value="waka" {{ old('account_role') === 'waka' ? 'selected' : '' }}>Wakil Kepala Sekolah</option>
+                                                        <option value="hrd" {{ old('account_role') === 'hrd' ? 'selected' : '' }}>Staf HRD</option>
+                                                    </select>
+                                                    @error('account_role')<span class="text-[10px] text-rose-500 font-medium block mt-0.5">{{ $message }}</span>@enderror
+                                                </div>
+                                                <div>
+                                                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase mb-1">Password Login <span class="text-rose-500">*</span></label>
+                                                    <input type="password" name="account_password" id="modal_account_password" minlength="8" placeholder="Min. 8 karakter"
+                                                           class="w-full h-9 px-3 text-xs bg-white dark:bg-slate-900 border @error('account_password') border-rose-500 @else border-slate-200 dark:border-slate-800 @enderror rounded-lg">
+                                                    @error('account_password')<span class="text-[10px] text-rose-500 font-medium block mt-0.5">{{ $message }}</span>@enderror
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
@@ -1933,6 +2046,7 @@
                             ->map(fn($items) => $items->map(fn($e) => [
                                 'id' => $e['id'],
                                 'name' => $e['name'],
+                                'email' => $e['email'] ?? '',
                                 'position' => $e['position'] ?? ($e['employee_type']['name'] ?? ''),
                             ])->values())
                             ->all()
@@ -1943,6 +2057,33 @@
                     const linkedUnitSel = document.getElementById('modal_linked_school_unit_id');
                     const linkedEmpSel = document.getElementById('modal_linked_employee_id');
                     const modeRadios = document.querySelectorAll('input[name="pimpinan_mode"]');
+                    const createAccountCb = document.getElementById('modal_create_account_cb');
+                    const accountFieldsBox = document.getElementById('pimpinan-account-fields');
+                    const accountEmailEl = document.getElementById('modal_account_email');
+                    const accountRoleEl = document.getElementById('modal_account_role');
+                    const accountPassEl = document.getElementById('modal_account_password');
+                    const biodataEmailEl = document.querySelector('#create-employee-form input[name="email"]');
+                    const empTypeSel = document.getElementById('modal_employee_type_code');
+
+                    function toggleCreateAccountFields() {
+                        if (!createAccountCb || !accountFieldsBox) return;
+                        const active = createAccountCb.checked && modeWrapper && !modeWrapper.classList.contains('hidden');
+                        accountFieldsBox.classList.toggle('hidden', !createAccountCb.checked);
+                        [accountEmailEl, accountRoleEl, accountPassEl].forEach(el => {
+                            if (!el) return;
+                            el.disabled = !active;
+                            if (el !== accountRoleEl) el.required = active;
+                        });
+                        if (active && accountEmailEl && !accountEmailEl.value) {
+                            const activeRadio = document.querySelector('input[name="pimpinan_mode"]:checked');
+                            if (activeRadio && activeRadio.value === 'linked' && linkedEmpSel) {
+                                const opt = linkedEmpSel.options[linkedEmpSel.selectedIndex];
+                                if (opt && opt.dataset.email) accountEmailEl.value = opt.dataset.email;
+                            } else if (biodataEmailEl && biodataEmailEl.value) {
+                                accountEmailEl.value = biodataEmailEl.value;
+                            }
+                        }
+                    }
 
                     function setSectionDisabled(container, disabled) {
                         if (!container) return;
@@ -1973,6 +2114,8 @@
                             biodataFields.classList.toggle('hidden', isLinked);
                             setSectionDisabled(biodataFields, isLinked);
                         }
+                        if (createAccountCb) createAccountCb.disabled = !isInternal;
+                        toggleCreateAccountFields();
                     }
 
                     function populateLinkedEmployees(sourceUnitId, oldEmpId = null) {
@@ -1986,9 +2129,28 @@
                         list.forEach(emp => {
                             const o = document.createElement('option');
                             o.value = emp.id;
+                            o.dataset.email = emp.email || '';
                             o.textContent = emp.position ? `${emp.name} (${emp.position})` : emp.name;
                             if (oldEmpId && String(oldEmpId) === String(emp.id)) o.selected = true;
                             linkedEmpSel.appendChild(o);
+                        });
+                    }
+
+                    if (createAccountCb) {
+                        createAccountCb.addEventListener('change', toggleCreateAccountFields);
+                    }
+                    if (empTypeSel && accountRoleEl) {
+                        empTypeSel.addEventListener('change', () => {
+                            if (empTypeSel.value === 'pimpinan') accountRoleEl.value = 'pimpinan';
+                            else if (empTypeSel.value === 'management') accountRoleEl.value = 'manajemen';
+                        });
+                    }
+                    if (linkedEmpSel && accountEmailEl) {
+                        linkedEmpSel.addEventListener('change', () => {
+                            const opt = linkedEmpSel.options[linkedEmpSel.selectedIndex];
+                            if (createAccountCb?.checked && opt?.dataset?.email) {
+                                accountEmailEl.value = opt.dataset.email;
+                            }
                         });
                     }
 

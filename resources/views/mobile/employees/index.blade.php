@@ -11,6 +11,10 @@
         previewPhoto: null,
         showMutateSheet: false,
         showExportSheet: false,
+        showAccountSheet: {{ $errors->any() && old('_create_account_emp') ? 'true' : 'false' }},
+        accountEmp: {!! old('_create_account_emp') ? old('_create_account_emp') : 'null' !!},
+        accountEmailInput: '{{ old("email") }}',
+        accountRoleInput: '{{ old("role", "manajemen") }}',
         selectedEmp: null,
         openDetail(emp) {
             this.detailEmp = emp;
@@ -18,6 +22,14 @@
         openPhotoPreview(url, name = 'Pegawai', meta = '') {
             if (!url) return;
             this.previewPhoto = { url, name, meta };
+        },
+        openAccountSheet(emp) {
+            this.accountEmp = emp;
+            this.accountEmailInput = (emp && emp.email) ? emp.email : '';
+            const code = emp && (emp.employee_type_code || (emp.employee_type ? emp.employee_type.code : ''));
+            this.accountRoleInput = code === 'pimpinan' ? 'pimpinan' : 'manajemen';
+            this.detailEmp = null;
+            this.showAccountSheet = true;
         },
         openMutate(emp) {
             this.selectedEmp = emp;
@@ -189,10 +201,15 @@
                                 <p class="text-[11px] text-slate-500 dark:text-zinc-400 truncate mt-0.5">
                                     {{ $emp['position'] ?? ($emp['subject_position'] ?? ($emp['employee_type']['name'] ?? '-')) }}
                                 </p>
-                                <div class="flex items-center gap-1.5 mt-1">
+                                <div class="flex items-center gap-1.5 mt-1 flex-wrap">
                                     <span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 text-[9px] font-extrabold uppercase">
                                         {{ $emp['unit_name'] ?? '-' }}
                                     </span>
+                                    @if(!empty($emp['is_central']))
+                                        <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold {{ !empty($emp['has_account']) ? 'bg-emerald-50 dark:bg-emerald-950/50 text-[#009846] dark:text-emerald-400' : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300' }}">
+                                            {{ !empty($emp['has_account']) ? 'Akun Aktif' : 'Belum Ada Akun' }}
+                                        </span>
+                                    @endif
                                     @if(!empty($emp['zkteco_uid']))
                                         <span class="text-[10px] font-mono text-slate-400">PIN {{ $emp['zkteco_uid'] }}</span>
                                     @endif
@@ -310,7 +327,21 @@
                     </div>
                 </template>
 
+                <template x-if="detailEmp && detailEmp.is_central && detailEmp.has_account">
+                    <div class="rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 p-3 text-xs flex items-center justify-between gap-2">
+                        <span class="font-bold text-[#009846] dark:text-emerald-400">Akun Login Aktif</span>
+                        <span class="font-mono text-[11px] text-slate-700 dark:text-zinc-200 truncate" x-text="detailEmp.account_email + ' (' + (detailEmp.account_role || '-') + ')'"></span>
+                    </div>
+                </template>
+
                 <div class="grid grid-cols-2 gap-2.5">
+                    <template x-if="detailEmp && detailEmp.is_central && !detailEmp.has_account">
+                        <button type="button" @click="openAccountSheet(detailEmp)"
+                                class="h-11 rounded-2xl bg-[#009846] text-white text-xs font-extrabold flex items-center justify-center gap-1.5">
+                            <i data-lucide="user-plus" class="w-4 h-4"></i>
+                            <span>Buat Akun</span>
+                        </button>
+                    </template>
                     <template x-if="detailEmp && !detailEmp.is_central && !detailEmp.is_linked_unit_employee">
                         <button type="button" @click="openMutate(detailEmp)"
                                 class="h-11 rounded-2xl bg-[#009846] text-white text-xs font-extrabold flex items-center justify-center gap-1.5">
@@ -324,6 +355,55 @@
                         <span>Edit Data</span>
                     </a>
                 </div>
+            </div>
+        </div>
+
+        <!-- BOTTOM SHEET: BUAT AKUN LOGIN YAYASAN -->
+        <div x-show="showAccountSheet" x-cloak class="fixed inset-0 z-[80] flex items-end justify-center">
+            <div @click="showAccountSheet = false" class="fixed inset-0 bg-slate-950/55 backdrop-blur-xs"></div>
+            <div class="relative w-full max-w-xl bg-white dark:bg-zinc-900 rounded-t-3xl p-5 pb-8 border-t border-slate-200 dark:border-zinc-800 shadow-2xl space-y-4">
+                <div class="w-10 h-1 rounded-full bg-slate-300 dark:bg-zinc-700 mx-auto"></div>
+                <div class="flex items-start justify-between">
+                    <div>
+                        <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Buat Akun Login Yayasan</h3>
+                        <p class="text-xs text-slate-500" x-text="accountEmp ? (accountEmp.name + ' • ' + (accountEmp.unit_name || 'YAYASAN')) : ''"></p>
+                    </div>
+                    <button type="button" @click="showAccountSheet = false" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-slate-500">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                    </button>
+                </div>
+
+                <form method="POST" :action="accountEmp ? ('/employees/' + accountEmp.unit_id + '/' + accountEmp.id + '/create-account') : ''" class="space-y-3 text-xs">
+                    @csrf
+                    <input type="hidden" name="_create_account_emp" :value="accountEmp ? JSON.stringify(accountEmp) : ''">
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Email Login *</label>
+                        <input type="email" name="email" x-model="accountEmailInput" required placeholder="nama@sans.dev"
+                               class="w-full h-11 px-3.5 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
+                        @error('email')<p class="text-[10px] text-rose-500 font-semibold mt-1">{{ $message }}</p>@enderror
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Hak Akses (Role) *</label>
+                        <select name="role" x-model="accountRoleInput" required
+                                class="w-full h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
+                            <option value="manajemen">Manajemen Yayasan</option>
+                            <option value="pimpinan">Pimpinan Yayasan</option>
+                            <option value="kepala_sekolah">Kepala Sekolah</option>
+                            <option value="waka">Wakil Kepala Sekolah</option>
+                            <option value="hrd">Staf HRD</option>
+                        </select>
+                        @error('role')<p class="text-[10px] text-rose-500 font-semibold mt-1">{{ $message }}</p>@enderror
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Password Login *</label>
+                        <input type="password" name="password" minlength="8" required placeholder="Minimal 8 karakter..."
+                               class="w-full h-11 px-3.5 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
+                        @error('password')<p class="text-[10px] text-rose-500 font-semibold mt-1">{{ $message }}</p>@enderror
+                    </div>
+                    <button type="submit" class="w-full h-12 rounded-2xl bg-[#009846] text-white font-extrabold text-sm shadow-lg shadow-[#009846]/25">
+                        Buat Akun Login
+                    </button>
+                </form>
             </div>
         </div>
 
