@@ -186,7 +186,9 @@
                                 x-text="(modalMode === 'edit' ? 'Edit ' : 'Unggah ') + (formCategory === 'diploma' ? ('Ijazah PDF' + (levelLocked ? ' (' + formLevelLabel + ')' : '')) : {{ json_encode($activeTab === 'sk' ? 'SK Pegawai (PDF)' : 'Dokumen Lainnya') }})"></h3>
                             <p class="text-xs text-slate-500" x-text="(selectedEmp.name || '') + ' • ' + (selectedEmp.unit_name || '')"></p>
                         </div>
-                        <button type="button" @click="showSheet = false" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+                        <button type="button" @click="showSheet = false" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-slate-600 dark:text-zinc-300" aria-label="Tutup">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                        </button>
                     </div>
                     <form method="POST" :action="modalMode === 'edit' && targetDocId ? '/employees/documents/' + targetDocId : '{{ route('employees.documents.store') }}'" enctype="multipart/form-data" class="space-y-3 text-xs">
                         @csrf

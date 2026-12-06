@@ -1,12 +1,5 @@
 <x-admin-layout>
     <div class="p-3.5 sm:p-5 lg:p-6 space-y-5 text-left">
-        @if(session('success'))
-            <div class="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-300 text-xs font-medium flex items-center gap-2">
-                <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
-                <span>{{ session('success') }}</span>
-            </div>
-        @endif
-
         @if($errors->any())
             <div class="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs space-y-1">
                 @foreach($errors->all() as $err)

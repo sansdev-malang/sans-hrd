@@ -41,16 +41,28 @@
             <div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-white/10"></div>
             <div class="absolute -bottom-10 -left-8 w-28 h-28 rounded-full bg-black/10"></div>
 
+            @php
+                $empPhotoUrl = $emp['photo_url'] ?? (!empty($emp['photo']) ? (str_starts_with((string) $emp['photo'], 'http') ? $emp['photo'] : asset('storage/' . ltrim((string) $emp['photo'], '/'))) : null);
+                $displayName = trim((string) preg_replace('/\s*,?\s*\bSans\.?$/i', '', (string) ($emp['name'] ?? $user->name))) ?: ($emp['raw_name'] ?? $user->name);
+                $initials = collect(preg_split('/\s+/', trim($displayName)))->filter()->take(2)->map(fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)))->implode('') ?: 'P';
+                $positionLabel = $emp['position'] ?? ($emp['employee_type']['name'] ?? 'Pimpinan');
+                $unitLabel = $context['target_unit']?->name ?? ($emp['unit_name'] ?? 'YAYASAN');
+            @endphp
+
             <div class="relative flex items-start justify-between gap-3">
-                <div class="min-w-0">
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-xs text-[10px] font-bold uppercase tracking-wider">
-                        <span class="w-1.5 h-1.5 rounded-full bg-[#9fe870]"></span>
-                        {{ $roleLabels[$user->role] ?? strtoupper($user->role) }}
-                    </span>
-                    <h2 class="text-base font-extrabold mt-2 truncate">{{ $emp['name'] ?? $user->name }}</h2>
-                    <p class="text-[11px] text-emerald-100/90 mt-0.5 truncate">
-                        {{ $emp['position'] ?? ($emp['employee_type']['name'] ?? 'Pimpinan') }} • {{ $context['target_unit']?->name ?? ($emp['unit_name'] ?? 'YAYASAN') }}
-                    </p>
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-12 h-12 rounded-2xl overflow-hidden bg-white/15 ring-2 ring-white/25 flex items-center justify-center shrink-0">
+                        @if($empPhotoUrl)
+                            <img src="{{ $empPhotoUrl }}" alt="{{ $displayName }}" class="w-full h-full object-cover">
+                        @else
+                            <span class="text-sm font-extrabold text-white tracking-wide">{{ $initials }}</span>
+                        @endif
+                    </div>
+                    <div class="min-w-0">
+                        <h2 class="text-base font-extrabold leading-tight truncate">{{ $displayName }}</h2>
+                        <p class="text-[11px] text-emerald-50/95 font-medium mt-0.5 truncate">{{ $positionLabel }}</p>
+                        <p class="text-[10px] text-emerald-100/90 font-semibold uppercase tracking-wide mt-0.5 truncate">{{ $unitLabel }}</p>
+                    </div>
                 </div>
                 <div class="text-right shrink-0">
                     <div class="text-xl font-extrabold font-mono tracking-tight" x-text="clock"></div>

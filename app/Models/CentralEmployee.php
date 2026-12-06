@@ -95,7 +95,10 @@ class CentralEmployee extends Model
     public function getFullNameAttribute(): string
     {
         $front = ! empty($this->front_title) ? trim($this->front_title) . ' ' : '';
-        $back = ! empty($this->back_title) ? ', ' . trim($this->back_title) : '';
+        $rawBack = trim((string) ($this->back_title ?? ''));
+        $back = ($rawBack !== '' && strcasecmp($rawBack, 'Sans.') !== 0 && strcasecmp($rawBack, 'Sans') !== 0)
+            ? ', ' . $rawBack
+            : '';
 
         return $front . $this->raw_name . $back;
     }

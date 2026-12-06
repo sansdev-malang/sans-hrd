@@ -86,13 +86,6 @@
             }
          }">
 
-        @if(session('success'))
-            <div class="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-300 text-xs font-medium flex items-center gap-2">
-                <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
-                <span>{{ session('success') }}</span>
-            </div>
-        @endif
-
         @if($errors->any())
             <div class="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-medium space-y-1">
                 @foreach($errors->all() as $err)
@@ -353,8 +346,8 @@
                                 <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100" x-text="(modalMode === 'edit' ? 'Edit ' : 'Unggah ') + (formCategory === 'diploma' ? ('Ijazah PDF' + (levelLocked ? ' (' + formLevelLabel + ')' : '')) : (formCategory === 'sk' ? 'SK Pegawai (PDF)' : 'Dokumen Lainnya'))"></h3>
                                 <p class="text-[11px] text-slate-500" x-text="targetEmpName + ' • ' + targetUnitName"></p>
                             </div>
-                            <button type="button" @click="showModal = false" class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 cursor-pointer">
-                                <i data-lucide="x" class="w-4 h-4"></i>
+                            <button type="button" @click="showModal = false" class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 cursor-pointer" aria-label="Tutup">
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
                             </button>
                         </div>
 

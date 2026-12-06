@@ -19,8 +19,15 @@
         <section class="rounded-3xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 overflow-hidden shadow-2xs">
             <div class="h-16 bg-gradient-to-r from-[#009846] to-teal-600"></div>
             <div class="px-5 pb-5 -mt-8">
-                <div class="w-16 h-16 rounded-2xl bg-white dark:bg-zinc-900 border-4 border-white dark:border-zinc-900 shadow-md flex items-center justify-center font-extrabold text-lg text-[#009846]">
-                    {{ strtoupper(substr($emp['name'] ?? $user->name, 0, 2)) }}
+                @php
+                    $empPhotoUrl = $emp['photo_url'] ?? (!empty($emp['photo']) ? (str_starts_with((string) $emp['photo'], 'http') ? $emp['photo'] : asset('storage/' . ltrim((string) $emp['photo'], '/'))) : null);
+                @endphp
+                <div class="w-16 h-16 rounded-2xl bg-white dark:bg-zinc-900 border-4 border-white dark:border-zinc-900 shadow-md overflow-hidden flex items-center justify-center font-extrabold text-lg text-[#009846]">
+                    @if($empPhotoUrl)
+                        <img src="{{ $empPhotoUrl }}" alt="{{ $emp['name'] ?? $user->name }}" class="w-full h-full object-cover">
+                    @else
+                        {{ strtoupper(substr($emp['name'] ?? $user->name, 0, 2)) }}
+                    @endif
                 </div>
                 <h2 class="text-base font-extrabold text-slate-900 dark:text-white mt-2">{{ $emp['name'] ?? $user->name }}</h2>
                 <p class="text-xs text-slate-500 dark:text-zinc-400">

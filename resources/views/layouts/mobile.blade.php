@@ -139,11 +139,11 @@
                     </a>
                 @else
                     <a href="{{ auth()->user()->isLeadership() ? route('pimpinan.dashboard') : route('dashboard') }}"
-                       class="w-9 h-9 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-2xs flex items-center justify-center overflow-hidden shrink-0">
+                       class="flex items-center justify-center shrink-0">
                         @if(setting('app_logo'))
-                            <img src="{{ asset('storage/' . setting('app_logo')) }}" alt="SAANS" class="w-full h-full object-contain p-0.5">
+                            <img src="{{ asset('storage/' . setting('app_logo')) }}" alt="SAANS" class="h-8 w-auto max-w-9 object-contain shrink-0">
                         @else
-                            <div class="w-full h-full bg-[#009846] text-white font-black text-sm flex items-center justify-center">S</div>
+                            <span class="text-[#009846] dark:text-emerald-400 font-black text-xl leading-none shrink-0" style="font-family: 'Nasalization Rg', sans-serif;">S</span>
                         @endif
                     </a>
                 @endif
