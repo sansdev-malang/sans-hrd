@@ -1,3 +1,30 @@
+@php
+    $empJsMap = [];
+    $docJsMap = [];
+    foreach ($employees as $idx => $e) {
+        $empKey = (string) ($e['effective_unit_id'] . '-' . $e['effective_employee_id'] . '-' . $idx);
+        $empJsMap[$empKey] = [
+            'name' => $e['name'] ?? '',
+            'unit_name' => $e['unit_name'] ?? '',
+            'effective_unit_id' => $e['effective_unit_id'] ?? '',
+            'effective_employee_id' => $e['effective_employee_id'] ?? '',
+            'email' => $e['email'] ?? '',
+        ];
+        foreach (['merged_sk', 'merged_other'] as $bucket) {
+            foreach (($e[$bucket] ?? []) as $d) {
+                $dk = ($d['source'] ?? 'doc') . '-' . ($d['id'] ?? uniqid());
+                $docJsMap[$dk] = [
+                    'id' => $d['id'] ?? null,
+                    'title' => $d['title'] ?? '',
+                    'document_number' => $d['document_number'] ?? '',
+                    'document_date' => $d['document_date'] ?? '',
+                    'notes' => $d['notes'] ?? '',
+                ];
+            }
+        }
+    }
+@endphp
+
 <x-admin-layout>
     <div class="p-3.5 sm:p-5 lg:p-6 space-y-4 sm:space-y-5 text-left"
          x-data="{
@@ -12,36 +39,45 @@
             targetEmpEmail: '',
             formCategory: '{{ $activeTab }}',
             formLevel: 's1',
+            formLevelLabel: 'S1 / D4',
+            levelLocked: false,
             formTitle: '',
+            formGradYear: '',
             formDocNumber: '',
             formDocDate: '',
             formNotes: '',
-            openUpload(category, emp, preset = {}) {
+            openUpload(category, empKey, presetLevel = null, presetLabel = null) {
+                const emp = (window.__hrdEmpMap || {})[empKey] || {};
                 this.modalMode = 'create';
                 this.targetDocId = null;
                 this.formCategory = category;
-                this.targetEmpName = emp.name;
-                this.targetUnitName = emp.unit_name;
-                this.targetUnitId = emp.effective_unit_id;
-                this.targetEmpId = emp.effective_employee_id;
+                this.targetEmpName = emp.name || '';
+                this.targetUnitName = emp.unit_name || '';
+                this.targetUnitId = emp.effective_unit_id || '';
+                this.targetEmpId = emp.effective_employee_id || '';
                 this.targetEmpEmail = emp.email || '';
-                this.formLevel = preset.level || 's1';
-                this.formTitle = preset.title || '';
-                this.formDocNumber = preset.document_number || '';
-                this.formDocDate = preset.document_date || (preset.graduation_year ? preset.graduation_year + '-01-01' : '');
-                this.formNotes = preset.notes || '';
+                this.levelLocked = !!presetLevel;
+                this.formLevel = presetLevel || 's1';
+                this.formLevelLabel = presetLabel || 'S1 / D4';
+                this.formTitle = '';
+                this.formGradYear = '';
+                this.formDocNumber = '';
+                this.formDocDate = '';
+                this.formNotes = '';
                 this.showModal = true;
             },
-            openEdit(category, emp, doc) {
+            openEdit(category, empKey, docKey) {
+                const emp = (window.__hrdEmpMap || {})[empKey] || {};
+                const doc = (window.__hrdDocMap || {})[docKey] || {};
                 this.modalMode = 'edit';
-                this.targetDocId = doc.id;
+                this.targetDocId = doc.id || null;
                 this.formCategory = category;
-                this.targetEmpName = emp.name;
-                this.targetUnitName = emp.unit_name;
-                this.targetUnitId = emp.effective_unit_id;
-                this.targetEmpId = emp.effective_employee_id;
+                this.targetEmpName = emp.name || '';
+                this.targetUnitName = emp.unit_name || '';
+                this.targetUnitId = emp.effective_unit_id || '';
+                this.targetEmpId = emp.effective_employee_id || '';
                 this.targetEmpEmail = emp.email || '';
-                this.formLevel = doc.level || 's1';
+                this.levelLocked = false;
                 this.formTitle = doc.title || '';
                 this.formDocNumber = doc.document_number || '';
                 this.formDocDate = doc.document_date || '';
@@ -95,23 +131,30 @@
                 @endforeach
             </div>
 
-            <form method="GET" action="{{ route('employees.documents.index') }}" class="flex flex-col md:flex-row gap-3 items-stretch md:items-center">
+            <form method="GET" action="{{ route('employees.documents.index') }}" class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <input type="hidden" name="tab" value="{{ $activeTab }}">
-                <div class="relative flex-1">
-                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama pegawai, NIY, atau jabatan..."
-                           class="w-full h-9 pl-9 pr-3 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500">
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1 max-w-2xl">
+                    <div class="relative flex-1 min-w-0">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama pegawai, NIY, atau jabatan..."
+                               class="w-full h-9 pl-9 pr-3 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500">
+                    </div>
+                    <select name="unit" onchange="this.form.submit()" class="h-9 sm:w-44 px-3 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500">
+                        <option value="">Semua Unit</option>
+                        @foreach($schoolUnits as $unit)
+                            <option value="{{ $unit->id }}" {{ (string) request('unit') === (string) $unit->id ? 'selected' : '' }}>{{ $unit->name }}</option>
+                        @endforeach
+                    </select>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="submit" class="h-9 px-4 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold rounded-lg hover:opacity-90 cursor-pointer">Cari</button>
+                        @if(request()->hasAny(['search', 'unit']) && (request('search') || request('unit')))
+                            <a href="{{ route('employees.documents.index', ['tab' => $activeTab]) }}" class="h-9 px-3 inline-flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700">Reset</a>
+                        @endif
+                    </div>
                 </div>
-                <select name="unit" class="h-9 px-3 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100">
-                    <option value="">Semua Unit</option>
-                    @foreach($schoolUnits as $unit)
-                        <option value="{{ $unit->id }}" {{ (string) request('unit') === (string) $unit->id ? 'selected' : '' }}>{{ $unit->name }}</option>
-                    @endforeach
-                </select>
-                <button type="submit" class="h-9 px-4 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold rounded-lg cursor-pointer">Filter</button>
-                @if(request()->hasAny(['search', 'unit']))
-                    <a href="{{ route('employees.documents.index', ['tab' => $activeTab]) }}" class="h-9 px-3 inline-flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold rounded-lg">Reset</a>
-                @endif
+                <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0">
+                    Menampilkan <strong class="text-slate-700 dark:text-slate-200">{{ $employees->count() }}</strong> pegawai
+                </span>
             </form>
         </section>
 
@@ -131,11 +174,18 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 dark:divide-slate-800/70">
-                            @forelse($employees as $emp)
+                            @forelse($employees as $idx => $emp)
+                                @php $empKey = (string) ($emp['effective_unit_id'] . '-' . $emp['effective_employee_id'] . '-' . $idx); @endphp
                                 <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-900/40">
                                     <td class="px-4 py-3">
                                         <div class="font-semibold text-slate-900 dark:text-slate-100">{{ $emp['name'] }}</div>
-                                        <div class="text-[10px] text-slate-500">{{ $emp['position'] ?? ($emp['employee_type']['name'] ?? '-') }}</div>
+                                        <div class="text-[10px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-1.5">
+                                            @if(!empty($emp['niy']))
+                                                <span class="font-mono text-slate-600 dark:text-slate-300">NIY: {{ $emp['niy'] }}</span>
+                                                <span>&bull;</span>
+                                            @endif
+                                            <span>{{ $emp['position'] ?? ($emp['employee_type']['name'] ?? '-') }}</span>
+                                        </div>
                                     </td>
                                     <td class="px-4 py-3">
                                         <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 uppercase">
@@ -157,7 +207,7 @@
                                                        class="p-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200">
                                                         <i data-lucide="download" class="w-3 h-3"></i>
                                                     </a>
-                                                    <form method="POST" action="{{ route('employees.documents.destroy', $doc['id']) }}" onsubmit="return confirm('Hapus ijazah {{ strtoupper($code) }} milik {{ addslashes($emp['name']) }}?')" class="inline">
+                                                    <form method="POST" action="{{ route('employees.documents.destroy', $doc['id']) }}" onsubmit="return confirm('Hapus ijazah {{ strtoupper($code) }}?')" class="inline">
                                                         @csrf
                                                         @method('DELETE')
                                                         <input type="hidden" name="source" value="{{ $doc['source'] }}">
@@ -170,7 +220,7 @@
                                                     </form>
                                                 </div>
                                             @else
-                                                <button type="button" @click='openUpload("diploma", @js($emp), { level: "{{ $code }}" })'
+                                                <button type="button" @click="openUpload('diploma', '{{ $empKey }}', '{{ $code }}', '{{ addslashes($label) }}')"
                                                         title="Upload {{ $label }}"
                                                         class="px-2 py-1 rounded border border-dashed border-slate-300 dark:border-slate-700 text-[10px] text-slate-400 hover:text-indigo-600 hover:border-indigo-400 cursor-pointer">
                                                     +
@@ -179,7 +229,7 @@
                                         </td>
                                     @endforeach
                                     <td class="px-4 py-3 text-right">
-                                        <button type="button" @click='openUpload("diploma", @js($emp))'
+                                        <button type="button" @click="openUpload('diploma', '{{ $empKey }}')"
                                                 class="px-2.5 py-1.5 rounded-lg bg-slate-900 dark:bg-indigo-600 text-white text-[11px] font-semibold hover:opacity-90 cursor-pointer">
                                             + Upload Ijazah
                                         </button>
@@ -196,13 +246,6 @@
         <!-- TAB 2 & TAB 3: SK PER UNIT / LAINNYA -->
         @else
             <section class="space-y-3">
-                @if($activeTab === 'sk')
-                    <div class="p-3.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 text-amber-800 dark:text-amber-200 text-xs flex items-center gap-2">
-                        <i data-lucide="shield-alert" class="w-4 h-4 shrink-0"></i>
-                        <span><strong>SK Pegawai</strong> hanya dapat diunggah/diedit melalui HRD Pusat dan disimpan terpisah per unit sekolah sesuai unit yang dipilih.</span>
-                    </div>
-                @endif
-
                 <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
                     <div class="overflow-x-auto">
                         <table class="w-full text-xs text-left">
@@ -214,12 +257,21 @@
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100 dark:divide-slate-800/70">
-                                @forelse($employees as $emp)
-                                    @php $docs = $activeTab === 'sk' ? $emp['merged_sk'] : $emp['merged_other']; @endphp
+                                @forelse($employees as $idx => $emp)
+                                    @php
+                                        $empKey = (string) ($emp['effective_unit_id'] . '-' . $emp['effective_employee_id'] . '-' . $idx);
+                                        $docs = $activeTab === 'sk' ? $emp['merged_sk'] : $emp['merged_other'];
+                                    @endphp
                                     <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-900/40 align-top">
                                         <td class="px-4 py-3.5">
                                             <div class="font-semibold text-slate-900 dark:text-slate-100">{{ $emp['name'] }}</div>
-                                            <div class="text-[10px] text-slate-500 mt-0.5">{{ $emp['position'] ?? '-' }}</div>
+                                            <div class="text-[10px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-1.5">
+                                                @if(!empty($emp['niy']))
+                                                    <span class="font-mono text-slate-600 dark:text-slate-300">NIY: {{ $emp['niy'] }}</span>
+                                                    <span>&bull;</span>
+                                                @endif
+                                                <span>{{ $emp['position'] ?? ($emp['employee_type']['name'] ?? '-') }}</span>
+                                            </div>
                                             <span class="inline-flex items-center mt-1 px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 uppercase">
                                                 {{ $emp['unit_name'] }}
                                             </span>
@@ -230,6 +282,7 @@
                                             @else
                                                 <div class="space-y-2">
                                                     @foreach($docs as $doc)
+                                                        @php $docKey = ($doc['source'] ?? 'doc') . '-' . ($doc['id'] ?? ''); @endphp
                                                         <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800">
                                                             <div class="min-w-0">
                                                                 <div class="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
@@ -242,7 +295,7 @@
                                                                     @endif
                                                                 </div>
                                                                 <div class="text-[10px] text-slate-500 mt-0.5">
-                                                                    @if(!empty($doc['document_number'])) No: {{ $doc['document_number'] }} &bull; @endif
+                                                                    @if(!empty($doc['document_number'])) <span class="font-semibold text-slate-700 dark:text-slate-300">No. SK: {{ $doc['document_number'] }}</span> &bull; @endif
                                                                     @if(!empty($doc['document_date'])) Tgl: {{ $doc['document_date'] }} &bull; @endif
                                                                     {{ $doc['notes'] ?: ($doc['original_filename'] ?? '') }}
                                                                 </div>
@@ -253,10 +306,10 @@
                                                                 <a href="{{ route('employees.documents.download', [$doc['source'], $doc['unit_id'], $doc['id']]) }}"
                                                                    class="px-2 py-1 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[10px] font-semibold">Unduh</a>
                                                                 @if($doc['source'] === 'hrd_doc')
-                                                                    <button type="button" @click='openEdit("{{ $activeTab }}", @js($emp), @js($doc))'
+                                                                    <button type="button" @click="openEdit('{{ $activeTab }}', '{{ $empKey }}', '{{ $docKey }}')"
                                                                             class="px-2 py-1 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-[10px] font-semibold cursor-pointer">Edit</button>
                                                                 @endif
-                                                                <form method="POST" action="{{ route('employees.documents.destroy', $doc['id']) }}" onsubmit="return confirm('Hapus dokumen {{ addslashes($doc['title']) }}?')" class="inline">
+                                                                <form method="POST" action="{{ route('employees.documents.destroy', $doc['id']) }}" onsubmit="return confirm('Hapus dokumen ini?')" class="inline">
                                                                     @csrf
                                                                     @method('DELETE')
                                                                     <input type="hidden" name="source" value="{{ $doc['source'] }}">
@@ -273,9 +326,9 @@
                                             @endif
                                         </td>
                                         <td class="px-4 py-3.5 text-right">
-                                            <button type="button" @click='openUpload("{{ $activeTab }}", @js($emp))'
+                                            <button type="button" @click="openUpload('{{ $activeTab }}', '{{ $empKey }}')"
                                                     class="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-indigo-600 text-white text-[11px] font-semibold hover:opacity-90 cursor-pointer">
-                                                + Upload {{ $activeTab === 'sk' ? 'SK' : 'Dokumen' }}
+                                                {{ $activeTab === 'sk' ? '+ Tambah SK' : '+ Upload Dokumen' }}
                                             </button>
                                         </td>
                                     </tr>
@@ -290,104 +343,116 @@
         @endif
 
         <!-- MODAL UPLOAD / EDIT DOKUMEN -->
-        <div x-show="showModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto">
-            <div @click="showModal = false" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
-            <div class="flex min-h-full items-center justify-center p-4">
-                <div class="relative w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl p-6 text-left">
-                    <div class="flex items-center justify-between mb-4">
-                        <div>
-                            <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100" x-text="(modalMode === 'edit' ? 'Edit ' : 'Unggah ') + (formCategory === 'diploma' ? 'Ijazah PDF' : (formCategory === 'sk' ? 'SK Pegawai (PDF)' : 'Dokumen Lainnya'))"></h3>
-                            <p class="text-[11px] text-slate-500" x-text="targetEmpName + ' • ' + targetUnitName"></p>
-                        </div>
-                        <button type="button" @click="showModal = false" class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 cursor-pointer">
-                            <i data-lucide="x" class="w-4 h-4"></i>
-                        </button>
-                    </div>
-
-                    <form method="POST" :action="modalMode === 'edit' && targetDocId ? '/employees/documents/' + targetDocId : '{{ route('employees.documents.store') }}'" enctype="multipart/form-data" class="space-y-3 text-xs">
-                        @csrf
-                        <template x-if="modalMode === 'edit'">
-                            <input type="hidden" name="_method" value="PUT">
-                        </template>
-                        <input type="hidden" name="school_unit_id" :value="targetUnitId">
-                        <input type="hidden" name="employee_id" :value="targetEmpId">
-                        <input type="hidden" name="employee_email" :value="targetEmpEmail">
-                        <input type="hidden" name="category" :value="formCategory">
-                        <input type="hidden" name="filter_unit" value="{{ request('unit') }}">
-                        <input type="hidden" name="filter_search" value="{{ request('search') }}">
-
-                        <template x-if="formCategory === 'diploma'">
-                            <div class="space-y-3">
-                                <div>
-                                    <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Jenjang Pendidikan <span class="text-rose-500">*</span></label>
-                                    <select name="level" x-model="formLevel" required class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
-                                        @foreach($levels as $code => $label)
-                                            <option value="{{ $code }}">{{ $label }}</option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Nama Sekolah / Kampus</label>
-                                    <input type="text" name="institution_name" x-model="formTitle" placeholder="Contoh: Universitas Brawijaya" class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
-                                </div>
-                                <div class="grid grid-cols-2 gap-3">
-                                    <div>
-                                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Tahun Lulus</label>
-                                        <input type="text" name="graduation_year" maxlength="10" placeholder="2018" class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
-                                    </div>
-                                    <div>
-                                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Nomor Ijazah</label>
-                                        <input type="text" name="diploma_number" x-model="formDocNumber" placeholder="Opsional" class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
-                                    </div>
-                                </div>
+        <template x-teleport="body">
+            <div x-show="showModal" x-cloak style="z-index: 9999;" class="fixed inset-0 z-50 overflow-y-auto">
+                <div @click="showModal = false" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+                <div class="flex min-h-full items-center justify-center p-4">
+                    <div class="relative w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl p-6 text-left">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100" x-text="(modalMode === 'edit' ? 'Edit ' : 'Unggah ') + (formCategory === 'diploma' ? ('Ijazah PDF' + (levelLocked ? ' (' + formLevelLabel + ')' : '')) : (formCategory === 'sk' ? 'SK Pegawai (PDF)' : 'Dokumen Lainnya'))"></h3>
+                                <p class="text-[11px] text-slate-500" x-text="targetEmpName + ' • ' + targetUnitName"></p>
                             </div>
-                        </template>
+                            <button type="button" @click="showModal = false" class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 cursor-pointer">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                        </div>
 
-                        <template x-if="formCategory !== 'diploma'">
-                            <div class="space-y-3">
-                                <div>
-                                    <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1" x-text="(formCategory === 'sk' ? 'Judul SK' : 'Judul Dokumen') + ' *'"></label>
-                                    <input type="text" name="title" x-model="formTitle" required :placeholder="formCategory === 'sk' ? 'Contoh: SK Pengangkatan GTY 2026' : 'Contoh: KTP / Sertifikat Pendidik'" class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
-                                </div>
-                                <template x-if="formCategory === 'sk'">
+                        <form method="POST" :action="modalMode === 'edit' && targetDocId ? '/employees/documents/' + targetDocId : '{{ route('employees.documents.store') }}'" enctype="multipart/form-data" class="space-y-3 text-xs">
+                            @csrf
+                            <template x-if="modalMode === 'edit'">
+                                <input type="hidden" name="_method" value="PUT">
+                            </template>
+                            <input type="hidden" name="school_unit_id" :value="targetUnitId">
+                            <input type="hidden" name="employee_id" :value="targetEmpId">
+                            <input type="hidden" name="employee_email" :value="targetEmpEmail">
+                            <input type="hidden" name="category" :value="formCategory">
+                            <input type="hidden" name="filter_unit" value="{{ request('unit') }}">
+                            <input type="hidden" name="filter_search" value="{{ request('search') }}">
+
+                            <template x-if="formCategory === 'diploma'">
+                                <div class="space-y-3">
+                                    <template x-if="levelLocked">
+                                        <input type="hidden" name="level" :value="formLevel">
+                                    </template>
+                                    <template x-if="!levelLocked">
+                                        <div>
+                                            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Jenjang Pendidikan <span class="text-rose-500">*</span></label>
+                                            <select name="level" x-model="formLevel" required class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
+                                                @foreach($levels as $code => $label)
+                                                    <option value="{{ $code }}">{{ $label }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    </template>
+                                    <div>
+                                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Nama Sekolah / Universitas (Opsional)</label>
+                                        <input type="text" name="institution_name" x-model="formTitle" placeholder="Contoh: Universitas Negeri Surabaya" class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
+                                    </div>
                                     <div class="grid grid-cols-2 gap-3">
                                         <div>
-                                            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Nomor SK</label>
-                                            <input type="text" name="document_number" x-model="formDocNumber" placeholder="001/YYS/..." class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
+                                            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Tahun Lulus (Opsional)</label>
+                                            <input type="text" name="graduation_year" x-model="formGradYear" maxlength="10" placeholder="Contoh: 2020" class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
                                         </div>
                                         <div>
-                                            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Tanggal SK</label>
-                                            <input type="date" name="document_date" x-model="formDocDate" class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
+                                            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Nomor Ijazah (Opsional)</label>
+                                            <input type="text" name="diploma_number" x-model="formDocNumber" placeholder="Contoh: DN-05 Ma 0123456" class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
                                         </div>
                                     </div>
-                                </template>
-                                <div>
-                                    <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Keterangan (Opsional)</label>
-                                    <textarea name="notes" rows="2" x-model="formNotes" placeholder="Catatan tambahan..." class="w-full p-2.5 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg"></textarea>
                                 </div>
+                            </template>
+
+                            <template x-if="formCategory !== 'diploma'">
+                                <div class="space-y-3">
+                                    <div>
+                                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1" x-text="(formCategory === 'sk' ? 'Judul SK' : 'Judul Dokumen') + ' *'"></label>
+                                        <input type="text" name="title" x-model="formTitle" required :placeholder="formCategory === 'sk' ? 'Contoh: SK Pengangkatan GTY 2026' : 'Contoh: KTP / Sertifikat Pendidik'" class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
+                                    </div>
+                                    <template x-if="formCategory === 'sk'">
+                                        <div class="grid grid-cols-2 gap-3">
+                                            <div>
+                                                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Nomor SK</label>
+                                                <input type="text" name="document_number" x-model="formDocNumber" placeholder="Contoh: 800/012/SK/YYS/2026" class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
+                                            </div>
+                                            <div>
+                                                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Tanggal SK (Opsional)</label>
+                                                <input type="date" name="document_date" x-model="formDocDate" class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
+                                            </div>
+                                        </div>
+                                    </template>
+                                    <div>
+                                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Keterangan (Opsional)</label>
+                                        <textarea name="notes" rows="2" x-model="formNotes" placeholder="Contoh: SK pengangkatan tahun ajaran 2026/2027" class="w-full p-2.5 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg"></textarea>
+                                    </div>
+                                </div>
+                            </template>
+
+                            <div>
+                                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                                    <span x-text="formCategory === 'other' ? 'File (PDF / JPG / PNG / WebP, maks 10MB)' : 'File PDF Saja (maks 10MB)'"></span>
+                                    <span x-show="modalMode !== 'edit'" class="text-rose-500">*</span>
+                                </label>
+                                <input type="file" name="file" :required="modalMode !== 'edit'"
+                                       :accept="formCategory === 'other' ? 'application/pdf,.pdf,image/*' : 'application/pdf,.pdf'"
+                                       onchange="window.compressSelectedFile(this, 'hrdAdminFileOptInfo')"
+                                       class="w-full text-xs p-2 border border-slate-200 dark:border-slate-800 rounded-lg bg-slate-50 dark:bg-slate-950">
+                                <p id="hrdAdminFileOptInfo" class="text-[10px] text-emerald-600 dark:text-emerald-400 mt-1"></p>
                             </div>
-                        </template>
 
-                        <div>
-                            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                                <span x-text="formCategory === 'other' ? 'File (PDF / JPG / PNG / WebP, maks 10MB)' : 'File PDF Saja (maks 10MB)'"></span>
-                                <span x-show="modalMode !== 'edit'" class="text-rose-500">*</span>
-                            </label>
-                            <input type="file" name="file" :required="modalMode !== 'edit'"
-                                   :accept="formCategory === 'other' ? 'application/pdf,.pdf,image/*' : 'application/pdf,.pdf'"
-                                   onchange="window.compressSelectedFile(this, 'hrdAdminFileOptInfo')"
-                                   class="w-full text-xs p-2 border border-slate-200 dark:border-slate-800 rounded-lg bg-slate-50 dark:bg-slate-950">
-                            <p id="hrdAdminFileOptInfo" class="text-[10px] text-emerald-600 dark:text-emerald-400 mt-1"></p>
-                        </div>
-
-                        <div class="pt-2 flex justify-end gap-2">
-                            <button type="button" @click="showModal = false" class="h-9 px-4 border border-slate-200 dark:border-slate-800 rounded-lg font-semibold cursor-pointer">Batal</button>
-                            <button type="submit" class="h-9 px-4 bg-slate-900 dark:bg-indigo-600 text-white rounded-lg font-semibold cursor-pointer">Simpan &amp; Sinkronkan</button>
-                        </div>
-                    </form>
+                            <div class="pt-2 flex justify-end gap-2">
+                                <button type="button" @click="showModal = false" class="h-9 px-4 border border-slate-200 dark:border-slate-800 rounded-lg font-semibold cursor-pointer">Batal</button>
+                                <button type="submit" class="h-9 px-4 bg-slate-900 dark:bg-indigo-600 text-white rounded-lg font-semibold cursor-pointer">Simpan &amp; Sinkronkan</button>
+                            </div>
+                        </form>
+                    </div>
                 </div>
             </div>
-        </div>
+        </template>
     </div>
+
+    <script>
+        window.__hrdEmpMap = @json($empJsMap);
+        window.__hrdDocMap = @json($docJsMap);
+    </script>
     @include('employees.partials.client-compress-script')
 </x-admin-layout>

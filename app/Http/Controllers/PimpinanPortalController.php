@@ -692,8 +692,8 @@ class PimpinanPortalController extends Controller
             'employee_email' => $context['employee']['email'] ?? $user->email,
             'level' => $validated['level'] ?? null,
             'title' => $category === 'diploma'
-                ? ($validated['institution_name'] ?: (CentralEmployeeDiploma::LEVELS[$validated['level']] ?? strtoupper((string) $validated['level'])))
-                : $validated['title'],
+                ? (($validated['institution_name'] ?? null) ?: (CentralEmployeeDiploma::LEVELS[$validated['level']] ?? strtoupper((string) $validated['level'])))
+                : ($validated['title'] ?? ''),
             'institution_name' => $validated['institution_name'] ?? null,
             'graduation_year' => $validated['graduation_year'] ?? null,
             'diploma_number' => $validated['diploma_number'] ?? null,

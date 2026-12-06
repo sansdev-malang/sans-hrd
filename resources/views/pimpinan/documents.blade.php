@@ -1,3 +1,24 @@
+@php
+    $pimDipMap = [];
+    foreach ($levels as $code => $label) {
+        if ($d = $diplomaMap->get($code)) {
+            $pimDipMap[$code] = [
+                'institution_name' => $d['institution_name'] ?? '',
+                'graduation_year' => $d['graduation_year'] ?? '',
+                'diploma_number' => $d['diploma_number'] ?? '',
+            ];
+        }
+    }
+    $pimOtherMap = [];
+    foreach ($otherList as $o) {
+        $pimOtherMap[(string) $o['id']] = [
+            'id' => $o['id'],
+            'title' => $o['title'] ?? '',
+            'notes' => $o['notes'] ?? '',
+        ];
+    }
+@endphp
+
 <x-admin-layout>
     <div class="p-3.5 sm:p-5 lg:p-6 space-y-5 text-left"
          x-data="{
@@ -6,16 +27,21 @@
             targetDocId: null,
             formCategory: '{{ $activeTab }}',
             formLevel: 's1',
+            formLevelLabel: 'S1 / D4',
             formTitle: '',
+            formGradYear: '',
             formDocNumber: '',
             formNotes: '',
-            openDiplomaModal(level, doc = null) {
+            openDiplomaModal(level, label) {
+                const doc = (window.__pimDipMap || {})[level] || {};
                 this.modalMode = 'create';
                 this.targetDocId = null;
                 this.formCategory = 'diploma';
                 this.formLevel = level;
-                this.formTitle = doc ? (doc.institution_name || '') : '';
-                this.formDocNumber = doc ? (doc.diploma_number || '') : '';
+                this.formLevelLabel = label;
+                this.formTitle = doc.institution_name || '';
+                this.formGradYear = doc.graduation_year || '';
+                this.formDocNumber = doc.diploma_number || '';
                 this.formNotes = '';
                 this.showModal = true;
             },
@@ -27,9 +53,10 @@
                 this.formNotes = '';
                 this.showModal = true;
             },
-            openOtherEdit(doc) {
+            openOtherEdit(docId) {
+                const doc = (window.__pimOtherMap || {})[String(docId)] || {};
                 this.modalMode = 'edit';
-                this.targetDocId = doc.id;
+                this.targetDocId = doc.id || docId;
                 this.formCategory = 'other';
                 this.formTitle = doc.title || '';
                 this.formNotes = doc.notes || '';
@@ -67,7 +94,6 @@
                 Akun belum tertaut ke data pegawai, sehingga fitur Dokumen Pegawai belum tersedia.
             </div>
         @else
-            <!-- TABS -->
             <div class="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 shadow-sm">
                 <div class="flex flex-wrap gap-1.5">
                     @foreach(['diploma' => 'Ijazah (PDF SD–S3)', 'sk' => 'SK Pegawai (Unit Aktif)', 'other' => 'Lainnya (PDF / Gambar)'] as $tKey => $tLabel)
@@ -85,7 +111,6 @@
                 @endif
             </div>
 
-            <!-- TAB 1: IJAZAH -->
             @if($activeTab === 'diploma')
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     @foreach($levels as $code => $label)
@@ -114,7 +139,7 @@
                                        class="px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold">Lihat</a>
                                     <a href="{{ route('pimpinan.documents.download', [$doc['source'], $doc['unit_id'], $doc['id']]) }}"
                                        class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold">Unduh</a>
-                                    <button type="button" @click='openDiplomaModal("{{ $code }}", @js($doc))'
+                                    <button type="button" @click="openDiplomaModal('{{ $code }}', '{{ addslashes($label) }}')"
                                             class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-semibold cursor-pointer">Ganti</button>
                                     <form method="POST" action="{{ route('pimpinan.documents.destroy', $doc['id']) }}" onsubmit="return confirm('Hapus ijazah {{ strtoupper($code) }}?')">
                                         @csrf @method('DELETE')
@@ -125,7 +150,7 @@
                                         <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 text-[11px] font-semibold cursor-pointer">Hapus</button>
                                     </form>
                                 @else
-                                    <button type="button" @click='openDiplomaModal("{{ $code }}")'
+                                    <button type="button" @click="openDiplomaModal('{{ $code }}', '{{ addslashes($label) }}')"
                                             class="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-indigo-600 text-white text-[11px] font-semibold cursor-pointer">+ Upload PDF</button>
                                 @endif
                             </div>
@@ -133,7 +158,6 @@
                     @endforeach
                 </div>
 
-            <!-- TAB 2: SK (READ-ONLY PER UNIT) -->
             @elseif($activeTab === 'sk')
                 <div class="p-3.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 text-amber-800 dark:text-amber-200 text-xs flex items-center gap-2">
                     <i data-lucide="lock" class="w-4 h-4 shrink-0"></i>
@@ -151,7 +175,7 @@
                                 <div class="min-w-0">
                                     <h4 class="font-bold text-slate-900 dark:text-slate-100 truncate">{{ $sk['title'] }}</h4>
                                     <p class="text-[11px] text-slate-500 mt-0.5">
-                                        {{ collect([!empty($sk['document_number']) ? 'No: ' . $sk['document_number'] : null, !empty($sk['document_date']) ? $sk['document_date'] : null, !empty($sk['file_size']) ? number_format(max(1, $sk['file_size'] / 1024), 0) . ' KB' : null])->filter()->implode(' • ') }}
+                                        {{ collect([!empty($sk['document_number']) ? 'No. SK: ' . $sk['document_number'] : null, !empty($sk['document_date']) ? $sk['document_date'] : null, !empty($sk['file_size']) ? number_format(max(1, $sk['file_size'] / 1024), 0) . ' KB' : null])->filter()->implode(' • ') }}
                                     </p>
                                 </div>
                                 <div class="flex items-center gap-1.5 shrink-0">
@@ -165,7 +189,6 @@
                     </div>
                 @endif
 
-            <!-- TAB 3: LAINNYA (PDF / GAMBAR + JUDUL) -->
             @else
                 @if(empty($otherList))
                     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center space-y-2 text-xs text-slate-400">
@@ -193,10 +216,10 @@
                                     <a href="{{ route('pimpinan.documents.download', [$doc['source'], $doc['unit_id'], $doc['id']]) }}"
                                        class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold">Unduh</a>
                                     @if($doc['source'] === 'hrd_doc')
-                                        <button type="button" @click='openOtherEdit(@js($doc))'
+                                        <button type="button" @click="openOtherEdit({{ $doc['id'] }})"
                                                 class="px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 text-[11px] font-semibold cursor-pointer">Edit</button>
                                     @endif
-                                    <form method="POST" action="{{ route('pimpinan.documents.destroy', $doc['id']) }}" onsubmit="return confirm('Hapus dokumen {{ addslashes($doc['title']) }}?')">
+                                    <form method="POST" action="{{ route('pimpinan.documents.destroy', $doc['id']) }}" onsubmit="return confirm('Hapus dokumen ini?')">
                                         @csrf @method('DELETE')
                                         <input type="hidden" name="source" value="{{ $doc['source'] }}">
                                         <input type="hidden" name="unit_id" value="{{ $doc['unit_id'] }}">
@@ -212,59 +235,74 @@
             @endif
         @endif
 
-        <!-- MODAL UPLOAD / EDIT -->
-        <div x-show="showModal" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto">
-            <div @click="showModal = false" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
-            <div class="flex min-h-full items-center justify-center p-4">
-                <div class="relative w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl p-6 text-left">
-                    <div class="flex items-center justify-between mb-4">
-                        <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100" x-text="formCategory === 'diploma' ? 'Unggah Ijazah PDF' : (modalMode === 'edit' ? 'Edit Dokumen Lainnya' : 'Unggah Dokumen Lainnya')"></h3>
-                        <button type="button" @click="showModal = false" class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <template x-teleport="body">
+            <div x-show="showModal" x-cloak style="z-index: 9999;" class="fixed inset-0 z-50 overflow-y-auto">
+                <div @click="showModal = false" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+                <div class="flex min-h-full items-center justify-center p-4">
+                    <div class="relative w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl p-6 text-left">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100" x-text="formCategory === 'diploma' ? ('Unggah Ijazah PDF (' + formLevelLabel + ')') : (modalMode === 'edit' ? 'Edit Dokumen Lainnya' : 'Unggah Dokumen Lainnya')"></h3>
+                            <button type="button" @click="showModal = false" class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+                        </div>
+                        <form method="POST" :action="modalMode === 'edit' && targetDocId ? '/pimpinan/documents/' + targetDocId : '{{ route('pimpinan.documents.store') }}'" enctype="multipart/form-data" class="space-y-3 text-xs">
+                            @csrf
+                            <template x-if="modalMode === 'edit'">
+                                <input type="hidden" name="_method" value="PUT">
+                            </template>
+                            <input type="hidden" name="category" :value="formCategory">
+                            <template x-if="formCategory === 'diploma'">
+                                <div class="space-y-3">
+                                    <input type="hidden" name="level" :value="formLevel">
+                                    <div>
+                                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Nama Sekolah / Universitas (Opsional)</label>
+                                        <input type="text" name="institution_name" x-model="formTitle" placeholder="Contoh: Universitas Negeri Surabaya" class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <div>
+                                            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Tahun Lulus (Opsional)</label>
+                                            <input type="text" name="graduation_year" x-model="formGradYear" maxlength="10" placeholder="Contoh: 2020" class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">No. Ijazah (Opsional)</label>
+                                            <input type="text" name="diploma_number" x-model="formDocNumber" placeholder="Contoh: DN-05 Ma 0123456" class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                            <template x-if="formCategory === 'other'">
+                                <div class="space-y-3">
+                                    <div>
+                                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Judul Dokumen <span class="text-rose-500">*</span></label>
+                                        <input type="text" name="title" x-model="formTitle" required placeholder="Contoh: KTP / KK / Sertifikat Pendidik" class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Keterangan (Opsional)</label>
+                                        <textarea name="notes" rows="2" x-model="formNotes" placeholder="Contoh: Catatan atau keterangan tambahan" class="w-full p-2.5 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg"></textarea>
+                                    </div>
+                                </div>
+                            </template>
+                            <div>
+                                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1" x-text="formCategory === 'other' ? 'File (PDF / Gambar JPG, PNG, WebP)' : 'File PDF Saja (maks 10MB) *'"></label>
+                                <input type="file" name="file" :required="modalMode !== 'edit'"
+                                       :accept="formCategory === 'other' ? 'application/pdf,.pdf,image/*' : 'application/pdf,.pdf'"
+                                       onchange="window.compressSelectedFile(this, 'pimpinanFileOptInfo')"
+                                       class="w-full text-xs p-2 border border-slate-200 dark:border-slate-800 rounded-lg bg-slate-50 dark:bg-slate-950">
+                                <p id="pimpinanFileOptInfo" class="text-[10px] text-emerald-600 dark:text-emerald-400 mt-1"></p>
+                            </div>
+                            <div class="pt-2 flex justify-end gap-2">
+                                <button type="button" @click="showModal = false" class="h-9 px-4 border border-slate-200 dark:border-slate-800 rounded-lg font-semibold cursor-pointer">Batal</button>
+                                <button type="submit" class="h-9 px-4 bg-slate-900 dark:bg-indigo-600 text-white rounded-lg font-semibold cursor-pointer">Simpan &amp; Sinkronkan</button>
+                            </div>
+                        </form>
                     </div>
-                    <form method="POST" :action="modalMode === 'edit' && targetDocId ? '/pimpinan/documents/' + targetDocId : '{{ route('pimpinan.documents.store') }}'" enctype="multipart/form-data" class="space-y-3 text-xs">
-                        @csrf
-                        <template x-if="modalMode === 'edit'">
-                            <input type="hidden" name="_method" value="PUT">
-                        </template>
-                        <input type="hidden" name="category" :value="formCategory">
-                        <template x-if="formCategory === 'diploma'">
-                            <div class="space-y-3">
-                                <input type="hidden" name="level" :value="formLevel">
-                                <input type="text" name="institution_name" x-model="formTitle" placeholder="Nama Sekolah / Universitas" class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
-                                <div class="grid grid-cols-2 gap-2">
-                                    <input type="text" name="graduation_year" placeholder="Tahun Lulus (2018)" class="h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
-                                    <input type="text" name="diploma_number" x-model="formDocNumber" placeholder="No. Ijazah" class="h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
-                                </div>
-                            </div>
-                        </template>
-                        <template x-if="formCategory === 'other'">
-                            <div class="space-y-3">
-                                <div>
-                                    <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Judul Dokumen <span class="text-rose-500">*</span></label>
-                                    <input type="text" name="title" x-model="formTitle" required placeholder="Contoh: KTP / KK / Sertifikat Pendidik" class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Keterangan</label>
-                                    <textarea name="notes" rows="2" x-model="formNotes" placeholder="Catatan opsional..." class="w-full p-2.5 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg"></textarea>
-                                </div>
-                            </div>
-                        </template>
-                        <div>
-                            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1" x-text="formCategory === 'other' ? 'File (PDF / Gambar JPG, PNG, WebP)' : 'File PDF Saja (maks 10MB)'"></label>
-                            <input type="file" name="file" :required="modalMode !== 'edit'"
-                                   :accept="formCategory === 'other' ? 'application/pdf,.pdf,image/*' : 'application/pdf,.pdf'"
-                                   onchange="window.compressSelectedFile(this, 'pimpinanFileOptInfo')"
-                                   class="w-full text-xs p-2 border border-slate-200 dark:border-slate-800 rounded-lg bg-slate-50 dark:bg-slate-950">
-                            <p id="pimpinanFileOptInfo" class="text-[10px] text-emerald-600 dark:text-emerald-400 mt-1"></p>
-                        </div>
-                        <div class="pt-2 flex justify-end gap-2">
-                            <button type="button" @click="showModal = false" class="h-9 px-4 border border-slate-200 dark:border-slate-800 rounded-lg font-semibold cursor-pointer">Batal</button>
-                            <button type="submit" class="h-9 px-4 bg-slate-900 dark:bg-indigo-600 text-white rounded-lg font-semibold cursor-pointer">Simpan &amp; Sinkronkan</button>
-                        </div>
-                    </form>
                 </div>
             </div>
-        </div>
+        </template>
     </div>
+
+    <script>
+        window.__pimDipMap = @json($pimDipMap);
+        window.__pimOtherMap = @json($pimOtherMap);
+    </script>
     @include('employees.partials.client-compress-script')
 </x-admin-layout>

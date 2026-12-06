@@ -248,8 +248,8 @@ class EmployeeDocumentController extends Controller
             'employee_email' => $validated['employee_email'] ?? null,
             'level' => $validated['level'] ?? null,
             'title' => $category === 'diploma'
-                ? ($validated['institution_name'] ?: ($validated['title'] ?: (CentralEmployeeDiploma::LEVELS[$validated['level']] ?? strtoupper((string) $validated['level']))))
-                : $validated['title'],
+                ? (($validated['institution_name'] ?? null) ?: (($validated['title'] ?? null) ?: (CentralEmployeeDiploma::LEVELS[$validated['level']] ?? strtoupper((string) $validated['level']))))
+                : ($validated['title'] ?? ''),
             'institution_name' => $validated['institution_name'] ?? null,
             'graduation_year' => $validated['graduation_year'] ?? null,
             'diploma_number' => $validated['diploma_number'] ?? ($validated['document_number'] ?? null),

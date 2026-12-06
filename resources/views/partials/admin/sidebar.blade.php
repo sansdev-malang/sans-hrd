@@ -12,13 +12,11 @@
         class="workspace-selector flex items-center justify-between p-2 mb-3 hover:bg-slate-100 dark:hover:bg-slate-900 rounded-lg cursor-pointer transition-colors relative group shrink-0">
         <div class="flex items-center gap-2.5">
             @if (setting('app_logo'))
-                <img src="{{ asset('storage/' . setting('app_logo')) }}" alt="Logo" class="w-8 h-8 rounded-lg object-cover shrink-0 shadow-sm">
+                <img src="{{ asset('storage/' . setting('app_logo')) }}" alt="Logo" class="h-8 w-auto max-w-8 object-contain shrink-0">
             @else
-                <div class="w-8 h-8 rounded-lg logo-bg flex items-center justify-center shrink-0 shadow-sm">
-                    <span class="text-white text-lg font-bold" style="font-family: 'Nasalization Rg', sans-serif; font-weight: 400;">
-                        {{ substr(setting('app_name', 'SANS HRD'), 0, 1) }}
-                    </span>
-                </div>
+                <span class="text-emerald-600 dark:text-emerald-400 text-xl font-bold shrink-0 leading-none" style="font-family: 'Nasalization Rg', sans-serif; font-weight: 400;">
+                    {{ substr(setting('app_name', 'SANS HRD'), 0, 1) }}
+                </span>
             @endif
             <div class="school-info overflow-hidden">
                 <h1 class="text-lg text-slate-900 dark:text-slate-50 truncate leading-normal tracking-wide" style="font-family: 'Nasalization Rg', sans-serif; font-weight: 400;">
