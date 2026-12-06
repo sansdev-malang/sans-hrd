@@ -6,6 +6,7 @@ use App\Models\Payslip;
 use App\Models\SchoolUnit;
 use App\Models\Setting;
 use App\Services\SchoolUnitService;
+use App\Support\AttendanceEmployeeHelper;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -49,6 +50,8 @@ class PayslipController extends Controller
             });
         }
 
+        $employeesCollection = AttendanceEmployeeHelper::prepareCollection($employeesCollection, $unitId);
+
         // Extract unique positions (jabatan) - adapts to selected unit!
         $positions = $employeesCollection
             ->map(function ($emp) {
@@ -84,7 +87,11 @@ class PayslipController extends Controller
         // Combine
         $employeesList = $employeesCollection->map(function ($emp) use ($payslips) {
             $key = $emp['unit_id'] . '-' . $emp['id'];
-            $emp['payslip'] = $payslips->get($key);
+            $payslip = $payslips->get($key);
+            if (! $payslip && ! empty($emp['pimpinan_unit_id']) && ! empty($emp['pimpinan_employee_id'])) {
+                $payslip = $payslips->get($emp['pimpinan_unit_id'] . '-' . $emp['pimpinan_employee_id']);
+            }
+            $emp['payslip'] = $payslip;
             return $emp;
         })->sortBy('name')->values()->toArray();
 

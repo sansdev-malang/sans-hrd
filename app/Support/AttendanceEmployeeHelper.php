@@ -6,6 +6,7 @@ use App\Models\AttendanceLog;
 use App\Models\EmployeeMutation;
 use App\Models\EmployeeWorkingShift;
 use App\Models\LeaveRequest;
+use App\Models\SchoolUnit;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
@@ -85,7 +86,7 @@ class AttendanceEmployeeHelper
     /**
      * Prepare employee collection:
      * - Deduplicate linked unit employees when no unit filter is applied.
-     * - Remap linked employees' unit_id & id to their home unit so shifts, leaves, and bonuses match cleanly.
+     * - Remap linked employees' unit_id, id, and unit_name to their home unit so badges, shifts, leaves, payslips, and bonuses match cleanly.
      * - Assign fallback 'effective_uid' ('APP-{unit}-{emp}') when zkteco_uid is absent.
      */
     public static function prepareCollection(Collection $employees, $unitFilter = null): Collection
@@ -94,12 +95,33 @@ class AttendanceEmployeeHelper
             $employees = $employees->filter(fn ($emp) => empty($emp['is_linked_unit_employee']));
         }
 
-        return $employees->map(function ($emp) {
+        $unitNamesById = [];
+
+        return $employees->map(function ($emp) use (&$unitNamesById) {
             if (! empty($emp['is_linked_unit_employee']) && ! empty($emp['linked_school_unit_id']) && ! empty($emp['linked_employee_id'])) {
                 $emp['pimpinan_unit_id'] = $emp['unit_id'] ?? null;
                 $emp['pimpinan_employee_id'] = $emp['id'] ?? null;
+                $emp['pimpinan_unit_name'] = $emp['unit_name'] ?? null;
                 $emp['unit_id'] = (int) $emp['linked_school_unit_id'];
                 $emp['id'] = (int) $emp['linked_employee_id'];
+
+                $originUnitName = $emp['linked_unit_name'] ?? null;
+                if (empty($originUnitName)) {
+                    $originUnitId = $emp['unit_id'];
+                    if (! array_key_exists($originUnitId, $unitNamesById)) {
+                        $unitNamesById[$originUnitId] = SchoolUnit::whereKey($originUnitId)->value('name');
+                    }
+                    $originUnitName = $unitNamesById[$originUnitId];
+                }
+
+                if (! empty($originUnitName)) {
+                    $emp['unit_name'] = $originUnitName;
+                    if (is_array($emp['unit'] ?? null)) {
+                        $emp['unit']['name'] = $originUnitName;
+                    } elseif (isset($emp['unit']) && is_string($emp['unit'])) {
+                        $emp['unit'] = strtolower((string) $originUnitName);
+                    }
+                }
             }
 
             $emp['effective_uid'] = ! empty($emp['zkteco_uid'])
