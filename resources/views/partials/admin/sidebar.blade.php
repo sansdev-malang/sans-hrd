@@ -428,11 +428,11 @@
             x-transition:leave-start="transform opacity-100 scale-100"
             x-transition:leave-end="transform opacity-0 scale-95" style="display: none;">
 
-            <!-- Profil Saya -->
+            <!-- Pengaturan Akun -->
             <a href="{{ route('profile.edit') }}"
                 class="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 rounded-lg transition-colors m-1">
-                <i data-lucide="user" class="w-4 h-4 text-slate-500"></i>
-                <span>Profil Saya</span>
+                <i data-lucide="settings" class="w-4 h-4 text-slate-500"></i>
+                <span>Pengaturan Akun</span>
             </a>
 
             <!-- Buka Tampilan Mobile -->
