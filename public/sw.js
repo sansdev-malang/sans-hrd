@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sans-hrd-v1.0.0';
+const CACHE_NAME = 'sans-hrd-v1.0.1';
 const OFFLINE_URL = '/offline';
 
 const PRECACHE_ASSETS = [
@@ -13,7 +13,9 @@ const PRECACHE_ASSETS = [
 self.addEventListener('install', (event) => {
     event.waitUntil(
         caches.open(CACHE_NAME).then((cache) => {
-            return cache.addAll(PRECACHE_ASSETS);
+            return cache.addAll(PRECACHE_ASSETS).catch((err) => {
+                console.warn('[PWA] Pre-cache warning:', err);
+            });
         }).then(() => self.skipWaiting())
     );
 });

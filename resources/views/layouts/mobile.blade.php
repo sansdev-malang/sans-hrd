@@ -618,5 +618,6 @@
         @if(session('error'))
             <script>document.addEventListener('DOMContentLoaded', () => showMobileToast('Perhatian', @json(session('error')), 'error'));</script>
         @endif
+        @include('partials.mobile-pwa-install', ['pwaFallbackName' => 'SANS HRD'])
     </body>
 </html>

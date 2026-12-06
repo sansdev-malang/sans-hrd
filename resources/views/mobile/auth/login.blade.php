@@ -119,11 +119,16 @@
                 </button>
             </form>
 
-            <div class="pt-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between text-[11px] text-slate-400">
+            <div class="pt-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2 text-[11px] text-slate-400">
                 <span>SAANS Mobile HRIS</span>
-                <a href="{{ route('ui-mode.switch', 'desktop') }}" class="font-bold text-slate-600 dark:text-zinc-300 underline">
-                    Mode Desktop
-                </a>
+                <div class="flex items-center gap-3">
+                    <button type="button" data-pwa-install-trigger onclick="window.saansShowInstallSheet?.()" class="hidden font-bold text-[#009846] dark:text-emerald-400 underline">
+                        Pasang di HP
+                    </button>
+                    <a href="{{ route('ui-mode.switch', 'desktop') }}" class="font-bold text-slate-600 dark:text-zinc-300 underline">
+                        Mode Desktop
+                    </a>
+                </div>
             </div>
         </div>
     </div>
@@ -148,5 +153,6 @@
             btn.classList.add('opacity-80');
         }
     </script>
+    @include('partials.mobile-pwa-install', ['pwaFallbackName' => 'SANS HRD'])
 </body>
 </html>

@@ -1,8 +1,10 @@
 {
+    "id": "/",
     "name": "SANS HRD - Sistem Manajemen Kepegawaian",
     "short_name": "SANS HRD",
     "description": "Sistem Informasi Manajemen Kepegawaian dan Sumber Daya Manusia SANS",
     "start_url": "/",
+    "scope": "/",
     "display": "standalone",
     "background_color": "#09090b",
     "theme_color": "#4f46e5",

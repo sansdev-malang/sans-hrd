@@ -82,6 +82,14 @@
 
         <!-- SYSTEM SWITCH & LOGOUT -->
         <section class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-3xl overflow-hidden shadow-2xs divide-y divide-slate-100 dark:divide-zinc-800">
+            <button type="button" data-pwa-install-trigger onclick="window.saansShowInstallSheet?.()"
+                    class="hidden w-full flex items-center justify-between px-4 py-3.5 text-xs font-bold text-[#009846] dark:text-emerald-400 active:bg-slate-50 dark:active:bg-zinc-800">
+                <span class="flex items-center gap-3">
+                    <i data-lucide="smartphone" class="w-4 h-4"></i>
+                    <span>Pasang Aplikasi di HP</span>
+                </span>
+                <i data-lucide="chevron-right" class="w-4 h-4 opacity-70"></i>
+            </button>
             <a href="{{ route('ui-mode.switch', 'desktop') }}"
                class="flex items-center justify-between px-4 py-3.5 text-xs font-bold text-slate-700 dark:text-slate-200 active:bg-slate-50 dark:active:bg-zinc-800">
                 <span class="flex items-center gap-3">
