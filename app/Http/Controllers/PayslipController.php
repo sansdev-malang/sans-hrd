@@ -122,8 +122,8 @@ class PayslipController extends Controller
             'employee_id' => 'required|integer',
             'school_unit_id' => 'required|integer',
             'period' => 'required|string|size:7', // YYYY-MM
-            'payslip_file' => ($exists ? 'nullable' : 'required') . '|mimes:pdf|max:5120', // 5MB max
-            'attachment_file' => 'nullable|file|mimes:pdf,png,jpg,jpeg|max:5120', // 5MB max
+            'payslip_file' => ($exists ? 'nullable' : 'required') . '|file|mimes:pdf|extensions:pdf|max:5120', // 5MB max
+            'attachment_file' => 'nullable|file|mimes:pdf,png,jpg,jpeg|extensions:pdf,png,jpg,jpeg|max:5120', // 5MB max
         ]);
 
         try {
@@ -160,7 +160,10 @@ class PayslipController extends Controller
                 }
 
                 $attachmentFile = $request->file('attachment_file');
-                $ext = strtolower($attachmentFile->getClientOriginalExtension());
+                $ext = strtolower((string) ($attachmentFile->extension() ?: $attachmentFile->getClientOriginalExtension()));
+                if (! in_array($ext, ['pdf', 'png', 'jpg', 'jpeg'], true)) {
+                    $ext = 'pdf';
+                }
                 
                 if (in_array($ext, ['png', 'jpg', 'jpeg'])) {
                     // Compress Image using Intervention Image (v4)

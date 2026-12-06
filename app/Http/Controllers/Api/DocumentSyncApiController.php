@@ -33,7 +33,7 @@ class DocumentSyncApiController extends Controller
             'document_number' => 'nullable|string|max:120',
             'document_date' => 'nullable|date',
             'notes' => 'nullable|string',
-            'file' => 'nullable|file|max:10240',
+            'file' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|extensions:pdf,jpg,jpeg,png,webp|max:10240',
         ]);
 
         if ($validated['category'] === EmployeeDocument::CATEGORY_SK) {
