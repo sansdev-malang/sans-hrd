@@ -45,7 +45,7 @@ class PwaController extends Controller
             'scope' => '/',
             'display' => 'standalone',
             'background_color' => '#09090b',
-            'theme_color' => '#4f46e5',
+            'theme_color' => '#009846',
             'orientation' => 'any',
             'categories' => ['education', 'productivity', 'business'],
             'icons' => $icons,

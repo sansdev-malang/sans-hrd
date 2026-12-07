@@ -10,7 +10,7 @@
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
         <meta name="apple-mobile-web-app-title" content="{{ setting('app_name', 'SANS HRD') }}">
         @php
-            $pwaVer = substr(md5((string) setting('app_name', 'SANS HRD') . '|' . (string) (setting('app_favicon') ?: setting('app_logo'))), 0, 10);
+            $pwaVer = substr(md5((string) setting('app_name', 'SANS HRD') . '|' . (string) (setting('app_favicon') ?: setting('app_logo')) . '|009846'), 0, 10);
         @endphp
         <link rel="manifest" href="{{ url('/pwa-manifest?v=' . $pwaVer) }}">
         <link rel="apple-touch-icon" href="{{ url('/pwa-icon/180?v=' . $pwaVer) }}">

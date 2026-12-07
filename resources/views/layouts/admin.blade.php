@@ -51,10 +51,10 @@
 
         <!-- PWA Settings -->
         @php
-            $pwaVer = substr(md5((string) setting('app_name', 'SANS HRD') . '|' . (string) (setting('app_favicon') ?: setting('app_logo'))), 0, 10);
+            $pwaVer = substr(md5((string) setting('app_name', 'SANS HRD') . '|' . (string) (setting('app_favicon') ?: setting('app_logo')) . '|009846'), 0, 10);
         @endphp
         <link rel="manifest" href="{{ url('/pwa-manifest?v=' . $pwaVer) }}">
-        <meta name="theme-color" content="#4f46e5">
+        <meta name="theme-color" content="#009846">
         <meta name="mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="default">

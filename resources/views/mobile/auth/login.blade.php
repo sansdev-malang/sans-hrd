@@ -6,8 +6,8 @@
     <meta name="theme-color" content="#009846">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <link rel="manifest" href="{{ asset('manifest.json') }}">
-    <link rel="apple-touch-icon" href="{{ asset('icons/icon-192x192.png') }}">
+    <link rel="manifest" href="{{ url('/pwa-manifest?v=009846') }}">
+    <link rel="apple-touch-icon" href="{{ url('/pwa-icon/180?v=009846') }}">
     <title>Masuk — {{ setting('app_name', 'SAANS') }}</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">

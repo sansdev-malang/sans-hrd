@@ -137,8 +137,9 @@
             </div>
         </div>
         <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
-            <button type="button" id="saans-pwa-banner-cta" class="saans-pwa-btn-primary" style="height: 28px; padding: 0 10px; font-size: 11px; border-radius: 10px;">
-                Install
+            <button type="button" id="saans-pwa-banner-cta" class="saans-pwa-btn-primary" style="height: 28px; padding: 0 11px; font-size: 11px; border-radius: 10px; display: inline-flex; align-items: center; gap: 4px;">
+                <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Install</span>
             </button>
             <button type="button" id="saans-pwa-banner-dismiss" aria-label="Tutup" style="width: 26px; height: 26px; border-radius: 999px; border: none; background: rgba(148,163,184,0.18); color: inherit; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">
                 <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
@@ -328,19 +329,8 @@
         if (!banner || isStandalone() || isMarkedInstalled() || isSnoozed()) return;
         activeBannerMode = mode;
 
-        if (mode === 'native') {
-            if (bannerTitle) bannerTitle.textContent = 'Pasang ' + APP_NAME;
-            if (bannerSub) bannerSub.textContent = 'Install aplikasi agar lebih cepat dibuka';
-            if (bannerCta) bannerCta.textContent = 'Install';
-        } else if (mode === 'inapp') {
-            if (bannerTitle) bannerTitle.textContent = 'Buka di Chrome / Safari';
-            if (bannerSub) bannerSub.textContent = 'Agar aplikasi ' + APP_NAME + ' bisa diinstall';
-            if (bannerCta) bannerCta.textContent = 'Panduan';
-        } else {
-            if (bannerTitle) bannerTitle.textContent = 'Pasang ' + APP_NAME + ' di iPhone';
-            if (bannerSub) bannerSub.textContent = 'Tambahkan ikon aplikasi ke layar utama';
-            if (bannerCta) bannerCta.textContent = 'Cara Pasang';
-        }
+        if (bannerTitle) bannerTitle.textContent = APP_NAME;
+        if (bannerSub) bannerSub.textContent = 'Install untuk akses cepat';
 
         banner.style.display = 'flex';
     }
