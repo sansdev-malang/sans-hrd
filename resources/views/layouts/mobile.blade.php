@@ -4,13 +4,13 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta name="csrf-token" content="{{ csrf_token() }}">
-        <meta name="theme-color" content="#ffffff">
+        <meta name="theme-color" content="#009846">
         <meta name="mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-capable" content="yes">
-        <meta name="apple-mobile-web-app-status-bar-style" content="default">
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
         <meta name="apple-mobile-web-app-title" content="{{ setting('app_name', 'SANS HRD') }}">
         @php
-            $pwaVer = substr(md5((string) setting('app_name', 'SANS HRD') . '|' . (string) (setting('app_favicon') ?: setting('app_logo')) . '|adaptive1'), 0, 10);
+            $pwaVer = substr(md5((string) setting('app_name', 'SANS HRD') . '|' . (string) (setting('app_favicon') ?: setting('app_logo')) . '|green2'), 0, 10);
         @endphp
         <link rel="manifest" href="{{ url('/pwa-manifest?v=' . $pwaVer) }}">
         <link rel="apple-touch-icon" href="{{ url('/pwa-icon/180?v=' . $pwaVer) }}">
@@ -50,7 +50,7 @@
             window.syncMobileThemeMeta = function () {
                 const isDark = document.documentElement.classList.contains('dark');
                 const meta = document.querySelector('meta[name="theme-color"]');
-                if (meta) meta.setAttribute('content', isDark ? '#0c0e12' : '#ffffff');
+                if (meta) meta.setAttribute('content', isDark ? '#064e3b' : '#009846');
             };
             window.syncMobileThemeMeta();
         </script>
