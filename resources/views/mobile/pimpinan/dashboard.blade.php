@@ -92,23 +92,25 @@
                 <p class="leading-relaxed">Akun ({{ $user->email }}) belum ditautkan ke data pegawai unit YAYASAN / sekolah. Hubungi HRD Pusat agar absensi dan cuti aktif.</p>
             </div>
         @else
-            <!-- LIVE CHECK-IN / OUT SUMMARY -->
-            <section class="grid grid-cols-3 gap-2.5">
-                <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3 text-center shadow-2xs">
-                    <span class="text-[10px] font-bold uppercase text-slate-400 block">Masuk</span>
-                    <span class="text-base font-extrabold font-mono text-slate-900 dark:text-white mt-1 block">{{ $jamMasuk }}</span>
-                </div>
-                <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3 text-center shadow-2xs">
-                    <span class="text-[10px] font-bold uppercase text-slate-400 block">Pulang</span>
-                    <span class="text-base font-extrabold font-mono text-slate-900 dark:text-white mt-1 block">{{ $jamPulang }}</span>
-                </div>
-                <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3 text-center shadow-2xs">
-                    <span class="text-[10px] font-bold uppercase text-slate-400 block">Status</span>
-                    <span class="text-xs font-extrabold text-[#009846] dark:text-emerald-400 mt-1.5 block truncate">{{ $statusText }}</span>
-                </div>
-            </section>
+            @if(!empty($attState['allow_app_attendance']))
+                <!-- LIVE CHECK-IN / OUT SUMMARY -->
+                <section class="grid grid-cols-3 gap-2.5">
+                    <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3 text-center shadow-2xs">
+                        <span class="text-[10px] font-bold uppercase text-slate-400 block">Masuk</span>
+                        <span class="text-base font-extrabold font-mono text-slate-900 dark:text-white mt-1 block">{{ $jamMasuk }}</span>
+                    </div>
+                    <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3 text-center shadow-2xs">
+                        <span class="text-[10px] font-bold uppercase text-slate-400 block">Pulang</span>
+                        <span class="text-base font-extrabold font-mono text-slate-900 dark:text-white mt-1 block">{{ $jamPulang }}</span>
+                    </div>
+                    <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3 text-center shadow-2xs">
+                        <span class="text-[10px] font-bold uppercase text-slate-400 block">Status</span>
+                        <span class="text-xs font-extrabold text-[#009846] dark:text-emerald-400 mt-1.5 block truncate">{{ $statusText }}</span>
+                    </div>
+                </section>
+            @endif
 
-            <!-- TACTILE CHECK-IN / CHECK-OUT STEPPER CARD -->
+            <!-- PRESENSI HARIAN CARD -->
             <section class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-3xl p-4 shadow-2xs space-y-3.5">
                 <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2 min-w-0">
@@ -123,13 +125,18 @@
                         <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 text-[10px] font-extrabold shrink-0">
                             <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span> Bertugas
                         </span>
-                    @else
+                    @elseif(!empty($attState['allow_app_attendance']))
                         <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 text-[10px] font-extrabold shrink-0">
                             Siap Check-In
+                        </span>
+                    @else
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 text-[10px] font-extrabold shrink-0">
+                            <i data-lucide="scan-face" class="w-3 h-3"></i> Mode Mesin
                         </span>
                     @endif
                 </div>
 
+                @if(!empty($attState['allow_app_attendance']))
                 <!-- 2-STEP VISUAL STATUS STEPPER -->
                 <div class="grid grid-cols-2 gap-2.5">
                     <div class="rounded-2xl p-3 border {{ $attState['has_checked_in'] ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-[#009846]/30' : 'bg-slate-50 dark:bg-zinc-950 border-slate-200/80 dark:border-zinc-800' }}">
@@ -175,7 +182,6 @@
                     </div>
                 </div>
 
-                @if($attState['allow_app_attendance'])
                 @if($attState['status'] === 'completed')
                     <div class="rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-[#009846]/25 px-4 py-3 flex items-center gap-3">
                         <div class="w-9 h-9 rounded-xl bg-[#009846] text-white flex items-center justify-center shrink-0">
@@ -258,16 +264,37 @@
                         </div>
                     @endif
                 @endif
-                @endif
 
-                @if($attState['allow_app_attendance'])
-                    <p class="text-[11px] text-slate-400 dark:text-zinc-500 leading-relaxed">
-                        @if($attState['allow_machine_attendance'])
-                            Tap mesin ZKTeco di unit mana pun otomatis terhubung dengan status Check-In / Check-Out aplikasi.
-                        @else
-                            Mode absensi Anda diatur khusus melalui Aplikasi Portal (mesin ZKTeco dinonaktifkan).
-                        @endif
-                    </p>
+                <p class="text-[11px] text-slate-400 dark:text-zinc-500 leading-relaxed">
+                    @if($attState['allow_machine_attendance'])
+                        Tap mesin ZKTeco di unit mana pun otomatis terhubung dengan status Check-In / Check-Out aplikasi.
+                    @else
+                        Mode absensi Anda diatur khusus melalui Aplikasi Portal (mesin ZKTeco dinonaktifkan).
+                    @endif
+                </p>
+                @else
+                <div class="grid grid-cols-3 gap-2.5">
+                    <div class="rounded-2xl p-3 text-center border {{ $attState['has_checked_in'] ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-[#009846]/30' : 'bg-slate-50 dark:bg-zinc-950 border-slate-200/80 dark:border-zinc-800' }}">
+                        <span class="text-[10px] font-bold uppercase text-slate-400 block">Masuk</span>
+                        <span class="text-base font-extrabold font-mono {{ $attState['has_checked_in'] ? 'text-slate-900 dark:text-white' : 'text-slate-400' }} mt-1 block">{{ $jamMasuk }}</span>
+                    </div>
+                    <div class="rounded-2xl p-3 text-center border {{ $attState['has_checked_out'] ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-[#009846]/30' : 'bg-slate-50 dark:bg-zinc-950 border-slate-200/80 dark:border-zinc-800' }}">
+                        <span class="text-[10px] font-bold uppercase text-slate-400 block">Pulang</span>
+                        <span class="text-base font-extrabold font-mono {{ $attState['has_checked_out'] ? 'text-slate-900 dark:text-white' : 'text-slate-400' }} mt-1 block">{{ $jamPulang }}</span>
+                    </div>
+                    <div class="rounded-2xl p-3 text-center border bg-slate-50 dark:bg-zinc-950 border-slate-200/80 dark:border-zinc-800">
+                        <span class="text-[10px] font-bold uppercase text-slate-400 block">Status</span>
+                        <span class="text-xs font-extrabold text-[#009846] dark:text-emerald-400 mt-1.5 block truncate">{{ $statusText }}</span>
+                    </div>
+                </div>
+
+                <p class="text-[11px] text-slate-400 dark:text-zinc-500 leading-relaxed">
+                    @if(!empty($attState['allow_machine_attendance']))
+                        Absensi menggunakan mesin ZKTeco (tap sidik jari / wajah di unit).
+                    @else
+                        Absensi mesin dan aplikasi saat ini dinonaktifkan oleh HRD.
+                    @endif
+                </p>
                 @endif
             </section>
 

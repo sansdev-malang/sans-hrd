@@ -122,6 +122,8 @@
                                     Tercatat • {{ $attState['check_out_source'] ?? 'APP' }}
                                 @elseif($attState['can_check_out'])
                                     Siap untuk Check-Out
+                                @elseif(empty($attState['allow_app_attendance']))
+                                    Belum Pulang
                                 @else
                                     Terkunci sebelum Check-In
                                 @endif
