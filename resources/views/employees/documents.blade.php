@@ -26,7 +26,36 @@
 @endphp
 
 <x-admin-layout>
-    <div class="p-3.5 sm:p-5 lg:p-6 space-y-4 sm:space-y-5 text-left"
+    <style>
+        .doc-sticky-tabs {
+            position: sticky;
+            top: var(--doc-sticky-top, 53px);
+            z-index: 20;
+            box-shadow: 0 -12px 0 0 #f8fafc, 0 6px 14px -6px rgba(15, 23, 42, 0.12);
+        }
+        .dark .doc-sticky-tabs {
+            box-shadow: 0 -12px 0 0 #09090b, 0 6px 16px -6px rgba(0, 0, 0, 0.55);
+        }
+        .doc-table-scroll {
+            overflow: auto;
+            max-height: var(--doc-table-max-h, calc(100vh - 235px));
+            min-height: 280px;
+            scrollbar-gutter: stable;
+        }
+        .doc-sticky-thead th {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background-color: #f8fafc;
+            box-shadow: inset 0 -1px 0 0 #e2e8f0;
+        }
+        .dark .doc-sticky-thead th {
+            background-color: #0b1120;
+            box-shadow: inset 0 -1px 0 0 #1e293b;
+        }
+    </style>
+
+    <div id="doc-page-root" class="p-3.5 sm:p-5 lg:p-6 space-y-4 sm:space-y-5 text-left"
          x-data="{
             activeTab: '{{ $activeTab }}',
             showModal: false,
@@ -106,7 +135,7 @@
         </section>
 
         <!-- 3 TABS + FILTER BAR -->
-        <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm space-y-4">
+        <section class="doc-sticky-tabs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm space-y-4">
             <div class="flex flex-wrap items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
                 @php
                     $tabs = [
@@ -154,9 +183,9 @@
         <!-- TAB 1: IJAZAH -->
         @if($activeTab === 'diploma')
             <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
-                <div class="overflow-x-auto">
+                <div class="doc-table-scroll">
                     <table class="w-full text-xs text-left">
-                        <thead class="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                        <thead class="doc-sticky-thead bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
                             <tr>
                                 <th class="px-4 py-3">Pegawai</th>
                                 <th class="px-4 py-3">Unit</th>
@@ -192,8 +221,9 @@
                                                 <div class="inline-flex items-center gap-1">
                                                     <a href="{{ route('employees.documents.download', [$doc['source'], $doc['unit_id'], $doc['id'], 'preview' => 1]) }}" target="_blank"
                                                        title="Lihat {{ $doc['original_filename'] ?? $label }}"
-                                                       class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-900 text-[10px] font-semibold hover:bg-emerald-100">
-                                                        PDF
+                                                       aria-label="Lihat {{ $doc['original_filename'] ?? $label }}"
+                                                       class="inline-flex items-center justify-center p-1 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-900 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors">
+                                                        <i data-lucide="eye" class="w-3 h-3"></i>
                                                     </a>
                                                     <a href="{{ route('employees.documents.download', [$doc['source'], $doc['unit_id'], $doc['id']]) }}"
                                                        title="Unduh"
@@ -240,9 +270,9 @@
         @else
             <section class="space-y-3">
                 <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
-                    <div class="overflow-x-auto">
+                    <div class="doc-table-scroll">
                         <table class="w-full text-xs text-left">
-                            <thead class="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                            <thead class="doc-sticky-thead bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
                                 <tr>
                                     <th class="px-4 py-3 w-64">Pegawai &amp; Unit</th>
                                     <th class="px-4 py-3">Daftar {{ $activeTab === 'sk' ? 'SK Pegawai (PDF)' : 'Dokumen Lainnya (PDF/Gambar)' }}</th>
@@ -446,6 +476,23 @@
     <script>
         window.__hrdEmpMap = @json($empJsMap);
         window.__hrdDocMap = @json($docJsMap);
+        (function initDocStickyLayout() {
+            const syncDocStickyMetrics = () => {
+                const root = document.getElementById('doc-page-root');
+                if (!root) return;
+                const header = document.getElementById('header');
+                const stickyTop = header ? Math.ceil(header.getBoundingClientRect().height) : 53;
+                root.style.setProperty('--doc-sticky-top', stickyTop + 'px');
+
+                const tabsBar = root.querySelector('.doc-sticky-tabs');
+                const tabsHeight = tabsBar ? Math.ceil(tabsBar.getBoundingClientRect().height) : 132;
+                const gap = window.innerWidth >= 1024 ? 44 : 36;
+                const maxH = Math.max(280, window.innerHeight - stickyTop - tabsHeight - gap);
+                root.style.setProperty('--doc-table-max-h', maxH + 'px');
+            };
+            syncDocStickyMetrics();
+            window.addEventListener('resize', syncDocStickyMetrics);
+        })();
     </script>
     @include('employees.partials.client-compress-script')
 </x-admin-layout>
