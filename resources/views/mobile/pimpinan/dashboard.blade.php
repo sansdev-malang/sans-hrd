@@ -310,7 +310,7 @@
                     <span class="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 flex items-center justify-center">
                         <i data-lucide="clock" class="w-4 h-4"></i>
                     </span>
-                    <span class="text-[10px] font-bold text-slate-700 dark:text-zinc-200 leading-tight">Uang Hadir</span>
+                    <span class="text-[10px] font-bold text-slate-700 dark:text-zinc-200 leading-tight">Presensi</span>
                 </a>
                 <a href="{{ route('pimpinan.payslips') }}" class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3 flex flex-col items-center text-center gap-2 active:scale-95 transition-transform">
                     <span class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">

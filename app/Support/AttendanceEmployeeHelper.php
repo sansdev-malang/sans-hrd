@@ -504,4 +504,103 @@ class AttendanceEmployeeHelper
             })->values();
         });
     }
+
+    /**
+     * Tentukan apakah pegawai dikecualikan dari ambang keterlambatan merah tetap (07:25).
+     */
+    public static function isShiftExemptEmployee(array $emp, bool $isShiftWorker = false): bool
+    {
+        if ($isShiftWorker) {
+            return true;
+        }
+
+        $empPosition = strtolower($emp['position'] ?? $emp['subject_position'] ?? '');
+
+        return str_contains($empPosition, 'keamanan')
+            || str_contains($empPosition, 'satpam')
+            || str_contains($empPosition, 'security')
+            || str_contains($empPosition, 'mart')
+            || str_contains($empPosition, 'toko')
+            || str_contains($empPosition, 'salehmart');
+    }
+
+    /**
+     * Evaluasi seragam status keterlambatan, pulang awal, dan warna tampilan masuk/pulang.
+     */
+    public static function evaluateDailyTimings(
+        string $dateStr,
+        ?string $checkIn,
+        ?string $checkOut,
+        ?string $shiftStart,
+        ?string $shiftEnd,
+        bool $isPicket = false,
+        bool $isShiftExempt = false,
+        bool $isForgiven = false
+    ): array {
+        $inTime = ($checkIn && preg_match('/^\d{2}:\d{2}/', trim($checkIn))) ? substr(trim($checkIn), 0, 5) : null;
+        $outTime = ($checkOut && preg_match('/^\d{2}:\d{2}/', trim($checkOut))) ? substr(trim($checkOut), 0, 5) : null;
+        $startTime = ($shiftStart && preg_match('/^\d{2}:\d{2}/', trim($shiftStart))) ? substr(trim($shiftStart), 0, 5) : null;
+        $endTime = ($shiftEnd && preg_match('/^\d{2}:\d{2}/', trim($shiftEnd))) ? substr(trim($shiftEnd), 0, 5) : null;
+
+        $isLate = false;
+        $isRedLate = false;
+        $lateMinutes = 0;
+        $earlyMinutes = 0;
+        $isEarlyCheckout = false;
+        $earlyCheckoutMinutes = 0;
+
+        if ($inTime && ! $isForgiven && $startTime) {
+            $expectedIn = Carbon::parse($dateStr . ' ' . $startTime . ':00', 'Asia/Jakarta')->second(0);
+            $actualIn = Carbon::parse($dateStr . ' ' . $inTime . ':00', 'Asia/Jakarta')->second(0);
+
+            if ($actualIn->gt($expectedIn)) {
+                $isLate = true;
+                $lateMinutes = (int) $expectedIn->diffInMinutes($actualIn);
+
+                $redLateThreshold = ($isPicket
+                    ? $expectedIn->copy()->addMinutes(25)
+                    : Carbon::parse($dateStr . ' 07:25:00', 'Asia/Jakarta'))->second(0);
+
+                if (! $isShiftExempt && $actualIn->gt($redLateThreshold)) {
+                    $isRedLate = true;
+                }
+            } else {
+                $earlyMinutes = (int) $actualIn->diffInMinutes($expectedIn);
+            }
+        }
+
+        if ($outTime && ! $isForgiven && $endTime) {
+            $expectedOut = Carbon::parse($dateStr . ' ' . $endTime . ':00', 'Asia/Jakarta')->second(0);
+            $actualOut = Carbon::parse($dateStr . ' ' . $outTime . ':00', 'Asia/Jakarta')->second(0);
+
+            if ($startTime && $startTime > $endTime) {
+                $expectedOut->addDay();
+                if ($outTime < $startTime) {
+                    $actualOut->addDay();
+                }
+            }
+
+            if ($actualOut->lt($expectedOut)) {
+                $isEarlyCheckout = true;
+                $earlyCheckoutMinutes = (int) $actualOut->diffInMinutes($expectedOut);
+            }
+        }
+
+        $checkInColor = ! $inTime
+            ? 'slate'
+            : ($isRedLate ? 'rose' : ($isLate ? 'orange' : 'emerald'));
+
+        $checkOutColor = $isEarlyCheckout ? 'rose' : 'slate';
+
+        return [
+            'is_late' => $isLate,
+            'is_red_late' => $isRedLate,
+            'late_minutes' => $lateMinutes,
+            'early_minutes' => $earlyMinutes,
+            'is_early_checkout' => $isEarlyCheckout,
+            'early_checkout_minutes' => $earlyCheckoutMinutes,
+            'check_in_color' => $checkInColor,
+            'check_out_color' => $checkOutColor,
+        ];
+    }
 }

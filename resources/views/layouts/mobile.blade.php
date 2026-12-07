@@ -256,7 +256,7 @@
                         @php
                             $pNavs = [
                                 ['route' => 'pimpinan.dashboard', 'active' => Request::routeIs('pimpinan.dashboard', 'dashboard'), 'icon' => 'home', 'label' => 'Beranda'],
-                                ['route' => 'pimpinan.history', 'active' => Request::routeIs('pimpinan.history'), 'icon' => 'calendar-days', 'label' => 'Riwayat'],
+                                ['route' => 'pimpinan.history', 'active' => Request::routeIs('pimpinan.history'), 'icon' => 'calendar-days', 'label' => 'Presensi'],
                                 ['route' => 'pimpinan.payslips', 'active' => Request::routeIs('pimpinan.payslips*'), 'icon' => 'wallet', 'label' => 'Slip Gaji'],
                                 ['route' => 'pimpinan.leaves', 'active' => Request::routeIs('pimpinan.leaves*'), 'icon' => 'file-check-2', 'label' => 'Izin/Cuti'],
                                 ['route' => 'pimpinan.profile', 'active' => Request::routeIs('pimpinan.profile*'), 'icon' => 'user-round', 'label' => 'Profil'],
@@ -560,19 +560,19 @@
 
                 document.addEventListener('change', (e) => {
                     const el = e.target;
-                    if (!el || el.tagName !== 'SELECT') return;
+                    if (!el || (el.tagName !== 'SELECT' && el.tagName !== 'INPUT')) return;
                     const inlineHandler = el.getAttribute('onchange') || '';
                     if (!inlineHandler.includes('submit')) return;
                     const form = el.closest('form');
                     if (!form || form.hasAttribute('data-no-loader')) return;
                     const method = (form.getAttribute('method') || 'GET').toUpperCase();
                     if (method === 'GET') {
-                        showMobilePageSkeleton();
+                        showMobilePageSkeleton(el.getAttribute('data-loading-title') || null);
                     } else {
                         document.getElementById('global-loading-overlay')?.classList.remove('hidden');
                         if (typeof NProgress !== 'undefined') NProgress.start();
                     }
-                });
+                }, true);
 
                 window.addEventListener('pageshow', () => {
                     resetMobilePageSkeleton();

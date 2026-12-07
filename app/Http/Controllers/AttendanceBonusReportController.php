@@ -421,6 +421,7 @@ class AttendanceBonusReportController extends Controller
 
             $totalPresent = 0;
             $totalLateMinutes = 0;
+            $totalLateCount = 0;
             $totalAbsent = 0;
             $totalBonusNominal = 0;
             $dailyDetails = [];
@@ -494,6 +495,7 @@ class AttendanceBonusReportController extends Controller
 
                 // Check Shift Assignment
                 $hasShiftToday = false;
+                $isShiftWorker = false;
                 $shiftStartTime = null;
                 $shiftEndTime = null;
                 $shiftName = null;
@@ -502,6 +504,9 @@ class AttendanceBonusReportController extends Controller
 
                 if (isset($assignedShifts[$shiftKey])) {
                     foreach ($assignedShifts[$shiftKey] as $assignment) {
+                        if ($assignment->workingShift?->is_shift) {
+                            $isShiftWorker = true;
+                        }
                         $assignStartDate = substr($assignment->start_date, 0, 10);
                         $assignEndDate = $assignment->end_date ? substr($assignment->end_date, 0, 10) : null;
                         if ($dateStr >= $assignStartDate && (!$assignEndDate || $dateStr <= $assignEndDate)) {
@@ -629,6 +634,12 @@ class AttendanceBonusReportController extends Controller
 
                     $dailyLateMinutes = 0;
                     $earlyMinutes = 0;
+                    $isLate = false;
+                    $isRedLate = false;
+                    $isEarlyCheckout = false;
+                    $earlyCheckoutMinutes = 0;
+                    $checkInColor = 'slate';
+                    $checkOutColor = 'slate';
                     $dailyStatus = 'Absent';
                     $dailyCheckIn = null;
                     $dailyCheckOut = null;
@@ -660,27 +671,31 @@ class AttendanceBonusReportController extends Controller
                         }
                         $totalPresent++;
 
-                        // Calculate Early / Late
-                        if ($checkInLog && !$isDinas && !$isRewardHoliday && !$isKedinasan) {
-                            $checkInCarbon = Carbon::parse($checkInLog);
+                        // Calculate Early / Late / Early Checkout via shared timing helper
+                        if (($checkInLog || $checkOutLog) && !$isDinas && !$isRewardHoliday && !$isKedinasan) {
                             $isForgiven = $hasRequiresAttendanceLeave && $activeLeave && (!$activeLeave->gets_presence_bonus && $activeLeave->status_code !== 'H');
+                            $timing = \App\Support\AttendanceEmployeeHelper::evaluateDailyTimings(
+                                $dateStr,
+                                $checkInLog ? substr($checkInLog, 11, 5) : null,
+                                $checkOutLog ? substr($checkOutLog, 11, 5) : null,
+                                substr($shiftStartTime, 0, 5),
+                                substr($shiftEndTime, 0, 5),
+                                $isPicketToday,
+                                \App\Support\AttendanceEmployeeHelper::isShiftExemptEmployee($emp, $isShiftWorker),
+                                $isForgiven
+                            );
+                            $dailyLateMinutes = $timing['late_minutes'];
+                            $earlyMinutes = $timing['early_minutes'];
+                            $isLate = $timing['is_late'];
+                            $isRedLate = $timing['is_red_late'];
+                            $isEarlyCheckout = $timing['is_early_checkout'];
+                            $earlyCheckoutMinutes = $timing['early_checkout_minutes'];
+                            $checkInColor = $timing['check_in_color'];
+                            $checkOutColor = $timing['check_out_color'];
 
-                            if ($isForgiven) {
-                                $dailyLateMinutes = 0;
-                                $earlyMinutes = 0;
-                            } else {
-                                $checkInMin = $checkInCarbon->copy()->second(0);
-                                $expectedMin = $expectedIn->copy()->second(0);
-
-                                if ($checkInMin->gt($expectedMin)) {
-                                    $diff = (int) $expectedMin->diffInMinutes($checkInMin);
-                                    $dailyLateMinutes = $diff;
-                                    $totalLateMinutes += $diff;
-                                    $earlyMinutes = 0;
-                                } else {
-                                    $earlyMinutes = (int) $checkInMin->diffInMinutes($expectedMin);
-                                    $dailyLateMinutes = 0;
-                                }
+                            if ($isLate) {
+                                $totalLateCount++;
+                                $totalLateMinutes += $dailyLateMinutes;
                             }
                         }
 
@@ -749,8 +764,14 @@ class AttendanceBonusReportController extends Controller
                         'shift_end' => substr($shiftEndTime, 0, 5),
                         'check_in' => $dailyCheckIn,
                         'check_out' => $dailyCheckOut,
+                        'is_late' => $isLate,
+                        'is_red_late' => $isRedLate,
                         'late_minutes' => $dailyLateMinutes,
                         'early_minutes' => $earlyMinutes,
+                        'is_early_checkout' => $isEarlyCheckout,
+                        'early_checkout_minutes' => $earlyCheckoutMinutes,
+                        'check_in_color' => $checkInColor,
+                        'check_out_color' => $checkOutColor,
                         'status' => $dailyStatus,
                         'bonus_nominal' => $dailyBonus,
                         'tier_level' => $dailyTierLevel,
@@ -770,8 +791,14 @@ class AttendanceBonusReportController extends Controller
                         'shift_end' => null,
                         'check_in' => null,
                         'check_out' => null,
+                        'is_late' => false,
+                        'is_red_late' => false,
                         'late_minutes' => 0,
                         'early_minutes' => 0,
+                        'is_early_checkout' => false,
+                        'early_checkout_minutes' => 0,
+                        'check_in_color' => 'slate',
+                        'check_out_color' => 'slate',
                         'status' => 'Off',
                         'bonus_nominal' => 0,
                         'tier_level' => null,
@@ -792,6 +819,7 @@ class AttendanceBonusReportController extends Controller
                 'employee' => $emp,
                 'total_present' => $totalPresent,
                 'total_late_minutes' => $totalLateMinutes,
+                'total_late_count' => $totalLateCount,
                 'total_absent' => $totalAbsent,
                 'bonus_nominal' => $totalBonusNominal,
                 'daily_details' => $dailyDetails,

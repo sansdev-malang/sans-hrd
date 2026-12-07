@@ -366,37 +366,6 @@ class AttendanceApiController extends Controller
                     }
 
                     if ($checkInLog || $checkOutLog) {
-                        $isLate = false;
-                        $isRedLate = false;
-                        $lateMinutes = 0;
-                        $earlyMinutes = 0;
-
-                        if ($checkInLog) {
-                            $empPosition = strtolower($emp['position'] ?? $emp['subject_position'] ?? '');
-                            $isShiftExempt = $isShiftWorker 
-                                || str_contains($empPosition, 'keamanan') 
-                                || str_contains($empPosition, 'satpam') 
-                                || str_contains($empPosition, 'security') 
-                                || str_contains($empPosition, 'mart') 
-                                || str_contains($empPosition, 'toko') 
-                                || str_contains($empPosition, 'salehmart');
-
-                            $checkInCarbon = \Carbon\Carbon::parse($checkInLog);
-
-                            if ($checkInCarbon->second(0) > $expectedIn->second(0)) {
-                                $isLate = true;
-                                $lateMinutes = (int) abs($checkInCarbon->diffInMinutes($expectedIn));
-                            } else {
-                                $earlyMinutes = (int) abs($expectedIn->diffInMinutes($checkInCarbon));
-                            }
-
-                            // Only non-roster/non-shift staff who arrive after 07:25 (or 25 mins after picket start) get is_red_late
-                            $redLateThreshold = $isPicketToday ? $expectedIn->copy()->addMinutes(25) : \Carbon\Carbon::parse($dateStr . ' 07:25:00');
-                            if (!$isShiftExempt && $checkInCarbon->second(0) > $redLateThreshold->second(0)) {
-                                $isRedLate = true;
-                            }
-                        }
-
                         if ($checkInLog && $checkOutLog && $checkInLog === $checkOutLog) {
                             $diffIn = abs(\Carbon\Carbon::parse($checkInLog)->diffInMinutes($expectedIn));
                             $diffOut = abs(\Carbon\Carbon::parse($checkOutLog)->diffInMinutes($expectedOut));
@@ -419,6 +388,20 @@ class AttendanceApiController extends Controller
                             }
                         }
 
+                        $timing = \App\Support\AttendanceEmployeeHelper::evaluateDailyTimings(
+                            $dateStr,
+                            $checkInLog ? substr($checkInLog, 11, 5) : null,
+                            $checkOutLog ? substr($checkOutLog, 11, 5) : null,
+                            $shiftStartTime ? substr($shiftStartTime, 0, 5) : null,
+                            $shiftEndTime ? substr($shiftEndTime, 0, 5) : null,
+                            $isPicketToday,
+                            \App\Support\AttendanceEmployeeHelper::isShiftExemptEmployee($emp, $isShiftWorker)
+                        );
+                        $isLate = $timing['is_late'];
+                        $isRedLate = $timing['is_red_late'];
+                        $lateMinutes = $timing['late_minutes'];
+                        $earlyMinutes = $timing['early_minutes'];
+
                         $dailyDetails[$dateStr] = [
                             'status' => 'Hadir',
                             'check_in' => $checkInLog ? substr($checkInLog, 11, 5) : null,
@@ -427,6 +410,10 @@ class AttendanceApiController extends Controller
                             'is_red_late' => $isRedLate,
                             'late_minutes' => $lateMinutes,
                             'early_minutes' => $earlyMinutes,
+                            'is_early_checkout' => $timing['is_early_checkout'],
+                            'early_checkout_minutes' => $timing['early_checkout_minutes'],
+                            'check_in_color' => $timing['check_in_color'],
+                            'check_out_color' => $timing['check_out_color'],
                             'shift_name' => $shiftName ?? ($isShiftWorker ? 'Shift' : 'Reguler'),
                             'shift_start' => $shiftStartTime,
                             'shift_end' => $shiftEndTime,
@@ -494,10 +481,27 @@ class AttendanceApiController extends Controller
 
                     if (!$isRestDay && ($activeLeave->status === 'Approved' || $activeLeave->status === 'Pending')) {
                         $isKedinasanLeave = str_contains(strtolower($originalType), 'dinas') || str_contains(strtolower($originalType), 'kedinasan');
-                        $isLateForLeave = false;
-                        if (!$isKedinasanLeave && !empty($checkInLog)) {
-                            $isLateForLeave = $isLate;
-                        }
+                        $leaveTiming = ($checkInLog || $checkOutLog)
+                            ? \App\Support\AttendanceEmployeeHelper::evaluateDailyTimings(
+                                $dateStr,
+                                $checkInLog ? substr($checkInLog, 11, 5) : null,
+                                $checkOutLog ? substr($checkOutLog, 11, 5) : null,
+                                $shiftStartTime ? substr($shiftStartTime, 0, 5) : null,
+                                $shiftEndTime ? substr($shiftEndTime, 0, 5) : null,
+                                $isPicketToday,
+                                \App\Support\AttendanceEmployeeHelper::isShiftExemptEmployee($emp, $isShiftWorker),
+                                $isKedinasanLeave
+                            )
+                            : [
+                                'is_late' => false,
+                                'is_red_late' => false,
+                                'late_minutes' => 0,
+                                'early_minutes' => 0,
+                                'is_early_checkout' => false,
+                                'early_checkout_minutes' => 0,
+                                'check_in_color' => 'slate',
+                                'check_out_color' => 'slate',
+                            ];
 
                         $dailyDetails[$dateStr] = [
                             'status' => 'Cuti/Izin',
@@ -506,10 +510,14 @@ class AttendanceApiController extends Controller
                             'leave_type' => $originalType,
                             'check_in' => $checkInLog ? substr($checkInLog, 11, 5) : null,
                             'check_out' => $checkOutLog ? substr($checkOutLog, 11, 5) : null,
-                            'is_late' => $isLateForLeave,
-                            'is_red_late' => ($isLateForLeave && $isRedLate),
-                            'late_minutes' => $isLateForLeave ? $lateMinutes : 0,
-                            'early_minutes' => !empty($checkInLog) ? $earlyMinutes : 0,
+                            'is_late' => $leaveTiming['is_late'],
+                            'is_red_late' => $leaveTiming['is_red_late'],
+                            'late_minutes' => $leaveTiming['late_minutes'],
+                            'early_minutes' => $leaveTiming['early_minutes'],
+                            'is_early_checkout' => $leaveTiming['is_early_checkout'],
+                            'early_checkout_minutes' => $leaveTiming['early_checkout_minutes'],
+                            'check_in_color' => $leaveTiming['check_in_color'],
+                            'check_out_color' => $leaveTiming['check_out_color'],
                             'shift_name' => $shiftName ?? ($isShiftWorker ? 'Shift' : 'Reguler'),
                             'shift_start' => $shiftStartTime,
                             'shift_end' => $shiftEndTime,
@@ -788,6 +796,7 @@ class AttendanceApiController extends Controller
 
             $totalPresent = 0;
             $totalLateMinutes = 0;
+            $totalLateCount = 0;
             $totalAbsent = 0;
             $totalBonusNominal = 0;
             $dailyDetails = [];
@@ -852,6 +861,7 @@ class AttendanceApiController extends Controller
 
                 // Check Shift Assignment
                 $hasShiftToday = false;
+                $isShiftWorker = false;
                 $shiftStartTime = null;
                 $shiftEndTime = null;
                 $shiftName = null;
@@ -861,6 +871,9 @@ class AttendanceApiController extends Controller
 
                 if (isset($assignedShifts[$shiftKey])) {
                     foreach ($assignedShifts[$shiftKey] as $assignment) {
+                        if ($assignment->workingShift?->is_shift) {
+                            $isShiftWorker = true;
+                        }
                         $assignStartDate = substr($assignment->start_date, 0, 10);
                         $assignEndDate = $assignment->end_date ? substr($assignment->end_date, 0, 10) : null;
                         if ($dateStr >= $assignStartDate && (!$assignEndDate || $dateStr <= $assignEndDate)) {
@@ -997,6 +1010,12 @@ class AttendanceApiController extends Controller
 
                     $dailyLateMinutes = 0;
                     $earlyMinutes = 0;
+                    $isLate = false;
+                    $isRedLate = false;
+                    $isEarlyCheckout = false;
+                    $earlyCheckoutMinutes = 0;
+                    $checkInColor = 'slate';
+                    $checkOutColor = 'slate';
                     $dailyStatus = 'Absent';
                     $dailyCheckIn = null;
                     $dailyCheckOut = null;
@@ -1028,27 +1047,31 @@ class AttendanceApiController extends Controller
                         }
                         $totalPresent++;
 
-                        // Calculate Early / Late
-                        if ($checkInLog && !$isDinas && !$isRewardHoliday && !$isKedinasan) {
-                            $checkInCarbon = Carbon::parse($checkInLog);
+                        // Calculate Early / Late / Early Checkout via shared timing helper
+                        if (($checkInLog || $checkOutLog) && !$isDinas && !$isRewardHoliday && !$isKedinasan) {
                             $isForgiven = $hasRequiresAttendanceLeave && $activeLeave && (!$activeLeave->gets_presence_bonus && $activeLeave->status_code !== 'H');
+                            $timing = \App\Support\AttendanceEmployeeHelper::evaluateDailyTimings(
+                                $dateStr,
+                                $checkInLog ? substr($checkInLog, 11, 5) : null,
+                                $checkOutLog ? substr($checkOutLog, 11, 5) : null,
+                                substr($shiftStartTime, 0, 5),
+                                substr($shiftEndTime, 0, 5),
+                                $isPicketToday,
+                                \App\Support\AttendanceEmployeeHelper::isShiftExemptEmployee($emp, $isShiftWorker),
+                                $isForgiven
+                            );
+                            $dailyLateMinutes = $timing['late_minutes'];
+                            $earlyMinutes = $timing['early_minutes'];
+                            $isLate = $timing['is_late'];
+                            $isRedLate = $timing['is_red_late'];
+                            $isEarlyCheckout = $timing['is_early_checkout'];
+                            $earlyCheckoutMinutes = $timing['early_checkout_minutes'];
+                            $checkInColor = $timing['check_in_color'];
+                            $checkOutColor = $timing['check_out_color'];
 
-                            if ($isForgiven) {
-                                $dailyLateMinutes = 0;
-                                $earlyMinutes = 0;
-                            } else {
-                                $checkInMin = $checkInCarbon->copy()->second(0);
-                                $expectedMin = $expectedIn->copy()->second(0);
-
-                                if ($checkInMin->gt($expectedMin)) {
-                                    $diff = (int) $expectedMin->diffInMinutes($checkInMin);
-                                    $dailyLateMinutes = $diff;
-                                    $totalLateMinutes += $diff;
-                                    $earlyMinutes = 0;
-                                } else {
-                                    $earlyMinutes = (int) $checkInMin->diffInMinutes($expectedMin);
-                                    $dailyLateMinutes = 0;
-                                }
+                            if ($isLate) {
+                                $totalLateCount++;
+                                $totalLateMinutes += $dailyLateMinutes;
                             }
                         }
 
@@ -1119,8 +1142,14 @@ class AttendanceApiController extends Controller
                         'shift_end' => substr($shiftEndTime, 0, 5),
                         'check_in' => $dailyCheckIn,
                         'check_out' => $dailyCheckOut,
+                        'is_late' => $isLate,
+                        'is_red_late' => $isRedLate,
                         'late_minutes' => $dailyLateMinutes,
                         'early_minutes' => $earlyMinutes,
+                        'is_early_checkout' => $isEarlyCheckout,
+                        'early_checkout_minutes' => $earlyCheckoutMinutes,
+                        'check_in_color' => $checkInColor,
+                        'check_out_color' => $checkOutColor,
                         'status' => $dailyStatus,
                         'bonus_nominal' => $dailyBonus,
                         'tier_level' => $dailyTierLevel,
@@ -1142,8 +1171,14 @@ class AttendanceApiController extends Controller
                         'shift_end' => null,
                         'check_in' => null,
                         'check_out' => null,
+                        'is_late' => false,
+                        'is_red_late' => false,
                         'late_minutes' => 0,
                         'early_minutes' => 0,
+                        'is_early_checkout' => false,
+                        'early_checkout_minutes' => 0,
+                        'check_in_color' => 'slate',
+                        'check_out_color' => 'slate',
                         'status' => 'Off',
                         'bonus_nominal' => 0,
                         'tier_level' => null,
@@ -1190,6 +1225,7 @@ class AttendanceApiController extends Controller
                 'employee' => $emp,
                 'total_present' => $totalPresent,
                 'total_late_minutes' => $totalLateMinutes,
+                'total_late_count' => $totalLateCount,
                 'total_absent' => $totalAbsent,
                 'bonus_nominal' => $totalBonusNominal,
                 'active_shifts' => $activeShiftsData,

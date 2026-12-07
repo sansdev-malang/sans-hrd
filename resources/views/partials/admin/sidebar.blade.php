@@ -46,7 +46,7 @@
                 </a>
                 <a href="{{ route('pimpinan.history') }}" class="menu-item flex items-center gap-3 px-3 py-2 rounded-lg text-xs {{ Request::routeIs('pimpinan.history') ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-50 font-medium' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-900/50' }}">
                     <i data-lucide="calendar-days" class="menu-icon w-4 h-4 shrink-0"></i>
-                    <span class="menu-text">Riwayat &amp; Uang Hadir</span>
+                    <span class="menu-text">Presensi &amp; Uang Hadir</span>
                 </a>
                 <a href="{{ route('pimpinan.payslips') }}" class="menu-item flex items-center gap-3 px-3 py-2 rounded-lg text-xs {{ Request::routeIs('pimpinan.payslips*') ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-50 font-medium' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-900/50' }}">
                     <i data-lucide="wallet" class="menu-icon w-4 h-4 shrink-0"></i>
