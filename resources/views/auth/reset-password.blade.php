@@ -17,7 +17,7 @@
                 <label for="email" class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Email Address</label>
                 <input id="email" type="email" name="email" value="{{ old('email', $request->email) }}" required autofocus autocomplete="username"
                     class="w-full bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-lg px-3.5 py-2 text-sm outline-none transition-colors dark:text-slate-400 text-slate-500 cursor-not-allowed"
-                    placeholder="admin@sansmalang.sch.id" readonly>
+                    placeholder="email@sekolahanaksaleh.sch.id" readonly>
 
                 @if ($errors->has('email'))
                     <p class="text-xs font-bold text-red-500 mt-1.5 flex items-center gap-1">

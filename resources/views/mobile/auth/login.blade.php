@@ -75,7 +75,7 @@
                             <i data-lucide="mail" class="w-4 h-4"></i>
                         </span>
                         <input id="mobile_email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username"
-                               placeholder="nama@sansmalang.sch.id"
+                               placeholder="email@sekolahanaksaleh.sch.id"
                                class="w-full h-12 pl-10 pr-4 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 focus:border-[#009846] focus:ring-2 focus:ring-[#009846]/15 outline-none text-slate-900 dark:text-white @error('email') border-rose-500 @enderror">
                     </div>
                     @error('email')
