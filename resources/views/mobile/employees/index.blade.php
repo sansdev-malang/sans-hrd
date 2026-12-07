@@ -296,6 +296,7 @@
                     <div class="flex justify-between gap-2"><span class="text-slate-400">Masa Kerja</span><span class="font-semibold" x-text="detailEmp?.work_period || '-'"></span></div>
                     <div class="flex justify-between gap-2"><span class="text-slate-400">Pangkat / Gol.</span><span class="font-semibold" x-text="detailEmp?.pangkat_golongan || '-'"></span></div>
                     <div class="flex justify-between gap-2"><span class="text-slate-400">PIN ZKTeco</span><span class="font-mono font-bold text-[#009846]" x-text="detailEmp?.zkteco_uid || '-'"></span></div>
+                    @if(auth()->user()->isSuperAdmin())
                     <div class="flex justify-between gap-2 items-center">
                         <span class="text-slate-400">Metode Absensi</span>
                         <span class="font-semibold text-right text-[11px]"
@@ -304,6 +305,7 @@
                                   (detailEmp.allow_app_attendance !== false && detailEmp.allow_app_attendance !== 0 && detailEmp.allow_app_attendance !== '0') ? ('App (' + [(detailEmp.allow_app_checkin !== false && detailEmp.allow_app_checkin !== 0 && detailEmp.allow_app_checkin !== '0') ? 'In' : null, (detailEmp.allow_app_checkout !== false && detailEmp.allow_app_checkout !== 0 && detailEmp.allow_app_checkout !== '0') ? 'Out' : null].filter(Boolean).join('/') + ')') : null
                               ].filter(Boolean).join(' + ') : '-'"></span>
                     </div>
+                    @endif
                     <div class="flex justify-between gap-2"><span class="text-slate-400">NIK</span><span class="font-mono font-semibold" x-text="detailEmp?.nik || '-'"></span></div>
                     <div class="flex justify-between gap-2"><span class="text-slate-400">NIY</span><span class="font-mono font-semibold" x-text="detailEmp?.niy || '-'"></span></div>
                     <div class="flex justify-between gap-2"><span class="text-slate-400">NUPTK</span><span class="font-mono font-semibold" x-text="detailEmp?.nuptk || '-'"></span></div>

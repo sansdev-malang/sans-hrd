@@ -606,12 +606,14 @@ class EmployeeController extends Controller
             }
 
             $this->forgetEmployeeCaches();
-            $this->syncZktecoDevices(
-                $request->input('zkteco_uid'),
-                $apiData['name'],
-                $attSettings['allow_machine_attendance'] ? $request->input('zkteco_device_ids', []) : [],
-                (bool) $attSettings['allow_machine_attendance']
-            );
+            if ($attSettings !== null) {
+                $this->syncZktecoDevices(
+                    $request->input('zkteco_uid'),
+                    $apiData['name'],
+                    $attSettings['allow_machine_attendance'] ? $request->input('zkteco_device_ids', []) : [],
+                    (bool) $attSettings['allow_machine_attendance']
+                );
+            }
 
             return redirect()->route('employees.index')
                 ->with('success', "Pegawai berhasil ditambahkan ke unit {$unit->name}.");
@@ -783,12 +785,14 @@ class EmployeeController extends Controller
             $this->persistAttendanceSettings((int) $unit->id, (int) $id, $attSettings);
             $this->forgetEmployeeCaches();
 
-            $this->syncZktecoDevices(
-                $request->input('zkteco_uid'),
-                $apiData['name'],
-                $attSettings['allow_machine_attendance'] ? $request->input('zkteco_device_ids', []) : [],
-                (bool) $attSettings['allow_machine_attendance']
-            );
+            if ($attSettings !== null) {
+                $this->syncZktecoDevices(
+                    $request->input('zkteco_uid'),
+                    $apiData['name'],
+                    $attSettings['allow_machine_attendance'] ? $request->input('zkteco_device_ids', []) : [],
+                    (bool) $attSettings['allow_machine_attendance']
+                );
+            }
 
             return redirect()->back()
                 ->with('success', "Data pegawai berhasil diperbarui di unit {$unit->name}.");
@@ -1548,12 +1552,14 @@ class EmployeeController extends Controller
 
         $this->persistAttendanceSettings((int) $unit->id, (int) $central->id, $attSettings);
         $this->forgetEmployeeCaches();
-        $this->syncZktecoDevices(
-            $validated['zkteco_uid'] ?? null,
-            $central->name,
-            $attSettings['allow_machine_attendance'] ? $request->input('zkteco_device_ids', []) : [],
-            (bool) $attSettings['allow_machine_attendance']
-        );
+        if ($attSettings !== null) {
+            $this->syncZktecoDevices(
+                $validated['zkteco_uid'] ?? null,
+                $central->name,
+                $attSettings['allow_machine_attendance'] ? $request->input('zkteco_device_ids', []) : [],
+                (bool) $attSettings['allow_machine_attendance']
+            );
+        }
 
         $msg = "Pegawai pusat {$central->full_name} berhasil ditambahkan ke unit {$unit->name}.";
         if ($createdUser) {
@@ -1610,12 +1616,14 @@ class EmployeeController extends Controller
         $central->update($validated);
         $this->persistAttendanceSettings((int) $unit->id, (int) $central->id, $attSettings);
         $this->forgetEmployeeCaches();
-        $this->syncZktecoDevices(
-            $validated['zkteco_uid'] ?? null,
-            $central->name,
-            $attSettings['allow_machine_attendance'] ? $request->input('zkteco_device_ids', []) : [],
-            (bool) $attSettings['allow_machine_attendance']
-        );
+        if ($attSettings !== null) {
+            $this->syncZktecoDevices(
+                $validated['zkteco_uid'] ?? null,
+                $central->name,
+                $attSettings['allow_machine_attendance'] ? $request->input('zkteco_device_ids', []) : [],
+                (bool) $attSettings['allow_machine_attendance']
+            );
+        }
 
         return redirect()->back()
             ->with('success', "Data pegawai pusat berhasil diperbarui di unit {$unit->name}.");
@@ -1665,16 +1673,21 @@ class EmployeeController extends Controller
 
     /**
      * Validate and extract attendance method permissions (machine / app / check-in / check-out).
+     * Only super_admin may configure or alter employee attendance permissions.
      *
-     * @return array{
+     * @return ?array{
      *     allow_machine_attendance: bool,
      *     allow_app_attendance: bool,
      *     allow_app_checkin: bool,
      *     allow_app_checkout: bool
      * }
      */
-    protected function extractValidatedAttendanceSettings(Request $request): array
+    protected function extractValidatedAttendanceSettings(Request $request): ?array
     {
+        if (! auth()->user()?->isSuperAdmin()) {
+            return null;
+        }
+
         $allowMachine = $request->has('allow_machine_attendance')
             ? $request->boolean('allow_machine_attendance')
             : true;
@@ -1709,8 +1722,12 @@ class EmployeeController extends Controller
         ];
     }
 
-    protected function persistAttendanceSettings(int $unitId, int $employeeId, array $settings): void
+    protected function persistAttendanceSettings(int $unitId, int $employeeId, ?array $settings): void
     {
+        if ($settings === null) {
+            return;
+        }
+
         EmployeeAttendanceSetting::syncForEmployee(
             $unitId,
             $employeeId,

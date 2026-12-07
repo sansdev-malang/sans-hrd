@@ -365,6 +365,14 @@
                                             $emp['nik_nuptk'] = $emp['nik'] ?? $emp['nuptk'] ?? '-';
                                             $emp['unit_name'] = strtoupper($emp['unit_name'] ?? '-');
                                             $emp['zkteco_device_ids'] = !empty($emp['zkteco_uid']) ? \App\Models\EmployeeDeviceMapping::where('zkteco_uid', $emp['zkteco_uid'])->pluck('zkteco_device_id')->toArray() : [];
+                                            if (!auth()->user()->isSuperAdmin()) {
+                                                unset(
+                                                    $emp['allow_machine_attendance'],
+                                                    $emp['allow_app_attendance'],
+                                                    $emp['allow_app_checkin'],
+                                                    $emp['allow_app_checkout']
+                                                );
+                                            }
                                             $color = $colors[$index % count($colors)];
                                         @endphp
                                         @if(!empty($resolvedPhoto))
@@ -751,6 +759,7 @@
                                             <span class="block text-slate-400 text-[9px] uppercase font-semibold">ID ZKTeco</span>
                                             <span class="font-bold text-slate-900 dark:text-slate-100 font-mono break-all block" x-text="selectedEmp ? (selectedEmp.zkteco_uid || '-') : '-'"></span>
                                         </div>
+                                        @if(auth()->user()->role === 'super_admin')
                                         <div class="min-w-0 col-span-2 sm:col-span-3">
                                             <span class="block text-slate-400 text-[9px] uppercase font-semibold mb-1">Izin Metode Absensi</span>
                                             <div class="flex flex-wrap gap-1.5" x-show="selectedEmp">
@@ -769,6 +778,7 @@
                                                 </template>
                                             </div>
                                         </div>
+                                        @endif
                                     </div>
                                 </div>
 
@@ -1314,6 +1324,7 @@
                                         <h4 class="text-xs font-bold text-slate-700 dark:text-slate-300">Sistem Absensi &amp; Foto</h4>
                                     </div>
 
+                                    @if(auth()->user()->role === 'super_admin')
                                     <div class="col-span-full grid grid-cols-1 md:grid-cols-2 gap-4"
                                          x-data="{
                                              allowMachine: {{ old('allow_machine_attendance', '1') !== '0' ? 'true' : 'false' }},
@@ -1378,7 +1389,6 @@
                                             @endif
                                         </div>
 
-                                        @if(auth()->user()->role === 'super_admin')
                                         <div class="col-span-full grid grid-cols-1 md:grid-cols-2 gap-4" x-show="allowMachine" x-transition>
                                             <div>
                                                 <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">ID ZKTeco / PIN Fingerprint</label>
@@ -1405,8 +1415,8 @@
                                         <div x-show="!allowMachine" class="col-span-full text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-lg px-3 py-2">
                                             Absensi mesin dinonaktifkan. Pegawai tidak akan disinkronkan ke mesin ZKTeco.
                                         </div>
-                                        @endif
                                     </div>
+                                    @endif
 
                                     <div>
                                         <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Status Keaktifan <span class="text-rose-500">*</span></label>
@@ -1747,6 +1757,7 @@
                                         <h4 class="text-xs font-bold text-slate-700 dark:text-slate-300">Sistem Absensi &amp; Foto</h4>
                                     </div>
 
+                                    @if(auth()->user()->role === 'super_admin')
                                     <div class="col-span-full grid grid-cols-1 md:grid-cols-2 gap-4"
                                          x-data="{
                                              flagBool(val, fallback = true) {
@@ -1824,7 +1835,6 @@
                                             @endif
                                         </div>
 
-                                        @if(auth()->user()->role === 'super_admin')
                                         <div class="col-span-full grid grid-cols-1 md:grid-cols-2 gap-4" x-show="allowMachine" x-transition>
                                             <div>
                                                 <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">ID ZKTeco / PIN Fingerprint</label>
@@ -1851,8 +1861,8 @@
                                         <div x-show="!allowMachine" class="col-span-full text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-lg px-3 py-2">
                                             Absensi mesin dinonaktifkan. Saat disimpan, mapping perangkat ZKTeco untuk pegawai ini akan dilepas (PIN lama tetap tersimpan untuk riwayat).
                                         </div>
-                                        @endif
                                     </div>
+                                    @endif
 
                                     <div>
                                         <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Status Keaktifan <span class="text-rose-500">*</span></label>
