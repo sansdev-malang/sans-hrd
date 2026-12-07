@@ -93,7 +93,7 @@
                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                         <div class="p-3.5 rounded-xl border {{ $attState['has_checked_in'] ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/60' : 'bg-slate-50 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800' }}">
                             <div class="flex items-center justify-between">
-                                <span class="text-[10px] font-bold uppercase {{ $attState['has_checked_in'] ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400' }}">1. Check-In (Masuk)</span>
+                                <span class="text-[10px] font-bold uppercase {{ $attState['has_checked_in'] ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400' }}">Check-In (Masuk)</span>
                                 @if($attState['has_checked_in'])
                                     <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
                                 @endif
@@ -107,7 +107,7 @@
                         </div>
                         <div class="p-3.5 rounded-xl border {{ $attState['has_checked_out'] ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/60' : ($attState['can_check_out'] ? 'bg-indigo-50/60 dark:bg-indigo-950/30 border-indigo-200 dark:border-indigo-800/60' : 'bg-slate-50 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 opacity-75') }}">
                             <div class="flex items-center justify-between">
-                                <span class="text-[10px] font-bold uppercase {{ $attState['has_checked_out'] ? 'text-emerald-700 dark:text-emerald-400' : ($attState['can_check_out'] ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-400') }}">2. Check-Out (Pulang)</span>
+                                <span class="text-[10px] font-bold uppercase {{ $attState['has_checked_out'] ? 'text-emerald-700 dark:text-emerald-400' : ($attState['can_check_out'] ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-400') }}">Check-Out (Pulang)</span>
                                 @if($attState['has_checked_out'])
                                     <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
                                 @elseif(!$attState['can_check_out'])

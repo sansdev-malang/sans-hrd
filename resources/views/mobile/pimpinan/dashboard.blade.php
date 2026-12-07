@@ -113,11 +113,6 @@
                 <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2 min-w-0">
                         <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Presensi Harian</h3>
-                        @if(!empty($emp['zkteco_uid']))
-                            <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300">
-                                PIN {{ $emp['zkteco_uid'] }}
-                            </span>
-                        @endif
                     </div>
 
                     @if($attState['status'] === 'completed')
@@ -139,7 +134,7 @@
                 <div class="grid grid-cols-2 gap-2.5">
                     <div class="rounded-2xl p-3 border {{ $attState['has_checked_in'] ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-[#009846]/30' : 'bg-slate-50 dark:bg-zinc-950 border-slate-200/80 dark:border-zinc-800' }}">
                         <div class="flex items-center justify-between gap-1">
-                            <span class="text-[10px] font-extrabold uppercase tracking-wide {{ $attState['has_checked_in'] ? 'text-[#009846] dark:text-emerald-400' : 'text-slate-500' }}">1. Check-In</span>
+                            <span class="text-[10px] font-extrabold uppercase tracking-wide {{ $attState['has_checked_in'] ? 'text-[#009846] dark:text-emerald-400' : 'text-slate-500' }}">Check-In</span>
                             @if($attState['has_checked_in'])
                                 <i data-lucide="check-circle-2" class="w-4 h-4 text-[#009846] dark:text-emerald-400"></i>
                             @else
@@ -156,7 +151,7 @@
 
                     <div class="rounded-2xl p-3 border {{ $attState['has_checked_out'] ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-[#009846]/30' : ($attState['can_check_out'] ? 'bg-sky-50/60 dark:bg-sky-950/20 border-sky-300/60 dark:border-sky-800' : 'bg-slate-50/60 dark:bg-zinc-950/60 border-slate-200/70 dark:border-zinc-800 opacity-75') }}">
                         <div class="flex items-center justify-between gap-1">
-                            <span class="text-[10px] font-extrabold uppercase tracking-wide {{ $attState['has_checked_out'] ? 'text-[#009846] dark:text-emerald-400' : ($attState['can_check_out'] ? 'text-sky-700 dark:text-sky-300' : 'text-slate-400') }}">2. Check-Out</span>
+                            <span class="text-[10px] font-extrabold uppercase tracking-wide {{ $attState['has_checked_out'] ? 'text-[#009846] dark:text-emerald-400' : ($attState['can_check_out'] ? 'text-sky-700 dark:text-sky-300' : 'text-slate-400') }}">Check-Out</span>
                             @if($attState['has_checked_out'])
                                 <i data-lucide="check-circle-2" class="w-4 h-4 text-[#009846] dark:text-emerald-400"></i>
                             @elseif($attState['can_check_out'])
