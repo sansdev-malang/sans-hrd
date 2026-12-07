@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\EmployeeDocument;
 use App\Models\SchoolUnit;
 use App\Services\EmployeeDocumentSyncService;
+use App\Services\FileOptimizerService;
 use Illuminate\Http\Request;
 
 class DocumentSyncApiController extends Controller
@@ -33,7 +34,9 @@ class DocumentSyncApiController extends Controller
             'document_number' => 'nullable|string|max:120',
             'document_date' => 'nullable|date',
             'notes' => 'nullable|string',
-            'file' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|extensions:pdf,jpg,jpeg,png,webp|max:10240',
+            'file' => $request->input('category') === 'other'
+                ? FileOptimizerService::otherDocumentFileRules(false)
+                : 'nullable|file|mimes:pdf|mimetypes:application/pdf|extensions:pdf|max:10240',
         ]);
 
         if ($validated['category'] === EmployeeDocument::CATEGORY_SK) {

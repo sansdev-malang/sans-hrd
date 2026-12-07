@@ -723,7 +723,7 @@ class PimpinanPortalController extends Controller
             'diploma_number' => 'nullable|string|max:120',
             'notes' => 'nullable|string|max:1000',
             'file' => $category === 'other'
-                ? 'required|file|mimes:pdf,jpg,jpeg,png,webp|max:10240'
+                ? \App\Services\FileOptimizerService::otherDocumentFileRules(true)
                 : 'required|file|mimes:pdf|mimetypes:application/pdf|max:10240',
         ];
 
@@ -779,7 +779,7 @@ class PimpinanPortalController extends Controller
         $validated = $request->validate([
             'title' => 'required|string|max:255',
             'notes' => 'nullable|string|max:1000',
-            'file' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:10240',
+            'file' => \App\Services\FileOptimizerService::otherDocumentFileRules(false),
         ]);
 
         $unit = SchoolUnit::findOrFail($document->school_unit_id);

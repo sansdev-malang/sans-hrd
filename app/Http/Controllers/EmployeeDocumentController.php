@@ -8,6 +8,7 @@ use App\Models\EmployeeDocument;
 use App\Models\EmployeeMutation;
 use App\Models\SchoolUnit;
 use App\Services\EmployeeDocumentSyncService;
+use App\Services\FileOptimizerService;
 use App\Services\SchoolUnitService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -227,7 +228,7 @@ class EmployeeDocumentController extends Controller
             'document_date' => 'nullable|date',
             'notes' => 'nullable|string|max:1000',
             'file' => $category === 'other'
-                ? 'required|file|mimes:pdf,jpg,jpeg,png,webp|max:10240'
+                ? FileOptimizerService::otherDocumentFileRules(true)
                 : 'required|file|mimes:pdf|mimetypes:application/pdf|max:10240',
         ];
 
@@ -290,7 +291,7 @@ class EmployeeDocumentController extends Controller
             'document_date' => 'nullable|date',
             'notes' => 'nullable|string|max:1000',
             'file' => $category === 'other'
-                ? 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:10240'
+                ? FileOptimizerService::otherDocumentFileRules(false)
                 : 'nullable|file|mimes:pdf|mimetypes:application/pdf|max:10240',
         ]);
 
