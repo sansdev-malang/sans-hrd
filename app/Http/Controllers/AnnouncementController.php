@@ -26,7 +26,7 @@ class AnnouncementController extends Controller
     public function create()
     {
         $units = SchoolUnit::where('is_active', true)->orderBy('name')->get();
-        return view('admin.announcements.create', compact('units'));
+        return mobile_view('admin.announcements.create', compact('units'));
     }
 
     /**
@@ -107,7 +107,7 @@ class AnnouncementController extends Controller
     public function edit(Announcement $announcement)
     {
         $units = SchoolUnit::where('is_active', true)->orderBy('name')->get();
-        return view('admin.announcements.edit', compact('announcement', 'units'));
+        return mobile_view('admin.announcements.edit', compact('announcement', 'units'));
     }
 
     /**

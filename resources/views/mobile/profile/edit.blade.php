@@ -19,22 +19,62 @@
                 </div>
             </div>
 
-            <div class="flex items-center gap-2">
-                <form method="POST" action="{{ route('profile.photo.update') }}" enctype="multipart/form-data" class="flex-1" x-data>
-                    @csrf
-                    <label class="w-full h-10 rounded-xl bg-white text-[#009846] text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer">
+            <div class="space-y-2" x-data="{
+                uploading: false,
+                photoError: '',
+                async uploadPhoto(e) {
+                    const file = e.target.files && e.target.files[0];
+                    if (!file) return;
+                    this.uploading = true;
+                    this.photoError = '';
+                    const fd = new FormData();
+                    fd.append('photo', file);
+                    try {
+                        const res = await fetch('{{ route('profile.photo.update') }}', {
+                            method: 'POST',
+                            headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+                            body: fd
+                        });
+                        const data = await res.json();
+                        if (res.ok && data.success) { window.location.reload(); return; }
+                        this.photoError = (data.errors && data.errors.photo ? data.errors.photo[0] : data.message) || 'Gagal mengunggah foto.';
+                    } catch (err) {
+                        this.photoError = 'Gagal terhubung ke server.';
+                    } finally {
+                        this.uploading = false;
+                        e.target.value = '';
+                    }
+                },
+                async deletePhoto() {
+                    if (!confirm('Hapus foto profil saat ini?')) return;
+                    this.uploading = true;
+                    this.photoError = '';
+                    try {
+                        const res = await fetch('{{ route('profile.photo.destroy') }}', {
+                            method: 'DELETE',
+                            headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
+                        });
+                        const data = await res.json();
+                        if (res.ok && data.success) { window.location.reload(); return; }
+                        this.photoError = data.message || 'Gagal menghapus foto.';
+                    } catch (err) {
+                        this.photoError = 'Gagal terhubung ke server.';
+                    } finally {
+                        this.uploading = false;
+                    }
+                }
+            }">
+                <div class="flex items-center gap-2">
+                    <label class="flex-1 h-10 rounded-xl bg-white text-[#009846] text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer" :class="uploading ? 'opacity-60 pointer-events-none' : ''">
                         <i data-lucide="camera" class="w-4 h-4"></i>
-                        <span>{{ $user->photo ? 'Ganti Foto' : 'Unggah Foto' }}</span>
-                        <input type="file" name="photo" accept="image/*" class="hidden" @change="$el.closest('form').submit()">
+                        <span x-text="uploading ? 'Memproses...' : '{{ $user->photo ? 'Ganti Foto' : 'Unggah Foto' }}'"></span>
+                        <input type="file" name="photo" accept="image/*" class="hidden" @change="uploadPhoto($event)">
                     </label>
-                </form>
-                @if($user->photo)
-                    <form method="POST" action="{{ route('profile.photo.destroy') }}" onsubmit="return confirm('Hapus foto profil saat ini?')">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="h-10 px-3.5 rounded-xl bg-rose-600/90 text-white text-xs font-extrabold">Hapus</button>
-                    </form>
-                @endif
+                    @if($user->photo)
+                        <button type="button" @click="deletePhoto()" :disabled="uploading" class="h-10 px-3.5 rounded-xl bg-rose-600/90 text-white text-xs font-extrabold disabled:opacity-50">Hapus</button>
+                    @endif
+                </div>
+                <p x-show="photoError" x-cloak x-text="photoError" class="text-[11px] font-bold text-amber-200"></p>
             </div>
         </section>
 
