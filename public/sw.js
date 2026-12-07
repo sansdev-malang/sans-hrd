@@ -1,12 +1,11 @@
-const CACHE_NAME = 'sans-hrd-v1.0.1';
+const CACHE_NAME = 'sans-hrd-v1.0.3';
 const OFFLINE_URL = '/offline';
 
 const PRECACHE_ASSETS = [
     '/offline',
-    '/manifest.json',
-    '/icons/icon-192x192.png',
-    '/icons/icon-512x512.png',
-    '/icons/icon.svg'
+    '/pwa-manifest',
+    '/pwa-icon/192',
+    '/pwa-icon/512'
 ];
 
 // Install Event - Precache essential assets
@@ -45,6 +44,14 @@ self.addEventListener('fetch', (event) => {
 
     // Ignore non-GET requests (POST, PUT, DELETE, etc.)
     if (request.method !== 'GET') return;
+
+    if (
+        url.pathname === '/pwa-manifest' ||
+        url.pathname === '/manifest.json' ||
+        url.pathname.startsWith('/pwa-icon')
+    ) {
+        return;
+    }
 
     // Strategy 1: HTML Navigation - Network First, fallback to offline cache/page
     if (request.mode === 'navigate') {

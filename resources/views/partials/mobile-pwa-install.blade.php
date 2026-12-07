@@ -1,6 +1,7 @@
 @php
     $pwaAppName = setting('app_name', $pwaFallbackName ?? 'SAANS');
-    $pwaIcon = asset('icons/icon-192x192.png');
+    $pwaVer = substr(md5((string) $pwaAppName . '|' . (string) (setting('app_favicon') ?: setting('app_logo'))), 0, 10);
+    $pwaIcon = url('/pwa-icon/192?v=' . $pwaVer);
 @endphp
 
 <style>
@@ -8,7 +9,7 @@
         position: fixed;
         left: 12px;
         right: 12px;
-        bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+        top: calc(10px + env(safe-area-inset-top, 0px));
         z-index: 99990;
         display: none;
         justify-content: center;
@@ -17,23 +18,25 @@
     #saans-pwa-banner-card {
         pointer-events: auto;
         width: 100%;
-        max-width: 440px;
-        background: #ffffff;
+        max-width: 390px;
+        background: rgba(255, 255, 255, 0.94);
+        -webkit-backdrop-filter: blur(12px);
+        backdrop-filter: blur(12px);
         color: #0f172a;
-        border: 1px solid #e2e8f0;
-        border-radius: 18px;
-        padding: 10px 12px;
+        border: 1px solid rgba(226, 232, 240, 0.9);
+        border-radius: 16px;
+        padding: 8px 10px;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 10px;
-        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22);
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
     }
     html.dark #saans-pwa-banner-card {
-        background: #18181b;
+        background: rgba(24, 24, 27, 0.94);
         color: #f8fafc;
-        border-color: #27272a;
-        box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
+        border-color: rgba(39, 39, 42, 0.95);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
     }
     #saans-pwa-modal {
         position: fixed;
@@ -119,26 +122,26 @@
     }
 </style>
 
-<!-- Compact Floating Banner (non-blocking) -->
+<!-- Compact Top-Floating Banner (non-blocking) -->
 <div id="saans-pwa-banner" role="region" aria-label="Install Aplikasi">
     <div id="saans-pwa-banner-card">
-        <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
-            <img src="{{ $pwaIcon }}" alt="{{ $pwaAppName }}" style="width: 38px; height: 38px; border-radius: 10px; object-fit: contain; background: #fff; border: 1px solid #e2e8f0; padding: 2px; flex-shrink: 0;">
+        <div style="display: flex; align-items: center; gap: 9px; min-width: 0;">
+            <img src="{{ $pwaIcon }}" alt="{{ $pwaAppName }}" style="width: 30px; height: 30px; border-radius: 9px; object-fit: contain; background: #fff; border: 1px solid #e2e8f0; padding: 2px; flex-shrink: 0;">
             <div style="min-width: 0;">
-                <div id="saans-pwa-banner-title" style="font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                    Pasang {{ $pwaAppName }}
+                <div id="saans-pwa-banner-title" style="font-size: 11.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                    {{ $pwaAppName }}
                 </div>
-                <div id="saans-pwa-banner-sub" style="font-size: 10.5px; opacity: 0.72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                    Akses lebih cepat dari layar utama
+                <div id="saans-pwa-banner-sub" style="font-size: 10px; opacity: 0.72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                    Install untuk akses cepat
                 </div>
             </div>
         </div>
         <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
-            <button type="button" id="saans-pwa-banner-cta" class="saans-pwa-btn-primary" style="height: 32px; padding: 0 11px; font-size: 11px; border-radius: 10px;">
+            <button type="button" id="saans-pwa-banner-cta" class="saans-pwa-btn-primary" style="height: 28px; padding: 0 10px; font-size: 11px; border-radius: 10px;">
                 Install
             </button>
-            <button type="button" id="saans-pwa-banner-dismiss" aria-label="Tutup" style="width: 28px; height: 28px; border-radius: 999px; border: none; background: rgba(148,163,184,0.18); color: inherit; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">
-                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+            <button type="button" id="saans-pwa-banner-dismiss" aria-label="Tutup" style="width: 26px; height: 26px; border-radius: 999px; border: none; background: rgba(148,163,184,0.18); color: inherit; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">
+                <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
             </button>
         </div>
     </div>

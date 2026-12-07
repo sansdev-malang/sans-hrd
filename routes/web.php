@@ -269,6 +269,13 @@ Route::get('/sso/login', [\App\Http\Controllers\Auth\SsoController::class, 'logi
 
 require __DIR__.'/auth.php';
 
-// PWA Offline Fallback Route
+// PWA Manifest, Resized Icons & Offline Fallback Routes
+Route::get('/pwa-manifest', [\App\Http\Controllers\PwaController::class, 'manifest'])->name('pwa.manifest');
+Route::get('/manifest.json', [\App\Http\Controllers\PwaController::class, 'manifest']);
+Route::get('/pwa-icon/{size}', [\App\Http\Controllers\PwaController::class, 'icon'])
+    ->where('size', '180|192|512')
+    ->name('pwa.icon');
+Route::get('/pwa-icon/{size}.png', [\App\Http\Controllers\PwaController::class, 'icon'])
+    ->where('size', '180|192|512');
 Route::view('/offline', 'errors.offline')->name('offline');
 

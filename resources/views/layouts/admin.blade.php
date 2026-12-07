@@ -50,13 +50,16 @@
         @endif
 
         <!-- PWA Settings -->
-        <link rel="manifest" href="{{ asset('manifest.json') }}">
+        @php
+            $pwaVer = substr(md5((string) setting('app_name', 'SANS HRD') . '|' . (string) (setting('app_favicon') ?: setting('app_logo'))), 0, 10);
+        @endphp
+        <link rel="manifest" href="{{ url('/pwa-manifest?v=' . $pwaVer) }}">
         <meta name="theme-color" content="#4f46e5">
         <meta name="mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="default">
         <meta name="apple-mobile-web-app-title" content="{{ setting('app_name', 'SANS HRD') }}">
-        <link rel="apple-touch-icon" href="{{ asset('icons/icon-192x192.png') }}">
+        <link rel="apple-touch-icon" href="{{ url('/pwa-icon/180?v=' . $pwaVer) }}">
 
         <!-- Google Fonts: Inter & Plus Jakarta Sans -->
         <link rel="preconnect" href="https://fonts.googleapis.com">

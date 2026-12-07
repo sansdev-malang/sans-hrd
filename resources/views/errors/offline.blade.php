@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sedang Offline - SANS HRD</title>
-    <link rel="manifest" href="/manifest.json">
+    <link rel="manifest" href="/pwa-manifest">
     <meta name="theme-color" content="#4f46e5">
     <style>
         * {
