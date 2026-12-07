@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CentralEmployee;
+use App\Models\EmployeeAttendanceSetting;
 use App\Models\SchoolUnit;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -144,6 +145,15 @@ class SchoolUnitService
 
             return $result;
         });
+
+        $attSettings = EmployeeAttendanceSetting::resolveMap();
+        $allEmployees = array_map(function (array $emp) use ($attSettings) {
+            $key = (! empty($emp['is_linked_unit_employee']) && ! empty($emp['linked_school_unit_id']) && ! empty($emp['linked_employee_id']))
+                ? ($emp['linked_school_unit_id'] . '-' . $emp['linked_employee_id'])
+                : (($emp['unit_id'] ?? 0) . '-' . ($emp['id'] ?? 0));
+
+            return array_merge($emp, EmployeeAttendanceSetting::extractFlags($attSettings[$key] ?? null));
+        }, $allEmployees);
 
         // Strictly active only
         if ($onlyActive === 'active_only') {

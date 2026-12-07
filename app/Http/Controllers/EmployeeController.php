@@ -6,6 +6,7 @@ use App\Models\AdmsCommand;
 use App\Models\BonusSchema;
 use App\Models\CentralEmployee;
 use App\Models\CentralEmployeeDiploma;
+use App\Models\EmployeeAttendanceSetting;
 use App\Models\EmployeeDeviceMapping;
 use App\Models\EmployeeMutation;
 use App\Models\EmployeeWorkingShift;
@@ -23,6 +24,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -558,6 +560,8 @@ class EmployeeController extends Controller
             'zkteco_device_ids.*' => 'exists:zkteco_devices,id',
         ], $messages);
 
+        $attSettings = $this->extractValidatedAttendanceSettings($request);
+
         // Prepare request body for the unit API (determine unit dynamically)
         $unitNameLower = strtolower($unit->name);
         if (str_contains($unitNameLower, 'paud')) {
@@ -596,11 +600,17 @@ class EmployeeController extends Controller
         $response = $req->post(rtrim($unit->api_url, '/') . '/employees', $apiData);
 
         if ($response->successful()) {
+            $createdEmpId = (int) ($response->json('data.id') ?? $response->json('id') ?? 0);
+            if ($createdEmpId > 0) {
+                $this->persistAttendanceSettings((int) $unit->id, $createdEmpId, $attSettings);
+            }
+
             $this->forgetEmployeeCaches();
             $this->syncZktecoDevices(
                 $request->input('zkteco_uid'),
                 $apiData['name'],
-                $request->input('zkteco_device_ids', [])
+                $attSettings['allow_machine_attendance'] ? $request->input('zkteco_device_ids', []) : [],
+                (bool) $attSettings['allow_machine_attendance']
             );
 
             return redirect()->route('employees.index')
@@ -728,6 +738,8 @@ class EmployeeController extends Controller
             'zkteco_device_ids.*' => 'exists:zkteco_devices,id',
         ], $messages);
 
+        $attSettings = $this->extractValidatedAttendanceSettings($request);
+
         $unitNameLower = strtolower($unit->name);
         if (str_contains($unitNameLower, 'paud')) {
             $unitCode = 'paud';
@@ -768,30 +780,15 @@ class EmployeeController extends Controller
         }
 
         if ($response->successful()) {
-            \Illuminate\Support\Facades\Cache::forget('sd_employees_all');
-            \Illuminate\Support\Facades\Cache::forget('hrd_employees_all');
-            // If zkteco_uid is provided, queue ADMS commands for selected devices
-            $zkteco_uid = $request->input('zkteco_uid');
-            $device_ids = $request->input('zkteco_device_ids', []);
-            
-            if (!empty($zkteco_uid)) {
-                // Update mapping memori sinkronisasi
-                EmployeeDeviceMapping::where('zkteco_uid', $zkteco_uid)->delete();
-                
-                if (!empty($device_ids)) {
-                    foreach ($device_ids as $deviceId) {
-                        EmployeeDeviceMapping::create([
-                            'zkteco_uid' => $zkteco_uid,
-                            'zkteco_device_id' => $deviceId
-                        ]);
-                        
-                        AdmsCommand::create([
-                            'zkteco_device_id' => $deviceId,
-                            'command_string' => "DATA UPDATE USERINFO PIN={$zkteco_uid}\tName={$apiData['name']}"
-                        ]);
-                    }
-                }
-            }
+            $this->persistAttendanceSettings((int) $unit->id, (int) $id, $attSettings);
+            $this->forgetEmployeeCaches();
+
+            $this->syncZktecoDevices(
+                $request->input('zkteco_uid'),
+                $apiData['name'],
+                $attSettings['allow_machine_attendance'] ? $request->input('zkteco_device_ids', []) : [],
+                (bool) $attSettings['allow_machine_attendance']
+            );
 
             return redirect()->back()
                 ->with('success', "Data pegawai berhasil diperbarui di unit {$unit->name}.");
@@ -1519,6 +1516,7 @@ class EmployeeController extends Controller
         }
 
         $validated = $this->validateCentralBiodata($request);
+        $attSettings = $this->extractValidatedAttendanceSettings($request);
         $accountData = $this->validateOptionalCentralAccount($request, $validated['email'] ?? null);
         if ($accountData && empty($validated['email'])) {
             $validated['email'] = $accountData['account_email'];
@@ -1548,11 +1546,13 @@ class EmployeeController extends Controller
             }
         });
 
+        $this->persistAttendanceSettings((int) $unit->id, (int) $central->id, $attSettings);
         $this->forgetEmployeeCaches();
         $this->syncZktecoDevices(
             $validated['zkteco_uid'] ?? null,
             $central->name,
-            $request->input('zkteco_device_ids', [])
+            $attSettings['allow_machine_attendance'] ? $request->input('zkteco_device_ids', []) : [],
+            (bool) $attSettings['allow_machine_attendance']
         );
 
         $msg = "Pegawai pusat {$central->full_name} berhasil ditambahkan ke unit {$unit->name}.";
@@ -1574,8 +1574,16 @@ class EmployeeController extends Controller
                 'notes' => 'nullable|string',
                 'status' => 'required|in:Active,Leave,Inactive',
             ]);
+            $attSettings = $this->extractValidatedAttendanceSettings($request);
 
             $central->update($validated);
+            if ($central->linked_school_unit_id && $central->linked_employee_id) {
+                $this->persistAttendanceSettings(
+                    (int) $central->linked_school_unit_id,
+                    (int) $central->linked_employee_id,
+                    $attSettings
+                );
+            }
             $this->forgetEmployeeCaches();
 
             return redirect()->back()
@@ -1583,6 +1591,7 @@ class EmployeeController extends Controller
         }
 
         $validated = $this->validateCentralBiodata($request);
+        $attSettings = $this->extractValidatedAttendanceSettings($request);
         $validated['gender'] = match (strtoupper((string) $validated['gender'])) {
             'L', 'MALE' => 'Male',
             'P', 'FEMALE' => 'Female',
@@ -1599,11 +1608,13 @@ class EmployeeController extends Controller
         }
 
         $central->update($validated);
+        $this->persistAttendanceSettings((int) $unit->id, (int) $central->id, $attSettings);
         $this->forgetEmployeeCaches();
         $this->syncZktecoDevices(
             $validated['zkteco_uid'] ?? null,
             $central->name,
-            $request->input('zkteco_device_ids', [])
+            $attSettings['allow_machine_attendance'] ? $request->input('zkteco_device_ids', []) : [],
+            (bool) $attSettings['allow_machine_attendance']
         );
 
         return redirect()->back()
@@ -1652,9 +1663,79 @@ class EmployeeController extends Controller
         ]);
     }
 
-    protected function syncZktecoDevices(?string $zktecoUid, string $name, array $deviceIds): void
+    /**
+     * Validate and extract attendance method permissions (machine / app / check-in / check-out).
+     *
+     * @return array{
+     *     allow_machine_attendance: bool,
+     *     allow_app_attendance: bool,
+     *     allow_app_checkin: bool,
+     *     allow_app_checkout: bool
+     * }
+     */
+    protected function extractValidatedAttendanceSettings(Request $request): array
+    {
+        $allowMachine = $request->has('allow_machine_attendance')
+            ? $request->boolean('allow_machine_attendance')
+            : true;
+        $allowApp = $request->has('allow_app_attendance')
+            ? $request->boolean('allow_app_attendance')
+            : true;
+
+        if (! $allowMachine && ! $allowApp) {
+            throw ValidationException::withMessages([
+                'allow_machine_attendance' => 'Pilih minimal satu metode absensi: Mesin (ZKTeco) atau Aplikasi.',
+            ]);
+        }
+
+        $allowCheckin = $allowApp
+            ? ($request->has('allow_app_checkin') ? $request->boolean('allow_app_checkin') : true)
+            : false;
+        $allowCheckout = $allowApp
+            ? ($request->has('allow_app_checkout') ? $request->boolean('allow_app_checkout') : true)
+            : false;
+
+        if ($allowApp && ! $allowCheckin && ! $allowCheckout) {
+            throw ValidationException::withMessages([
+                'allow_app_checkin' => 'Pilih minimal Check-In atau Check-Out jika absensi melalui Aplikasi diaktifkan.',
+            ]);
+        }
+
+        return [
+            'allow_machine_attendance' => $allowMachine,
+            'allow_app_attendance' => $allowApp,
+            'allow_app_checkin' => $allowCheckin,
+            'allow_app_checkout' => $allowCheckout,
+        ];
+    }
+
+    protected function persistAttendanceSettings(int $unitId, int $employeeId, array $settings): void
+    {
+        EmployeeAttendanceSetting::syncForEmployee(
+            $unitId,
+            $employeeId,
+            $settings['allow_machine_attendance'],
+            $settings['allow_app_attendance'],
+            $settings['allow_app_checkin'],
+            $settings['allow_app_checkout']
+        );
+    }
+
+    protected function syncZktecoDevices(?string $zktecoUid, string $name, array $deviceIds, bool $allowMachine = true): void
     {
         if (empty($zktecoUid)) {
+            return;
+        }
+
+        if (! $allowMachine) {
+            $existingMappings = EmployeeDeviceMapping::where('zkteco_uid', $zktecoUid)->get();
+            foreach ($existingMappings as $mapping) {
+                AdmsCommand::create([
+                    'zkteco_device_id' => $mapping->zkteco_device_id,
+                    'command_string' => "DATA DELETE USERINFO PIN={$zktecoUid}",
+                ]);
+            }
+            EmployeeDeviceMapping::where('zkteco_uid', $zktecoUid)->delete();
             return;
         }
 
@@ -1964,6 +2045,21 @@ class EmployeeController extends Controller
                     'end_date' => null,
                     'roster_name' => null,
                 ]);
+            }
+
+            // Preserve attendance method permissions across unit mutation
+            $originAttSetting = EmployeeAttendanceSetting::where('school_unit_id', $fromUnit->id)
+                ->where('employee_id', (int) $id)
+                ->first();
+            if ($originAttSetting) {
+                EmployeeAttendanceSetting::syncForEmployee(
+                    $toUnit->id,
+                    $newEmployeeId,
+                    (bool) $originAttSetting->allow_machine_attendance,
+                    (bool) $originAttSetting->allow_app_attendance,
+                    (bool) $originAttSetting->allow_app_checkin,
+                    (bool) $originAttSetting->allow_app_checkout
+                );
             }
         });
 

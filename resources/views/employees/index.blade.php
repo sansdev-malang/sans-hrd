@@ -751,6 +751,24 @@
                                             <span class="block text-slate-400 text-[9px] uppercase font-semibold">ID ZKTeco</span>
                                             <span class="font-bold text-slate-900 dark:text-slate-100 font-mono break-all block" x-text="selectedEmp ? (selectedEmp.zkteco_uid || '-') : '-'"></span>
                                         </div>
+                                        <div class="min-w-0 col-span-2 sm:col-span-3">
+                                            <span class="block text-slate-400 text-[9px] uppercase font-semibold mb-1">Izin Metode Absensi</span>
+                                            <div class="flex flex-wrap gap-1.5" x-show="selectedEmp">
+                                                <template x-if="selectedEmp && selectedEmp.allow_machine_attendance !== false && selectedEmp.allow_machine_attendance !== 0 && selectedEmp.allow_machine_attendance !== '0'">
+                                                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">Mesin ZKTeco</span>
+                                                </template>
+                                                <template x-if="selectedEmp && selectedEmp.allow_app_attendance !== false && selectedEmp.allow_app_attendance !== 0 && selectedEmp.allow_app_attendance !== '0'">
+                                                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+                                                          x-text="'Aplikasi: ' + ([
+                                                              (selectedEmp.allow_app_checkin !== false && selectedEmp.allow_app_checkin !== 0 && selectedEmp.allow_app_checkin !== '0') ? 'Check-In' : null,
+                                                              (selectedEmp.allow_app_checkout !== false && selectedEmp.allow_app_checkout !== 0 && selectedEmp.allow_app_checkout !== '0') ? 'Check-Out' : null
+                                                          ].filter(Boolean).join(' & ') || '-')"></span>
+                                                </template>
+                                                <template x-if="selectedEmp && (selectedEmp.allow_app_attendance === false || selectedEmp.allow_app_attendance === 0 || selectedEmp.allow_app_attendance === '0')">
+                                                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">Tombol Aplikasi Disembunyikan</span>
+                                                </template>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
 
@@ -1296,29 +1314,99 @@
                                         <h4 class="text-xs font-bold text-slate-700 dark:text-slate-300">Sistem Absensi &amp; Foto</h4>
                                     </div>
 
-                                    @if(auth()->user()->role === 'super_admin')
-                                    <div>
-                                        <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">ID ZKTeco / PIN Fingerprint</label>
-                                        <div class="flex items-center gap-2">
-                                            <input type="text" name="zkteco_uid" id="modal_zkteco_uid" value="{{ old('zkteco_uid') }}" class="w-full text-xs h-9 px-3 font-mono bg-white dark:bg-slate-900 border @error('zkteco_uid') border-rose-500 focus:ring-rose-200 dark:focus:ring-rose-900/40 @else border-slate-200 dark:border-slate-800 @enderror rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500">
-                                        @error('zkteco_uid')
-                                            <span class="text-[10px] text-rose-500 mt-1 block font-medium">{{ $message }}</span>
-                                        @enderror
-                                            <button type="button" id="modal_btn_generate_uid" class="px-3 h-9 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg transition-colors whitespace-nowrap">Buat ID Otomatis</button>
+                                    <div class="col-span-full grid grid-cols-1 md:grid-cols-2 gap-4"
+                                         x-data="{
+                                             allowMachine: {{ old('allow_machine_attendance', '1') !== '0' ? 'true' : 'false' }},
+                                             allowApp: {{ old('allow_app_attendance', '1') !== '0' ? 'true' : 'false' }},
+                                             allowCheckin: {{ old('allow_app_checkin', '1') !== '0' ? 'true' : 'false' }},
+                                             allowCheckout: {{ old('allow_app_checkout', '1') !== '0' ? 'true' : 'false' }}
+                                         }">
+                                        <div class="col-span-full space-y-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50">
+                                            <div>
+                                                <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">Izin Metode Absensi <span class="text-rose-500">*</span></label>
+                                                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Tentukan apakah pegawai dapat melakukan absensi via mesin fingerprint/wajah, aplikasi portal, atau keduanya.</p>
+                                            </div>
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                                <label class="flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-colors"
+                                                       :class="allowMachine ? 'border-indigo-400 bg-indigo-50/60 dark:border-indigo-700 dark:bg-indigo-950/30' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'">
+                                                    <input type="hidden" name="allow_machine_attendance" value="0">
+                                                    <input type="checkbox" name="allow_machine_attendance" value="1" x-model="allowMachine" class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                                    <div>
+                                                        <span class="block text-xs font-bold text-slate-800 dark:text-slate-200">Mesin Absensi (ZKTeco)</span>
+                                                        <span class="block text-[10px] text-slate-500 dark:text-slate-400">Tap wajah / sidik jari pada mesin fisik unit.</span>
+                                                    </div>
+                                                </label>
+                                                <label class="flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-colors"
+                                                       :class="allowApp ? 'border-emerald-400 bg-emerald-50/60 dark:border-emerald-700 dark:bg-emerald-950/30' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'">
+                                                    <input type="hidden" name="allow_app_attendance" value="0">
+                                                    <input type="checkbox" name="allow_app_attendance" value="1" x-model="allowApp" @change="if (allowApp && !allowCheckin && !allowCheckout) { allowCheckin = true; allowCheckout = true; }" class="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                                    <div>
+                                                        <span class="block text-xs font-bold text-slate-800 dark:text-slate-200">Aplikasi (Portal Absensi)</span>
+                                                        <span class="block text-[10px] text-slate-500 dark:text-slate-400">Absen online melalui portal pegawai.</span>
+                                                    </div>
+                                                </label>
+                                            </div>
+
+                                            <div x-show="allowApp" x-transition class="pt-2.5 border-t border-slate-200/80 dark:border-slate-800 space-y-2">
+                                                <label class="block text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">Hak Tombol Absensi di Aplikasi <span class="text-rose-500">*</span></label>
+                                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                                    <label class="flex items-center gap-2.5 p-2 rounded-lg border cursor-pointer transition-colors"
+                                                           :class="allowCheckin ? 'border-emerald-300 bg-white dark:border-emerald-800 dark:bg-slate-900' : 'border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-900/40'">
+                                                        <input type="hidden" name="allow_app_checkin" value="0">
+                                                        <input type="checkbox" name="allow_app_checkin" value="1" x-model="allowCheckin" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                                        <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Check-In (Masuk)</span>
+                                                    </label>
+                                                    <label class="flex items-center gap-2.5 p-2 rounded-lg border cursor-pointer transition-colors"
+                                                           :class="allowCheckout ? 'border-emerald-300 bg-white dark:border-emerald-800 dark:bg-slate-900' : 'border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-900/40'">
+                                                        <input type="hidden" name="allow_app_checkout" value="0">
+                                                        <input type="checkbox" name="allow_app_checkout" value="1" x-model="allowCheckout" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                                        <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Check-Out (Pulang)</span>
+                                                    </label>
+                                                </div>
+                                            </div>
+
+                                            <div x-show="!allowMachine && !allowApp" class="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                                                Minimal pilih satu metode absensi (Mesin atau Aplikasi).
+                                            </div>
+                                            <div x-show="allowApp && !allowCheckin && !allowCheckout" class="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                                                Jika absensi Aplikasi diizinkan, pilih minimal Check-In atau Check-Out.
+                                            </div>
+                                            @if($errors->has('allow_machine_attendance') || $errors->has('allow_app_attendance') || $errors->has('allow_app_checkin') || $errors->has('allow_app_checkout'))
+                                                <div class="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                                                    {{ $errors->first('allow_machine_attendance') ?: ($errors->first('allow_app_attendance') ?: ($errors->first('allow_app_checkin') ?: $errors->first('allow_app_checkout'))) }}
+                                                </div>
+                                            @endif
                                         </div>
-                                    </div>
-                                    <div class="col-span-full">
-                                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">Sinkronisasi Mesin ZKTeco (Opsional)</label>
-                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                            @foreach($devices as $dev)
-                                            <label class="flex items-center gap-2 p-2 border rounded-lg dark:border-slate-800 bg-slate-50 dark:bg-slate-900 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">
-                                                <input type="checkbox" name="zkteco_device_ids[]" value="{{ $dev->id }}" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                                <span class="text-xs font-medium text-slate-700 dark:text-slate-300">{{ $dev->name }} <span class="text-slate-400">({{ $dev->sn }})</span></span>
-                                            </label>
-                                            @endforeach
+
+                                        @if(auth()->user()->role === 'super_admin')
+                                        <div class="col-span-full grid grid-cols-1 md:grid-cols-2 gap-4" x-show="allowMachine" x-transition>
+                                            <div>
+                                                <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">ID ZKTeco / PIN Fingerprint</label>
+                                                <div class="flex items-center gap-2">
+                                                    <input type="text" name="zkteco_uid" id="modal_zkteco_uid" value="{{ old('zkteco_uid') }}" class="w-full text-xs h-9 px-3 font-mono bg-white dark:bg-slate-900 border @error('zkteco_uid') border-rose-500 focus:ring-rose-200 dark:focus:ring-rose-900/40 @else border-slate-200 dark:border-slate-800 @enderror rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500">
+                                                @error('zkteco_uid')
+                                                    <span class="text-[10px] text-rose-500 mt-1 block font-medium">{{ $message }}</span>
+                                                @enderror
+                                                    <button type="button" id="modal_btn_generate_uid" class="px-3 h-9 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg transition-colors whitespace-nowrap">Buat ID Otomatis</button>
+                                                </div>
+                                            </div>
+                                            <div class="col-span-full">
+                                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">Sinkronisasi Mesin ZKTeco (Opsional)</label>
+                                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                    @foreach($devices as $dev)
+                                                    <label class="flex items-center gap-2 p-2 border rounded-lg dark:border-slate-800 bg-slate-50 dark:bg-slate-900 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">
+                                                        <input type="checkbox" name="zkteco_device_ids[]" value="{{ $dev->id }}" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                                        <span class="text-xs font-medium text-slate-700 dark:text-slate-300">{{ $dev->name }} <span class="text-slate-400">({{ $dev->sn }})</span></span>
+                                                    </label>
+                                                    @endforeach
+                                                </div>
+                                            </div>
                                         </div>
+                                        <div x-show="!allowMachine" class="col-span-full text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-lg px-3 py-2">
+                                            Absensi mesin dinonaktifkan. Pegawai tidak akan disinkronkan ke mesin ZKTeco.
+                                        </div>
+                                        @endif
                                     </div>
-                                    @endif
 
                                     <div>
                                         <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Status Keaktifan <span class="text-rose-500">*</span></label>
@@ -1659,29 +1747,112 @@
                                         <h4 class="text-xs font-bold text-slate-700 dark:text-slate-300">Sistem Absensi &amp; Foto</h4>
                                     </div>
 
-                                    @if(auth()->user()->role === 'super_admin')
-                                    <div>
-                                        <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">ID ZKTeco / PIN Fingerprint</label>
-                                        <div class="flex items-center gap-2">
-                                            <input type="text" name="zkteco_uid" id="modal_edit_zkteco_uid" :value="selectedEmp ? selectedEmp.zkteco_uid : ''" class="w-full text-xs h-9 px-3 font-mono bg-white dark:bg-slate-900 border @error('zkteco_uid') border-rose-500 focus:ring-rose-200 dark:focus:ring-rose-900/40 @else border-slate-200 dark:border-slate-800 @enderror rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500">
-                                        @error('zkteco_uid')
-                                            <span class="text-[10px] text-rose-500 mt-1 block font-medium">{{ $message }}</span>
-                                        @enderror
-                                            <button type="button" id="modal_edit_btn_generate_uid" class="px-3 h-9 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg transition-colors whitespace-nowrap">Buat ID Otomatis</button>
+                                    <div class="col-span-full grid grid-cols-1 md:grid-cols-2 gap-4"
+                                         x-data="{
+                                             flagBool(val, fallback = true) {
+                                                 if (val === undefined || val === null || val === '') return fallback;
+                                                 if (val === false || val === 0 || val === '0' || val === 'false') return false;
+                                                 return Boolean(val);
+                                             },
+                                             allowMachine: true,
+                                             allowApp: true,
+                                             allowCheckin: true,
+                                             allowCheckout: true,
+                                             syncFromEmp(emp) {
+                                                 if (!emp) return;
+                                                 this.allowMachine = this.flagBool(emp.allow_machine_attendance, true);
+                                                 this.allowApp = this.flagBool(emp.allow_app_attendance, true);
+                                                 this.allowCheckin = this.flagBool(emp.allow_app_checkin, true);
+                                                 this.allowCheckout = this.flagBool(emp.allow_app_checkout, true);
+                                             }
+                                         }"
+                                         x-effect="if (showEditModal && selectedEmp) syncFromEmp(selectedEmp)">
+                                        <div class="col-span-full space-y-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50">
+                                            <div>
+                                                <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">Izin Metode Absensi <span class="text-rose-500">*</span></label>
+                                                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Atur apakah pegawai bisa absen lewat mesin saja, aplikasi saja, atau semuanya.</p>
+                                            </div>
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                                <label class="flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-colors"
+                                                       :class="allowMachine ? 'border-indigo-400 bg-indigo-50/60 dark:border-indigo-700 dark:bg-indigo-950/30' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'">
+                                                    <input type="hidden" name="allow_machine_attendance" value="0">
+                                                    <input type="checkbox" name="allow_machine_attendance" value="1" x-model="allowMachine" class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                                    <div>
+                                                        <span class="block text-xs font-bold text-slate-800 dark:text-slate-200">Mesin Absensi (ZKTeco)</span>
+                                                        <span class="block text-[10px] text-slate-500 dark:text-slate-400">Tap wajah / sidik jari pada mesin fisik unit.</span>
+                                                    </div>
+                                                </label>
+                                                <label class="flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-colors"
+                                                       :class="allowApp ? 'border-emerald-400 bg-emerald-50/60 dark:border-emerald-700 dark:bg-emerald-950/30' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'">
+                                                    <input type="hidden" name="allow_app_attendance" value="0">
+                                                    <input type="checkbox" name="allow_app_attendance" value="1" x-model="allowApp" @change="if (allowApp && !allowCheckin && !allowCheckout) { allowCheckin = true; allowCheckout = true; }" class="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                                    <div>
+                                                        <span class="block text-xs font-bold text-slate-800 dark:text-slate-200">Aplikasi (Portal Absensi)</span>
+                                                        <span class="block text-[10px] text-slate-500 dark:text-slate-400">Check-In / Check-Out melalui aplikasi portal.</span>
+                                                    </div>
+                                                </label>
+                                            </div>
+
+                                            <div x-show="allowApp" x-transition class="pt-2.5 border-t border-slate-200/80 dark:border-slate-800 space-y-2">
+                                                <label class="block text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">Hak Tombol Absensi di Aplikasi <span class="text-rose-500">*</span></label>
+                                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                                    <label class="flex items-center gap-2.5 p-2 rounded-lg border cursor-pointer transition-colors"
+                                                           :class="allowCheckin ? 'border-emerald-300 bg-white dark:border-emerald-800 dark:bg-slate-900' : 'border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-900/40'">
+                                                        <input type="hidden" name="allow_app_checkin" value="0">
+                                                        <input type="checkbox" name="allow_app_checkin" value="1" x-model="allowCheckin" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                                        <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Check-In (Masuk)</span>
+                                                    </label>
+                                                    <label class="flex items-center gap-2.5 p-2 rounded-lg border cursor-pointer transition-colors"
+                                                           :class="allowCheckout ? 'border-emerald-300 bg-white dark:border-emerald-800 dark:bg-slate-900' : 'border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-900/40'">
+                                                        <input type="hidden" name="allow_app_checkout" value="0">
+                                                        <input type="checkbox" name="allow_app_checkout" value="1" x-model="allowCheckout" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                                        <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Check-Out (Pulang)</span>
+                                                    </label>
+                                                </div>
+                                            </div>
+
+                                            <div x-show="!allowMachine && !allowApp" class="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                                                Minimal pilih satu metode absensi (Mesin atau Aplikasi).
+                                            </div>
+                                            <div x-show="allowApp && !allowCheckin && !allowCheckout" class="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                                                Jika absensi Aplikasi diizinkan, pilih minimal Check-In atau Check-Out.
+                                            </div>
+                                            @if($errors->has('allow_machine_attendance') || $errors->has('allow_app_attendance') || $errors->has('allow_app_checkin') || $errors->has('allow_app_checkout'))
+                                                <div class="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                                                    {{ $errors->first('allow_machine_attendance') ?: ($errors->first('allow_app_attendance') ?: ($errors->first('allow_app_checkin') ?: $errors->first('allow_app_checkout'))) }}
+                                                </div>
+                                            @endif
                                         </div>
-                                    </div>
-                                    <div class="col-span-full">
-                                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">Sinkronisasi Mesin ZKTeco (Opsional)</label>
-                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                            @foreach($devices as $dev)
-                                            <label class="flex items-center gap-2 p-2 border rounded-lg dark:border-slate-800 bg-slate-50 dark:bg-slate-900 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">
-                                                <input type="checkbox" name="zkteco_device_ids[]" value="{{ $dev->id }}" x-bind:checked="selectedEmp && selectedEmp.zkteco_device_ids && selectedEmp.zkteco_device_ids.includes({{ $dev->id }})" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                                <span class="text-xs font-medium text-slate-700 dark:text-slate-300">{{ $dev->name }} <span class="text-slate-400">({{ $dev->sn }})</span></span>
-                                            </label>
-                                            @endforeach
+
+                                        @if(auth()->user()->role === 'super_admin')
+                                        <div class="col-span-full grid grid-cols-1 md:grid-cols-2 gap-4" x-show="allowMachine" x-transition>
+                                            <div>
+                                                <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">ID ZKTeco / PIN Fingerprint</label>
+                                                <div class="flex items-center gap-2">
+                                                    <input type="text" name="zkteco_uid" id="modal_edit_zkteco_uid" :value="selectedEmp ? selectedEmp.zkteco_uid : ''" class="w-full text-xs h-9 px-3 font-mono bg-white dark:bg-slate-900 border @error('zkteco_uid') border-rose-500 focus:ring-rose-200 dark:focus:ring-rose-900/40 @else border-slate-200 dark:border-slate-800 @enderror rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500">
+                                                @error('zkteco_uid')
+                                                    <span class="text-[10px] text-rose-500 mt-1 block font-medium">{{ $message }}</span>
+                                                @enderror
+                                                    <button type="button" id="modal_edit_btn_generate_uid" class="px-3 h-9 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg transition-colors whitespace-nowrap">Buat ID Otomatis</button>
+                                                </div>
+                                            </div>
+                                            <div class="col-span-full">
+                                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">Sinkronisasi Mesin ZKTeco (Opsional)</label>
+                                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                    @foreach($devices as $dev)
+                                                    <label class="flex items-center gap-2 p-2 border rounded-lg dark:border-slate-800 bg-slate-50 dark:bg-slate-900 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">
+                                                        <input type="checkbox" name="zkteco_device_ids[]" value="{{ $dev->id }}" x-bind:checked="selectedEmp && selectedEmp.zkteco_device_ids && selectedEmp.zkteco_device_ids.includes({{ $dev->id }})" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                                        <span class="text-xs font-medium text-slate-700 dark:text-slate-300">{{ $dev->name }} <span class="text-slate-400">({{ $dev->sn }})</span></span>
+                                                    </label>
+                                                    @endforeach
+                                                </div>
+                                            </div>
                                         </div>
+                                        <div x-show="!allowMachine" class="col-span-full text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-lg px-3 py-2">
+                                            Absensi mesin dinonaktifkan. Saat disimpan, mapping perangkat ZKTeco untuk pegawai ini akan dilepas (PIN lama tetap tersimpan untuk riwayat).
+                                        </div>
+                                        @endif
                                     </div>
-                                    @endif
 
                                     <div>
                                         <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Status Keaktifan <span class="text-rose-500">*</span></label>

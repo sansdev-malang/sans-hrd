@@ -180,7 +180,19 @@
                     </div>
                 </div>
 
-                @if($attState['status'] === 'completed')
+                @if(!$attState['allow_app_attendance'])
+                    <div class="rounded-2xl bg-slate-50 dark:bg-zinc-800/70 border border-slate-200/80 dark:border-zinc-700 px-4 py-3 flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-slate-200 dark:bg-zinc-700 text-slate-600 dark:text-zinc-200 flex items-center justify-center shrink-0">
+                            <i data-lucide="fingerprint" class="w-5 h-5"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-xs font-extrabold text-slate-900 dark:text-white">Presensi Menggunakan Mesin Absensi</p>
+                            <p class="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                                Tombol Check-In &amp; Check-Out aplikasi dinonaktifkan oleh HRD. Gunakan mesin ZKTeco untuk absensi.
+                            </p>
+                        </div>
+                    </div>
+                @elseif($attState['status'] === 'completed')
                     <div class="rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-[#009846]/25 px-4 py-3 flex items-center gap-3">
                         <div class="w-9 h-9 rounded-xl bg-[#009846] text-white flex items-center justify-center shrink-0">
                             <i data-lucide="badge-check" class="w-5 h-5"></i>
@@ -193,45 +205,85 @@
                         </div>
                     </div>
                 @else
-                    <form method="POST" action="{{ route('pimpinan.check-in-out') }}" class="space-y-3">
-                        @csrf
-                        <input type="text" name="notes" maxlength="255"
-                               placeholder="{{ $attState['can_check_in'] ? 'Catatan masuk (mis. Dinas luar / Rapat yayasan)...' : 'Catatan pulang (opsional)...' }}"
-                               class="w-full h-11 px-3.5 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-[#009846] focus:outline-none">
+                    @php
+                        $canClickInNow = $attState['can_check_in'] && $attState['allow_app_checkin'];
+                        $canClickOutNow = $attState['can_check_out'] && $attState['allow_app_checkout'];
+                    @endphp
+                    @if($canClickInNow || $canClickOutNow)
+                        <form method="POST" action="{{ route('pimpinan.check-in-out') }}" class="space-y-3">
+                            @csrf
+                            <input type="text" name="notes" maxlength="255"
+                                   placeholder="{{ $canClickInNow ? 'Catatan masuk (mis. Dinas luar / Rapat yayasan)...' : 'Catatan pulang (opsional)...' }}"
+                                   class="w-full h-11 px-3.5 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-[#009846] focus:outline-none">
 
-                        @if($attState['can_check_in'])
-                            <div class="grid grid-cols-5 gap-2">
-                                <button type="submit" name="check_type" value="in"
-                                        class="col-span-3 h-12 rounded-2xl bg-[#009846] hover:bg-[#007d3a] active:scale-[0.97] text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-md shadow-[#009846]/25 transition-all">
-                                    <i data-lucide="log-in" class="w-4 h-4"></i>
-                                    <span>Check-In Masuk</span>
-                                </button>
-                                <button type="button" disabled aria-disabled="true"
-                                        class="col-span-2 h-12 rounded-2xl bg-slate-100 dark:bg-zinc-800 text-slate-400 dark:text-zinc-500 text-xs font-bold flex items-center justify-center gap-1.5 cursor-not-allowed">
-                                    <i data-lucide="lock" class="w-3.5 h-3.5"></i>
-                                    <span>Check-Out</span>
-                                </button>
+                            @if($canClickInNow)
+                                <div class="grid {{ $attState['allow_app_checkout'] ? 'grid-cols-5' : 'grid-cols-1' }} gap-2">
+                                    <button type="submit" name="check_type" value="in"
+                                            class="{{ $attState['allow_app_checkout'] ? 'col-span-3' : '' }} h-12 rounded-2xl bg-[#009846] hover:bg-[#007d3a] active:scale-[0.97] text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-md shadow-[#009846]/25 transition-all">
+                                        <i data-lucide="log-in" class="w-4 h-4"></i>
+                                        <span>Check-In Masuk</span>
+                                    </button>
+                                    @if($attState['allow_app_checkout'])
+                                        <button type="button" disabled aria-disabled="true"
+                                                class="col-span-2 h-12 rounded-2xl bg-slate-100 dark:bg-zinc-800 text-slate-400 dark:text-zinc-500 text-xs font-bold flex items-center justify-center gap-1.5 cursor-not-allowed">
+                                            <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                                            <span>Check-Out</span>
+                                        </button>
+                                    @endif
+                                </div>
+                            @elseif($canClickOutNow)
+                                <div class="grid {{ $attState['allow_app_checkin'] ? 'grid-cols-5' : 'grid-cols-1' }} gap-2">
+                                    @if($attState['allow_app_checkin'])
+                                        <button type="button" disabled aria-disabled="true"
+                                                class="col-span-2 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-[#009846]/25 text-[#009846] dark:text-emerald-400 text-[11px] font-extrabold flex items-center justify-center gap-1.5 cursor-not-allowed">
+                                            <i data-lucide="check" class="w-4 h-4"></i>
+                                            <span>Sudah Masuk</span>
+                                        </button>
+                                    @endif
+                                    <button type="submit" name="check_type" value="out"
+                                            class="{{ $attState['allow_app_checkin'] ? 'col-span-3' : '' }} h-12 rounded-2xl bg-slate-900 dark:bg-white hover:bg-slate-800 active:scale-[0.97] text-white dark:text-slate-900 text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm transition-all">
+                                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                                        <span>Check-Out Pulang</span>
+                                    </button>
+                                </div>
+                            @endif
+                        </form>
+                    @elseif($attState['has_checked_in'] && !$attState['allow_app_checkout'])
+                        <div class="rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-[#009846]/25 px-4 py-3 flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-xl bg-[#009846] text-white flex items-center justify-center shrink-0">
+                                <i data-lucide="check-circle-2" class="w-5 h-5"></i>
                             </div>
-                        @elseif($attState['can_check_out'])
-                            <div class="grid grid-cols-5 gap-2">
-                                <button type="button" disabled aria-disabled="true"
-                                        class="col-span-2 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-[#009846]/25 text-[#009846] dark:text-emerald-400 text-[11px] font-extrabold flex items-center justify-center gap-1.5 cursor-not-allowed">
-                                    <i data-lucide="check" class="w-4 h-4"></i>
-                                    <span>Sudah Masuk</span>
-                                </button>
-                                <button type="submit" name="check_type" value="out"
-                                        class="col-span-3 h-12 rounded-2xl bg-slate-900 dark:bg-white hover:bg-slate-800 active:scale-[0.97] text-white dark:text-slate-900 text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm transition-all">
-                                    <i data-lucide="log-out" class="w-4 h-4"></i>
-                                    <span>Check-Out Pulang</span>
-                                </button>
+                            <div class="min-w-0">
+                                <p class="text-xs font-extrabold text-slate-900 dark:text-white">Sudah Check-In ({{ $attState['check_in_time'] }} WIB)</p>
+                                <p class="text-[11px] text-slate-600 dark:text-zinc-300 mt-0.5">
+                                    Check-Out via aplikasi tidak aktif; silakan Check-Out di mesin absensi.
+                                </p>
                             </div>
-                        @endif
-                    </form>
+                        </div>
+                    @elseif(!$attState['has_checked_in'] && !$attState['allow_app_checkin'] && $attState['allow_app_checkout'])
+                        <div class="rounded-2xl bg-slate-50 dark:bg-zinc-800/70 border border-slate-200/80 dark:border-zinc-700 px-4 py-3 flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-xl bg-slate-200 dark:bg-zinc-700 text-slate-600 dark:text-zinc-200 flex items-center justify-center shrink-0">
+                                <i data-lucide="lock" class="w-5 h-5"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-xs font-extrabold text-slate-900 dark:text-white">Check-Out Terkunci (Belum Check-In)</p>
+                                <p class="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                                    Silakan Check-In melalui mesin ZKTeco terlebih dahulu agar tombol Check-Out aktif.
+                                </p>
+                            </div>
+                        </div>
+                    @endif
                 @endif
 
-                <p class="text-[11px] text-slate-400 dark:text-zinc-500 leading-relaxed">
-                    Tap mesin ZKTeco di unit mana pun otomatis terhubung dengan status Check-In / Check-Out aplikasi.
-                </p>
+                @if($attState['allow_app_attendance'])
+                    <p class="text-[11px] text-slate-400 dark:text-zinc-500 leading-relaxed">
+                        @if($attState['allow_machine_attendance'])
+                            Tap mesin ZKTeco di unit mana pun otomatis terhubung dengan status Check-In / Check-Out aplikasi.
+                        @else
+                            Mode absensi Anda diatur khusus melalui Aplikasi Portal (mesin ZKTeco dinonaktifkan).
+                        @endif
+                    </p>
+                @endif
             </section>
 
             <!-- QUICK SHORTCUTS -->

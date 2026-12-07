@@ -138,7 +138,19 @@
                         </div>
                     </div>
 
-                    @if($attState['status'] === 'completed')
+                    @if(!$attState['allow_app_attendance'])
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
+                                <i data-lucide="fingerprint" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-slate-800 dark:text-slate-200">Presensi Menggunakan Mesin Absensi</p>
+                                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                    Tombol Check-In &amp; Check-Out aplikasi dinonaktifkan oleh HRD. Silakan lakukan tap wajah atau sidik jari di mesin ZKTeco.
+                                </p>
+                            </div>
+                        </div>
+                    @elseif($attState['status'] === 'completed')
                         <div class="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 flex items-center gap-3">
                             <div class="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
                                 <i data-lucide="badge-check" class="w-5 h-5"></i>
@@ -151,42 +163,84 @@
                             </div>
                         </div>
                     @else
-                        <!-- Form Check-In / Check-Out Aplikasi -->
-                        <form method="POST" action="{{ route('pimpinan.check-in-out') }}" class="space-y-3 pt-2">
-                            @csrf
-                            <div>
-                                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Catatan Absensi (Opsional)</label>
-                                <input type="text" name="notes" maxlength="255" placeholder="Contoh: Rapat di yayasan / Dinas luar / Hadir di unit..."
-                                       class="w-full h-9 px-3 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500">
+                        @php
+                            $canClickInNow = $attState['can_check_in'] && $attState['allow_app_checkin'];
+                            $canClickOutNow = $attState['can_check_out'] && $attState['allow_app_checkout'];
+                        @endphp
+                        @if($canClickInNow || $canClickOutNow)
+                            <!-- Form Check-In / Check-Out Aplikasi -->
+                            <form method="POST" action="{{ route('pimpinan.check-in-out') }}" class="space-y-3 pt-2">
+                                @csrf
+                                <div>
+                                    <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Catatan Absensi (Opsional)</label>
+                                    <input type="text" name="notes" maxlength="255" placeholder="Contoh: Rapat di yayasan / Dinas luar / Hadir di unit..."
+                                           class="w-full h-9 px-3 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500">
+                                </div>
+                                <div class="grid grid-cols-1 {{ ($attState['allow_app_checkin'] && $attState['allow_app_checkout']) ? 'sm:grid-cols-2' : '' }} gap-3">
+                                    @if($canClickInNow)
+                                        <button type="submit" name="check_type" value="in"
+                                                class="h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors">
+                                            <i data-lucide="log-in" class="w-4 h-4"></i>
+                                            Check-In (Masuk) via Aplikasi
+                                        </button>
+                                        @if($attState['allow_app_checkout'])
+                                            <button type="button" disabled aria-disabled="true"
+                                                    class="h-11 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 text-xs font-bold flex items-center justify-center gap-2 cursor-not-allowed">
+                                                <i data-lucide="lock" class="w-4 h-4"></i>
+                                                Check-Out Terkunci (Belum Masuk)
+                                            </button>
+                                        @endif
+                                    @elseif($canClickOutNow)
+                                        @if($attState['allow_app_checkin'])
+                                            <button type="button" disabled aria-disabled="true"
+                                                    class="h-11 px-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 text-xs font-bold flex items-center justify-center gap-2 cursor-not-allowed">
+                                                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                                                Sudah Check-In ({{ $attState['check_in_time'] }} WIB)
+                                            </button>
+                                        @endif
+                                        <button type="submit" name="check_type" value="out"
+                                                class="h-11 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors">
+                                            <i data-lucide="log-out" class="w-4 h-4"></i>
+                                            Check-Out (Pulang) via Aplikasi
+                                        </button>
+                                    @endif
+                                </div>
+                            </form>
+                        @elseif($attState['has_checked_in'] && !$attState['allow_app_checkout'])
+                            <div class="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 flex items-center gap-3">
+                                <div class="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                                    <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs font-bold text-emerald-900 dark:text-emerald-200">Sudah Check-In ({{ $attState['check_in_time'] }} WIB)</p>
+                                    <p class="text-[11px] text-emerald-700 dark:text-emerald-300 mt-0.5">
+                                        Check-Out melalui aplikasi dinonaktifkan; silakan lakukan Check-Out di mesin absensi.
+                                    </p>
+                                </div>
                             </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                @if($attState['can_check_in'])
-                                    <button type="submit" name="check_type" value="in"
-                                            class="h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors">
-                                        <i data-lucide="log-in" class="w-4 h-4"></i>
-                                        Check-In (Masuk) via Aplikasi
-                                    </button>
-                                    <button type="button" disabled aria-disabled="true"
-                                            class="h-11 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 text-xs font-bold flex items-center justify-center gap-2 cursor-not-allowed">
-                                        <i data-lucide="lock" class="w-4 h-4"></i>
-                                        Check-Out Terkunci (Belum Masuk)
-                                    </button>
-                                @elseif($attState['can_check_out'])
-                                    <button type="button" disabled aria-disabled="true"
-                                            class="h-11 px-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 text-xs font-bold flex items-center justify-center gap-2 cursor-not-allowed">
-                                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-                                        Sudah Check-In ({{ $attState['check_in_time'] }} WIB)
-                                    </button>
-                                    <button type="submit" name="check_type" value="out"
-                                            class="h-11 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors">
-                                        <i data-lucide="log-out" class="w-4 h-4"></i>
-                                        Check-Out (Pulang) via Aplikasi
-                                    </button>
-                                @endif
+                        @elseif(!$attState['has_checked_in'] && !$attState['allow_app_checkin'] && $attState['allow_app_checkout'])
+                            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex items-center gap-3">
+                                <div class="w-9 h-9 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
+                                    <i data-lucide="lock" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs font-bold text-slate-800 dark:text-slate-200">Check-Out Terkunci (Belum Check-In)</p>
+                                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                        Check-In aplikasi dinonaktifkan; silakan Check-In terlebih dahulu melalui mesin ZKTeco agar tombol Check-Out aktif.
+                                    </p>
+                                </div>
                             </div>
-                        </form>
+                        @endif
                     @endif
-                    <p class="text-[11px] text-slate-400">Anda juga tetap dapat melakukan tap wajah/sidik jari di mesin ZKTeco mana pun; sistem otomatis menggabungkan absen mesin dan aplikasi.</p>
+                    @if($attState['allow_app_attendance'])
+                        <p class="text-[11px] text-slate-400">
+                            @if($attState['allow_machine_attendance'])
+                                Anda juga tetap dapat melakukan tap wajah/sidik jari di mesin ZKTeco mana pun; sistem otomatis menggabungkan absen mesin dan aplikasi.
+                            @else
+                                Mode absensi Anda diatur khusus melalui Aplikasi Portal (mesin ZKTeco dinonaktifkan).
+                            @endif
+                        </p>
+                    @endif
                 </div>
 
                 <!-- Log Hari Ini -->

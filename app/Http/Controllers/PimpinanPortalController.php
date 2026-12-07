@@ -71,7 +71,7 @@ class PimpinanPortalController extends Controller
             $todayShift = $this->resolveShiftForDate($targetUnitId, $targetEmpId, $today);
             $todayLogs = $this->queryTodayLogs($preparedEmp, $todayStr);
             $todayBonusSummary = $this->resolveTodayBonusSummary($preparedEmp, $today);
-            $attendanceState = $this->resolveTodayAttendanceState($todayLogs, $todayBonusSummary);
+            $attendanceState = $this->resolveTodayAttendanceState($todayLogs, $todayBonusSummary, $preparedEmp);
         }
 
         return mobile_view('pimpinan.dashboard', [
@@ -108,7 +108,22 @@ class PimpinanPortalController extends Controller
         $now = Carbon::now('Asia/Jakarta');
         $todayLogs = $this->queryTodayLogs($emp, $now->format('Y-m-d'));
         $todayBonusSummary = $this->resolveTodayBonusSummary($emp, $now);
-        $state = $this->resolveTodayAttendanceState($todayLogs, $todayBonusSummary);
+        $state = $this->resolveTodayAttendanceState($todayLogs, $todayBonusSummary, $emp);
+
+        if (! $state['allow_app_attendance']) {
+            return redirect()->route('pimpinan.dashboard')
+                ->with('error', 'Absensi melalui aplikasi dinonaktifkan oleh HRD untuk akun Anda. Silakan gunakan mesin absensi.');
+        }
+
+        if ($validated['check_type'] === 'in' && ! $state['allow_app_checkin']) {
+            return redirect()->route('pimpinan.dashboard')
+                ->with('error', 'Check-In melalui aplikasi tidak diizinkan oleh HRD untuk akun Anda.');
+        }
+
+        if ($validated['check_type'] === 'out' && ! $state['allow_app_checkout']) {
+            return redirect()->route('pimpinan.dashboard')
+                ->with('error', 'Check-Out melalui aplikasi tidak diizinkan oleh HRD untuk akun Anda.');
+        }
 
         if ($validated['check_type'] === 'in' && $state['has_checked_in']) {
             return redirect()->route('pimpinan.dashboard')
@@ -167,7 +182,7 @@ class PimpinanPortalController extends Controller
     /**
      * Tentukan status Check-In & Check-Out hari ini dari gabungan log aplikasi & tap mesin.
      */
-    protected function resolveTodayAttendanceState($todayLogs, ?array $todayBonusSummary = null): array
+    protected function resolveTodayAttendanceState($todayLogs, ?array $todayBonusSummary = null, ?array $preparedEmp = null): array
     {
         $logs = collect($todayLogs);
         $appIn = $logs->first(fn ($l) => $l->source === 'app' && $l->check_type === 'in');
@@ -216,12 +231,21 @@ class PimpinanPortalController extends Controller
         $hasCheckedOut = $hasCheckedIn && $checkOutTime !== null;
         $status = $hasCheckedOut ? 'completed' : ($hasCheckedIn ? 'checked_in' : 'not_checked_in');
 
+        $allowMachine = $preparedEmp ? (bool) ($preparedEmp['allow_machine_attendance'] ?? true) : true;
+        $allowApp = $preparedEmp ? (bool) ($preparedEmp['allow_app_attendance'] ?? true) : true;
+        $allowAppCheckin = $allowApp && ($preparedEmp ? (bool) ($preparedEmp['allow_app_checkin'] ?? true) : true);
+        $allowAppCheckout = $allowApp && ($preparedEmp ? (bool) ($preparedEmp['allow_app_checkout'] ?? true) : true);
+
         return [
             'status' => $status,
             'has_checked_in' => $hasCheckedIn,
             'has_checked_out' => $hasCheckedOut,
             'can_check_in' => ! $hasCheckedIn,
             'can_check_out' => $hasCheckedIn && ! $hasCheckedOut,
+            'allow_machine_attendance' => $allowMachine,
+            'allow_app_attendance' => $allowApp,
+            'allow_app_checkin' => $allowAppCheckin,
+            'allow_app_checkout' => $allowAppCheckout,
             'check_in_time' => $checkInTime,
             'check_in_source' => $checkInSource,
             'check_out_time' => $checkOutTime,
