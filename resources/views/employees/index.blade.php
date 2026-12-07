@@ -1319,12 +1319,12 @@
                                         @enderror
                                     </div>
 
+                                    @if(auth()->user()->role === 'super_admin')
                                     <!-- SECTION: SISTEM ABSENSI -->
                                     <div class="col-span-full mt-2 mb-1 border-b border-slate-100 dark:border-slate-800 pb-1.5">
                                         <h4 class="text-xs font-bold text-slate-700 dark:text-slate-300">Sistem Absensi &amp; Foto</h4>
                                     </div>
 
-                                    @if(auth()->user()->role === 'super_admin')
                                     <div class="col-span-full grid grid-cols-1 md:grid-cols-2 gap-4"
                                          x-data="{
                                              allowMachine: {{ old('allow_machine_attendance', '1') !== '0' ? 'true' : 'false' }},
@@ -1752,12 +1752,12 @@
                                         @enderror
                                     </div>
 
+                                    @if(auth()->user()->role === 'super_admin')
                                     <!-- SECTION: SISTEM ABSENSI -->
                                     <div class="col-span-full mt-2 mb-1 border-b border-slate-100 dark:border-slate-800 pb-1.5">
                                         <h4 class="text-xs font-bold text-slate-700 dark:text-slate-300">Sistem Absensi &amp; Foto</h4>
                                     </div>
 
-                                    @if(auth()->user()->role === 'super_admin')
                                     <div class="col-span-full grid grid-cols-1 md:grid-cols-2 gap-4"
                                          x-data="{
                                              flagBool(val, fallback = true) {

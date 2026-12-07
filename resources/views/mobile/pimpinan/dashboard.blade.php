@@ -180,19 +180,8 @@
                     </div>
                 </div>
 
-                @if(!$attState['allow_app_attendance'])
-                    <div class="rounded-2xl bg-slate-50 dark:bg-zinc-800/70 border border-slate-200/80 dark:border-zinc-700 px-4 py-3 flex items-center gap-3">
-                        <div class="w-9 h-9 rounded-xl bg-slate-200 dark:bg-zinc-700 text-slate-600 dark:text-zinc-200 flex items-center justify-center shrink-0">
-                            <i data-lucide="fingerprint" class="w-5 h-5"></i>
-                        </div>
-                        <div class="min-w-0">
-                            <p class="text-xs font-extrabold text-slate-900 dark:text-white">Presensi Menggunakan Mesin Absensi</p>
-                            <p class="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
-                                Tombol Check-In &amp; Check-Out aplikasi dinonaktifkan oleh HRD. Gunakan mesin ZKTeco untuk absensi.
-                            </p>
-                        </div>
-                    </div>
-                @elseif($attState['status'] === 'completed')
+                @if($attState['allow_app_attendance'])
+                @if($attState['status'] === 'completed')
                     <div class="rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-[#009846]/25 px-4 py-3 flex items-center gap-3">
                         <div class="w-9 h-9 rounded-xl bg-[#009846] text-white flex items-center justify-center shrink-0">
                             <i data-lucide="badge-check" class="w-5 h-5"></i>
@@ -273,6 +262,7 @@
                             </div>
                         </div>
                     @endif
+                @endif
                 @endif
 
                 @if($attState['allow_app_attendance'])
