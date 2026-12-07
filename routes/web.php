@@ -219,12 +219,12 @@ Route::middleware(['auth', 'role:super_admin'])->group(function () {
     Route::delete('system-logs/delete', [\App\Http\Controllers\SystemLogController::class, 'destroy'])->name('system-logs.destroy');
 });
 
-Route::get('/ui-mode/{mode}', function (string $mode) {
+Route::get('/ui-mode/{mode}', function (\Illuminate\Http\Request $request, string $mode) {
     if (! in_array($mode, ['mobile', 'desktop'], true)) {
         abort(404);
     }
 
-    cookie()->queue(cookie('sans_ui_mode', $mode, 60 * 24 * 30, '/', null, false, false));
+    set_ui_mode_cookie($mode, $request);
 
     $previous = url()->previous();
     $prevPath = $previous ? (string) parse_url($previous, PHP_URL_PATH) : '';

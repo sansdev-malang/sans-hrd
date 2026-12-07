@@ -20,6 +20,46 @@ if (! function_exists('setting')) {
     }
 }
 
+if (! function_exists('native_ui_device')) {
+    /**
+     * Detect the device UI type strictly from the current HTTP User-Agent.
+     */
+    function native_ui_device(?\Illuminate\Http\Request $request = null): string
+    {
+        $request ??= request();
+        $ua = (string) $request->userAgent();
+        if ($ua === '') {
+            return 'desktop';
+        }
+
+        return preg_match('/Mobile|iPhone|iPod|BlackBerry|IEMobile|Opera Mini|webOS/i', $ua)
+            ? 'mobile'
+            : 'desktop';
+    }
+}
+
+if (! function_exists('set_ui_mode_cookie')) {
+    /**
+     * Persist manual UI override for the current browser session only,
+     * tagged with the originating User-Agent device class so switching
+     * back to native mode or changing devices resets automatically.
+     */
+    function set_ui_mode_cookie(string $targetMode, ?\Illuminate\Http\Request $request = null): void
+    {
+        if (! in_array($targetMode, ['mobile', 'desktop'], true)) {
+            return;
+        }
+
+        $nativeDevice = native_ui_device($request);
+        if ($targetMode === $nativeDevice) {
+            cookie()->queue(cookie()->forget('sans_ui_mode', '/'));
+            return;
+        }
+
+        cookie()->queue(cookie('sans_ui_mode', "{$targetMode}|{$nativeDevice}", 0, '/', null, false, false));
+    }
+}
+
 if (! function_exists('is_mobile_ui')) {
     /**
      * Determine whether the current request should render the dedicated mobile UI.
@@ -33,17 +73,16 @@ if (! function_exists('is_mobile_ui')) {
             return $forced === 'mobile';
         }
 
-        $cookieMode = $request->cookie('sans_ui_mode');
-        if (in_array($cookieMode, ['mobile', 'desktop'], true)) {
-            return $cookieMode === 'mobile';
+        $nativeDevice = native_ui_device($request);
+        $cookieMode = (string) $request->cookie('sans_ui_mode', '');
+        if ($cookieMode !== '' && str_contains($cookieMode, '|')) {
+            [$target, $originDevice] = explode('|', $cookieMode, 2);
+            if ($originDevice === $nativeDevice && in_array($target, ['mobile', 'desktop'], true)) {
+                return $target === 'mobile';
+            }
         }
 
-        $ua = (string) $request->userAgent();
-        if ($ua === '') {
-            return false;
-        }
-
-        return (bool) preg_match('/Mobile|iPhone|iPod|BlackBerry|IEMobile|Opera Mini|webOS/i', $ua);
+        return $nativeDevice === 'mobile';
     }
 }
 
