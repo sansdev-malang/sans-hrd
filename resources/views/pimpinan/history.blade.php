@@ -31,7 +31,7 @@
                 </div>
                 <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
                     <span class="text-[10px] font-bold uppercase text-slate-400">Total Terlambat</span>
-                    <div class="text-xl font-bold text-orange-500 mt-1">{{ $report['total_late_count'] ?? 0 }} Kali</div>
+                    <div class="text-xl font-bold text-orange-600 dark:text-amber-400 mt-1">{{ $report['total_late_count'] ?? 0 }} Kali</div>
                 </div>
                 <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
                     <span class="text-[10px] font-bold uppercase text-slate-400">Tidak Hadir (Alpa)</span>
@@ -72,7 +72,7 @@
                                         $outColorKey = $detail['check_out_color'] ?? (!empty($detail['is_early_checkout']) ? 'rose' : 'slate');
                                         $inClass = match($inColorKey) {
                                             'rose' => 'text-rose-600 dark:text-rose-400 font-bold',
-                                            'orange' => 'text-orange-500 dark:text-orange-400 font-bold',
+                                            'orange' => 'text-orange-600 dark:text-amber-400 font-bold',
                                             'emerald' => 'text-emerald-600 dark:text-emerald-400 font-bold',
                                             default => '',
                                         };

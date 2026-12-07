@@ -8,8 +8,8 @@
 
     $inColorMap = [
         'rose' => 'text-rose-600 dark:text-rose-400 font-extrabold',
-        'orange' => 'text-orange-500 dark:text-orange-400 font-extrabold',
-        'emerald' => 'text-[#009846] dark:text-emerald-400 font-extrabold',
+        'orange' => 'text-orange-600 dark:text-amber-400 font-extrabold',
+        'emerald' => 'text-emerald-600 dark:text-emerald-400 font-extrabold',
         'slate' => 'text-slate-500 dark:text-zinc-400',
     ];
     $outColorMap = [
@@ -146,7 +146,7 @@
                                 {{ $statusLabel }}
                             </span>
                             @if($showDailyNominal)
-                                <div class="text-[11px] font-extrabold font-mono mt-1 {{ $dailyBonus > 0 ? 'text-[#009846] dark:text-emerald-400' : 'text-slate-400 dark:text-zinc-500' }}">
+                                <div class="text-[11px] font-extrabold font-mono mt-1 {{ $dailyBonus > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-zinc-500' }}">
                                     {{ $dailyBonus > 0 ? '+Rp ' . number_format($dailyBonus, 0, ',', '.') : 'Rp 0' }}
                                 </div>
                             @endif
@@ -182,18 +182,18 @@
                         <span class="text-base font-extrabold font-mono mt-1 block"
                               :class="{
                                   'text-rose-600 dark:text-rose-400': selectedDay?.check_in_color === 'rose',
-                                  'text-orange-500 dark:text-orange-400': selectedDay?.check_in_color === 'orange',
-                                  'text-[#009846] dark:text-emerald-400': selectedDay?.check_in_color === 'emerald',
+                                  'text-orange-600 dark:text-amber-400': selectedDay?.check_in_color === 'orange',
+                                  'text-emerald-600 dark:text-emerald-400': selectedDay?.check_in_color === 'emerald',
                                   'text-slate-900 dark:text-white': !selectedDay?.check_in_color || selectedDay?.check_in_color === 'slate'
                               }"
                               x-text="selectedDay?.check_in"></span>
                         <template x-if="selectedDay?.is_late && selectedDay?.late_minutes > 0">
                             <span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[9px] font-bold"
-                                  :class="selectedDay?.is_red_late ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300' : 'bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300'"
+                                  :class="selectedDay?.is_red_late ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'"
                                   x-text="'Terlambat ' + selectedDay.late_minutes + ' mnt'"></span>
                         </template>
                         <template x-if="!selectedDay?.is_late && selectedDay?.check_in_color === 'emerald'">
-                            <span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 text-[#009846] dark:bg-emerald-950/60 dark:text-emerald-300">Tepat Waktu</span>
+                            <span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">Tepat Waktu</span>
                         </template>
                     </div>
                     <div class="p-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200/70 dark:border-zinc-800 text-center">
