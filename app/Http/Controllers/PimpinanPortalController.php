@@ -402,10 +402,25 @@ class PimpinanPortalController extends Controller
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
             'reason' => 'required|string|max:1000',
-            'attachment' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'attachment' => [
+                'nullable',
+                'file',
+                'mimes:pdf,jpg,jpeg,png,webp',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! $value instanceof \Illuminate\Http\UploadedFile) {
+                        return;
+                    }
+                    $mime = strtolower((string) $value->getMimeType());
+                    $ext = strtolower((string) ($value->getClientOriginalExtension() ?: $value->extension()));
+                    $isImage = str_starts_with($mime, 'image/') || in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true);
+                    if (! $isImage && $value->getSize() > 5 * 1024 * 1024) {
+                        $fail('Ukuran file lampiran PDF maksimal 5MB.');
+                    }
+                },
+            ],
         ], [
             'end_date.after_or_equal' => 'Tanggal selesai harus sama atau setelah tanggal mulai.',
-            'attachment.mimes' => 'Lampiran hanya diperbolehkan PDF, JPG, atau PNG (maks 5MB).',
+            'attachment.mimes' => 'Lampiran hanya diperbolehkan PDF, JPG, PNG, atau WEBP.',
         ]);
 
         $user = auth()->user();
@@ -428,7 +443,12 @@ class PimpinanPortalController extends Controller
 
         $attachmentPath = null;
         if ($request->hasFile('attachment')) {
-            $attachmentPath = $request->file('attachment')->store('leave-attachments', 'public');
+            $meta = app(\App\Services\FileOptimizerService::class)->optimizeAndStoreDocument(
+                $request->file('attachment'),
+                'leave-attachments',
+                'leave'
+            );
+            $attachmentPath = $meta['path'];
         }
         $attachmentUrl = $attachmentPath ? asset('storage/' . $attachmentPath) : null;
 

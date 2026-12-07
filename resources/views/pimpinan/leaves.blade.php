@@ -70,11 +70,12 @@
                             <textarea name="reason" rows="3" required placeholder="Tuliskan keperluan izin/cuti..." class="w-full p-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">{{ old('reason') }}</textarea>
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Lampiran (Opsional - PDF/JPG/PNG maks 5MB)</label>
-                            <input type="file" name="attachment" accept=".pdf,image/*" class="w-full text-xs p-2 border border-slate-200 dark:border-slate-800 rounded-lg bg-slate-50 dark:bg-slate-950">
+                            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Lampiran (Gambar bebas ukuran — otomatis dioptimasi, PDF maks 5MB)</label>
+                            <input type="file" name="attachment" data-leave-attachment accept=".pdf,image/*" class="w-full text-xs p-2 border border-slate-200 dark:border-slate-800 rounded-lg bg-slate-50 dark:bg-slate-950">
                         </div>
                         <button type="submit" class="w-full h-10 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl font-bold cursor-pointer">Kirim Pengajuan</button>
                     </form>
+                    @include('partials.leave-attachment-optimizer')
                 </div>
 
                 <div class="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">

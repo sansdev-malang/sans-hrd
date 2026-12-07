@@ -150,8 +150,8 @@
                         </div>
 
                         <div>
-                            <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Lampiran (PDF/JPG/PNG maks 5MB)</label>
-                            <input type="file" name="attachment" accept=".pdf,image/*"
+                            <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Lampiran (Gambar bebas ukuran — otomatis dioptimasi, PDF maks 5MB)</label>
+                            <input type="file" name="attachment" data-leave-attachment accept=".pdf,image/*"
                                    class="w-full text-xs p-2.5 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
                         </div>
 
@@ -159,6 +159,7 @@
                             Kirim Pengajuan
                         </button>
                     </form>
+                    @include('partials.leave-attachment-optimizer')
                 </div>
             </div>
         @endif
