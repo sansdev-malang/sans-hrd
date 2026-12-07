@@ -8,6 +8,7 @@ use App\Models\CentralEmployeeDiploma;
 use App\Models\EmployeeDocument;
 use App\Models\EmployeeWorkingShift;
 use App\Models\LeaveRequest;
+use App\Models\LeaveType;
 use App\Models\Payslip;
 use App\Models\SchoolUnit;
 use App\Models\Setting;
@@ -382,10 +383,17 @@ class PimpinanPortalController extends Controller
                 ->get();
         }
 
+        $targetUnit = $context['target_unit'];
+        $leaveTypes = LeaveType::orderBy('id')
+            ->get()
+            ->filter(fn (LeaveType $lt) => ! $targetUnit || $lt->appliesToUnit($targetUnit))
+            ->values();
+
         return mobile_view('pimpinan.leaves', [
             'user' => $user,
             'context' => $context,
             'leaveRequests' => $leaveRequests,
+            'leaveTypes' => $leaveTypes,
         ]);
     }
 
@@ -398,7 +406,8 @@ class PimpinanPortalController extends Controller
     public function storeLeave(Request $request)
     {
         $validated = $request->validate([
-            'type' => 'required|in:Sakit,Izin,Cuti,Dinas',
+            'leave_type_id' => 'required_without:type|nullable|integer|exists:leave_types,id',
+            'type' => 'required_without:leave_type_id|nullable|string|max:120',
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
             'reason' => 'required|string|max:1000',
@@ -433,13 +442,21 @@ class PimpinanPortalController extends Controller
         $targetUnit = $context['target_unit'];
         $targetEmpId = $context['target_employee_id'];
 
-        $codeMap = ['Sakit' => 'S', 'Izin' => 'I', 'Cuti' => 'C', 'Dinas' => 'H'];
-        $statusCode = $codeMap[$validated['type']] ?? 'I';
-        $getsPresenceBonus = $statusCode === 'H';
+        $selectedLeaveType = ! empty($validated['leave_type_id'])
+            ? LeaveType::find((int) $validated['leave_type_id'])
+            : (! empty($validated['type']) ? LeaveType::where('name', $validated['type'])->first() : null);
 
-        $isAutoApproved = $user->isTopPimpinan();
+        $codeMap = ['Sakit' => 'S', 'Izin' => 'I', 'Cuti' => 'C', 'Dinas' => 'H'];
+        $leaveTypeName = $selectedLeaveType?->name ?? ($validated['type'] ?? 'Izin');
+        $statusCode = $selectedLeaveType?->status_code ?? ($codeMap[$leaveTypeName] ?? 'I');
+        $getsPresenceBonus = $selectedLeaveType ? (bool) $selectedLeaveType->gets_presence_bonus : ($statusCode === 'H');
+        $requiresAttendance = $selectedLeaveType ? (bool) $selectedLeaveType->requires_attendance : false;
+
+        $isAutoApproved = $user->isTopPimpinan() || ($selectedLeaveType && ! $selectedLeaveType->requires_approval);
         $status = $isAutoApproved ? 'Approved' : 'Pending';
-        $notes = $isAutoApproved ? 'Disetujui otomatis oleh sistem (Role Pimpinan).' : null;
+        $notes = $isAutoApproved
+            ? ($user->isTopPimpinan() ? 'Disetujui otomatis oleh sistem (Role Pimpinan).' : 'Disetujui otomatis sesuai pengaturan tipe izin.')
+            : null;
 
         $attachmentPath = null;
         if ($request->hasFile('attachment')) {
@@ -478,7 +495,7 @@ class PimpinanPortalController extends Controller
                 $remoteLeaveId = $this->leaveSyncService->pushCreateToUnit(
                     $unitObj,
                     $eId,
-                    $validated['type'],
+                    $leaveTypeName,
                     $statusCode,
                     $validated['start_date'],
                     $validated['end_date'],
@@ -494,7 +511,7 @@ class PimpinanPortalController extends Controller
                 'remote_leave_id' => $remoteLeaveId,
                 'sync_group_key' => $syncGroupKey,
                 'employee_id' => $eId,
-                'type' => $validated['type'],
+                'type' => $leaveTypeName,
                 'status_code' => $statusCode,
                 'start_date' => $validated['start_date'],
                 'end_date' => $validated['end_date'],
@@ -503,7 +520,7 @@ class PimpinanPortalController extends Controller
                 'status' => $status,
                 'notes' => $notes,
                 'gets_presence_bonus' => $getsPresenceBonus,
-                'requires_attendance' => false,
+                'requires_attendance' => $requiresAttendance,
                 'requires_approval' => ! $isAutoApproved,
             ]);
 

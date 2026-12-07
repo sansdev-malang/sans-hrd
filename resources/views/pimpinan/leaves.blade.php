@@ -48,12 +48,21 @@
                         @csrf
                         <div>
                             <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Jenis Pengajuan <span class="text-rose-500">*</span></label>
-                            <select name="type" required class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
-                                <option value="Izin">Izin</option>
-                                <option value="Sakit">Sakit</option>
-                                <option value="Cuti">Cuti</option>
-                                <option value="Dinas">Dinas Luar</option>
-                            </select>
+                            @if(isset($leaveTypes) && $leaveTypes->isNotEmpty())
+                                <select name="leave_type_id" required class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
+                                    <option value="">-- Pilih Tipe Izin / Cuti --</option>
+                                    @foreach($leaveTypes as $lt)
+                                        <option value="{{ $lt->id }}" @selected(old('leave_type_id') == $lt->id)>{{ $lt->name }}</option>
+                                    @endforeach
+                                </select>
+                            @else
+                                <select name="type" required class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">
+                                    <option value="Izin">Izin</option>
+                                    <option value="Sakit">Sakit</option>
+                                    <option value="Cuti">Cuti</option>
+                                    <option value="Dinas">Dinas Luar</option>
+                                </select>
+                            @endif
                         </div>
                         <div class="grid grid-cols-2 gap-3">
                             <div>
@@ -69,9 +78,24 @@
                             <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Alasan / Keterangan <span class="text-rose-500">*</span></label>
                             <textarea name="reason" rows="3" required placeholder="Tuliskan keperluan izin/cuti..." class="w-full p-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg">{{ old('reason') }}</textarea>
                         </div>
-                        <div>
-                            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Lampiran (Gambar bebas ukuran — otomatis dioptimasi, PDF maks 5MB)</label>
-                            <input type="file" name="attachment" data-leave-attachment accept=".pdf,image/*" class="w-full text-xs p-2 border border-slate-200 dark:border-slate-800 rounded-lg bg-slate-50 dark:bg-slate-950">
+                        <div x-data="{ attName: '' }">
+                            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                                Lampiran
+                                <span class="normal-case font-normal text-[10px] text-slate-400">(opsional; gambar bebas ukuran otomatis dioptimasi, PDF maks. 5MB)</span>
+                            </label>
+                            <label for="desktop_pimpinan_attachment"
+                                   class="flex items-center justify-between gap-2.5 p-2.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:border-indigo-500 transition-colors cursor-pointer">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <i data-lucide="paperclip" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                                    <span class="text-xs font-medium text-slate-600 dark:text-slate-300 truncate"
+                                          x-text="attName || 'Pilih file gambar / PDF...'"></span>
+                                </div>
+                                <span class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-600 dark:text-slate-300 shrink-0"
+                                      x-text="attName ? 'Ganti' : 'Pilih'"></span>
+                            </label>
+                            <input id="desktop_pimpinan_attachment" type="file" name="attachment" data-leave-attachment accept=".pdf,image/*"
+                                   @change="attName = $event.target.files?.[0]?.name || ''"
+                                   class="sr-only">
                         </div>
                         <button type="submit" class="w-full h-10 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl font-bold cursor-pointer">Kirim Pengajuan</button>
                     </form>
