@@ -425,13 +425,11 @@ class EmployeeController extends Controller
     }
 
     /**
-     * Show the form for creating a new employee.
+     * Show the form for creating a new employee (handled via modal on index).
      */
     public function create()
     {
-        $units = SchoolUnit::where('is_active', true)->get();
-        $devices = ZktecoDevice::all();
-        return view('employees.create', compact('units', 'devices'));
+        return redirect()->route('employees.index');
     }
 
     public function generateUid($unitId)
@@ -651,6 +649,12 @@ class EmployeeController extends Controller
             }
 
             $employee = $central->toHrdArray($unit, $linkedEmp);
+            $effectiveUnitId = $central->isLinkedUnitEmployee()
+                ? (int) $central->linked_school_unit_id
+                : (int) $unit->id;
+            $effectiveEmployeeId = $central->isLinkedUnitEmployee()
+                ? (int) $central->linked_employee_id
+                : (int) $central->id;
         } else {
             // Fetch all employees from the unit and find the specific one
             $response = Http::timeout(5)->withHeaders([
@@ -664,25 +668,55 @@ class EmployeeController extends Controller
             }
 
             $employees = $response->json('data') ?? [];
-            $employee = collect($employees)->firstWhere('id', $id);
+            $employee = collect($employees)->firstWhere('id', (int) $id);
 
             if (!$employee) {
                 return redirect()->route('employees.index')
                     ->withErrors(['error' => 'Pegawai tidak ditemukan pada unit sekolah terkait.']);
             }
+
+            $parsedUrl = parse_url($unit->api_url);
+            $baseUrl = ($parsedUrl['scheme'] ?? 'http') . '://' . ($parsedUrl['host'] ?? 'localhost');
+            if (isset($parsedUrl['port'])) {
+                $baseUrl .= ':' . $parsedUrl['port'];
+            }
+
+            $employee['unit_id'] = $unit->id;
+            $employee['unit_name'] = $unit->name;
+            $employee['unit_url'] = $baseUrl;
+            $employee['is_central'] = false;
+            $employee['is_linked_unit_employee'] = false;
+            $employee['raw_name'] = $employee['raw_name'] ?? ($employee['name'] ?? '');
+            $employee['employee_type_code'] = $employee['employee_type_code'] ?? ($employee['employee_type']['code'] ?? '');
+            if (empty($employee['photo_url']) && !empty($employee['photo'])) {
+                $photoRel = ltrim((string) $employee['photo'], '/');
+                $employee['photo_url'] = str_contains($photoRel, 'photos/')
+                    ? rtrim($baseUrl, '/') . '/storage/' . $photoRel
+                    : rtrim($baseUrl, '/') . '/storage/photos/' . $photoRel;
+            }
+
+            $effectiveUnitId = (int) $unit->id;
+            $effectiveEmployeeId = (int) $id;
         }
+
+        $attSettingRow = EmployeeAttendanceSetting::where('school_unit_id', $effectiveUnitId)
+            ->where('employee_id', $effectiveEmployeeId)
+            ->first();
+        $employee = array_merge($employee, EmployeeAttendanceSetting::extractFlags($attSettingRow));
 
         $units = SchoolUnit::where('is_active', true)->get();
         $devices = ZktecoDevice::all();
-        
+        $employeeTypes = $this->resolveEmployeeTypesForUnit($unit);
+
         $mappedDeviceIds = [];
         if (!empty($employee['zkteco_uid'])) {
             $mappedDeviceIds = EmployeeDeviceMapping::where('zkteco_uid', $employee['zkteco_uid'])
                 ->pluck('zkteco_device_id')
                 ->toArray();
         }
-        
-        return view('employees.edit', compact('employee', 'unit', 'id', 'units', 'devices', 'mappedDeviceIds'));
+        $employee['zkteco_device_ids'] = $mappedDeviceIds;
+
+        return mobile_view('employees.edit', compact('employee', 'unit', 'id', 'units', 'devices', 'mappedDeviceIds', 'employeeTypes'));
     }
 
     /**
@@ -794,8 +828,11 @@ class EmployeeController extends Controller
                 );
             }
 
-            return redirect()->back()
-                ->with('success', "Data pegawai berhasil diperbarui di unit {$unit->name}.");
+            $msg = "Data pegawai berhasil diperbarui di unit {$unit->name}.";
+            if ($request->input('_redirect_to') === 'employees.index') {
+                return redirect()->route('employees.index')->with('success', $msg);
+            }
+            return redirect()->back()->with('success', $msg);
         }
 
         if ($response->status() === 422) {
@@ -1128,13 +1165,23 @@ class EmployeeController extends Controller
     {
         $unit = SchoolUnit::findOrFail($id);
 
+        return response()->json($this->resolveEmployeeTypesForUnit($unit));
+    }
+
+    /**
+     * Resolve employee types list for a unit (shared by AJAX dropdown and standalone edit view).
+     *
+     * @return array<int, array{code: string, name: string}>
+     */
+    protected function resolveEmployeeTypesForUnit(SchoolUnit $unit): array
+    {
         if (!$unit->isExternal()) {
-            return response()->json([
+            return [
                 ['code' => 'management', 'name' => 'Manajemen'],
                 ['code' => 'pimpinan', 'name' => 'Pimpinan'],
                 ['code' => 'teacher', 'name' => 'Guru'],
                 ['code' => 'employee', 'name' => 'Staf / Karyawan'],
-            ]);
+            ];
         }
 
         try {
@@ -1143,18 +1190,18 @@ class EmployeeController extends Controller
                 'Accept' => 'application/json',
             ])->get(rtrim($unit->api_url, '/') . '/employee-types');
 
-            if ($response->successful()) {
-                return response()->json($response->json());
+            if ($response->successful() && is_array($response->json())) {
+                return $response->json();
             }
         } catch (\Exception $e) {
-            // Ignore error and fallback
+            // Fallback to default types
         }
 
-        return response()->json([
+        return [
             ['code' => 'teacher', 'name' => 'Guru'],
             ['code' => 'employee', 'name' => 'Staf / Karyawan'],
-            ['code' => 'management', 'name' => 'Manajemen']
-        ]);
+            ['code' => 'management', 'name' => 'Manajemen'],
+        ];
     }
 
     /**
@@ -1592,8 +1639,11 @@ class EmployeeController extends Controller
             }
             $this->forgetEmployeeCaches();
 
-            return redirect()->back()
-                ->with('success', "Data tautan {$central->name} di unit {$unit->name} berhasil diperbarui.");
+            $msg = "Data tautan {$central->name} di unit {$unit->name} berhasil diperbarui.";
+            if ($request->input('_redirect_to') === 'employees.index') {
+                return redirect()->route('employees.index')->with('success', $msg);
+            }
+            return redirect()->back()->with('success', $msg);
         }
 
         $validated = $this->validateCentralBiodata($request);
@@ -1625,8 +1675,11 @@ class EmployeeController extends Controller
             );
         }
 
-        return redirect()->back()
-            ->with('success', "Data pegawai pusat berhasil diperbarui di unit {$unit->name}.");
+        $msg = "Data pegawai pusat berhasil diperbarui di unit {$unit->name}.";
+        if ($request->input('_redirect_to') === 'employees.index') {
+            return redirect()->route('employees.index')->with('success', $msg);
+        }
+        return redirect()->back()->with('success', $msg);
     }
 
     protected function validateCentralBiodata(Request $request): array

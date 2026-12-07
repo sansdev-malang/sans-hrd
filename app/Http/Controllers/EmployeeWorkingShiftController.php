@@ -431,10 +431,7 @@ class EmployeeWorkingShiftController extends Controller
      */
     public function create()
     {
-        $units = SchoolUnit::where('is_active', true)->orderBy('name')->get();
-        $shifts = WorkingShift::where('is_shift', false)->where('is_active', true)->orderBy('name')->get();
-        $bonusSchemas = BonusSchema::where('is_active', true)->orderBy('name')->get(); 
-        return view('employee-working-shifts.create', compact('units', 'shifts', 'bonusSchemas'));
+        return redirect()->route('employee-working-shifts.index');
     }
 
     /**
