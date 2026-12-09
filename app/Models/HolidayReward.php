@@ -129,4 +129,104 @@ class HolidayReward extends Model
             'annual_leave_gets_bonus' => ! $isReward && $isAnnualLeave && $annualLeaveGetsBonus,
         ];
     }
+
+    /**
+     * Build effective holiday date map keyed by unit ID after applying reschedules.
+     *
+     * @return array<int|string, array<string, string>>
+     */
+    public static function buildUnitHolidayDatesMap($units = null): array
+    {
+        $units = $units ?? SchoolUnit::where('is_active', true)->get();
+        $holidays = Holiday::with('adjustments')->get();
+        $adjustments = HolidayAdjustment::with('holiday')->get();
+
+        $map = [];
+        foreach ($units as $unitModel) {
+            $uId = (int) $unitModel->id;
+            $map[$uId] = [];
+
+            foreach ($holidays as $h) {
+                if ($h->is_global) {
+                    $map[$uId][$h->original_date->format('Y-m-d')] = $h->name;
+                }
+            }
+
+            foreach ($adjustments as $adj) {
+                if (is_null($adj->school_unit_id) || (int) $adj->school_unit_id === $uId) {
+                    $origStr = $adj->original_date->format('Y-m-d');
+                    $adjStr = $adj->adjusted_date->format('Y-m-d');
+                    if (isset($map[$uId][$origStr])) {
+                        unset($map[$uId][$origStr]);
+                    }
+                    $map[$uId][$adjStr] = $adj->reason ?: ($adj->holiday?->name ?: 'Hari Libur / Pengalihan');
+                }
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * Summarize calendar days vs effective workdays (excluding Sundays and official/rescheduled unit holidays).
+     *
+     * @param array<int|string, array<string, string>> $unitHolidayDates
+     * @return array{calendar_days: int, effective_work_days: int, skipped_sundays: int, skipped_holidays: int, holiday_names: array<int, string>}
+     */
+    public function summarizeEffectiveWorkdays(array $unitHolidayDates): array
+    {
+        $start = Carbon::parse($this->start_date)->startOfDay();
+        $end = Carbon::parse($this->end_date)->startOfDay();
+        $targetUnitIds = array_values(array_map('intval', $this->school_unit_ids ?? []));
+        if (empty($targetUnitIds)) {
+            $targetUnitIds = array_map('intval', array_keys($unitHolidayDates));
+        }
+
+        $calendarDays = 0;
+        $effectiveWorkDays = 0;
+        $skippedSundays = 0;
+        $skippedHolidays = 0;
+        $holidayNames = [];
+
+        $cur = $start->copy();
+        while ($cur->lte($end)) {
+            $calendarDays++;
+            $dateStr = $cur->format('Y-m-d');
+
+            if ($cur->dayOfWeek === Carbon::SUNDAY) {
+                $skippedSundays++;
+                $cur->addDay();
+                continue;
+            }
+
+            if (! empty($targetUnitIds)) {
+                $allUnitsHoliday = true;
+                $matchedNames = [];
+                foreach ($targetUnitIds as $uId) {
+                    if (isset($unitHolidayDates[$uId][$dateStr])) {
+                        $matchedNames[] = $unitHolidayDates[$uId][$dateStr];
+                    } else {
+                        $allUnitsHoliday = false;
+                    }
+                }
+                if ($allUnitsHoliday && ! empty($matchedNames)) {
+                    $skippedHolidays++;
+                    $holidayNames = array_merge($holidayNames, $matchedNames);
+                    $cur->addDay();
+                    continue;
+                }
+            }
+
+            $effectiveWorkDays++;
+            $cur->addDay();
+        }
+
+        return [
+            'calendar_days' => $calendarDays,
+            'effective_work_days' => $effectiveWorkDays,
+            'skipped_sundays' => $skippedSundays,
+            'skipped_holidays' => $skippedHolidays,
+            'holiday_names' => array_values(array_unique($holidayNames)),
+        ];
+    }
 }

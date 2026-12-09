@@ -307,9 +307,18 @@
                                                 <span class="text-slate-400">s/d</span> {{ $leave->end_date->format('d M Y') }}
                                             @endif
                                         </div>
-                                        <span class="text-[9px] font-bold text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/50 px-1.5 py-0.5 rounded">
-                                            {{ $diffDays }} Hari Kalender
+                                        <span class="text-[9px] font-bold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/50 px-1.5 py-0.5 rounded">
+                                            {{ $leave->effective_work_days }} Hari Kerja
                                         </span>
+                                        @if($leave->effective_work_days < $leave->calendar_days)
+                                            <div class="text-[9px] text-slate-400 mt-0.5 font-sans">
+                                                dari {{ $leave->calendar_days }} hr kalender
+                                                ({{ collect([
+                                                    $leave->skipped_sundays > 0 ? $leave->skipped_sundays . ' Minggu' : null,
+                                                    $leave->skipped_holidays > 0 ? $leave->skipped_holidays . ' Libur Resmi' : null,
+                                                ])->filter()->implode(', ') }} dilewati)
+                                            </div>
+                                        @endif
                                     </td>
                                     <td class="px-6 py-4 text-center">
                                         <div class="flex flex-wrap items-center justify-center gap-1 max-w-[200px] mx-auto">
@@ -629,11 +638,11 @@
                                         <input type="date" name="end_date" x-model="createEndDate" required class="w-full text-xs px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 font-mono">
                                     </div>
                                 </div>
-                                <template x-if="getDateRangeSummary(createStartDate, createEndDate, entryFormType)">
-                                    <div class="flex items-center justify-between px-3 py-1.5 rounded-lg border text-[11px]"
-                                         :class="getDateRangeSummary(createStartDate, createEndDate, entryFormType).valid ? 'bg-indigo-50/60 dark:bg-indigo-950/30 border-indigo-200/70 dark:border-indigo-800/50 text-indigo-700 dark:text-indigo-300' : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400'">
-                                        <span class="font-semibold" x-text="getDateRangeSummary(createStartDate, createEndDate, entryFormType).label"></span>
-                                        <span class="font-extrabold font-mono" x-text="getDateRangeSummary(createStartDate, createEndDate, entryFormType).badge"></span>
+                                <template x-if="getDateRangeSummary(createStartDate, createEndDate, entryFormType, rewardSelectedUnits)">
+                                    <div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg border text-[11px]"
+                                         :class="getDateRangeSummary(createStartDate, createEndDate, entryFormType, rewardSelectedUnits).valid ? 'bg-indigo-50/60 dark:bg-indigo-950/30 border-indigo-200/70 dark:border-indigo-800/50 text-indigo-700 dark:text-indigo-300' : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400'">
+                                        <span class="font-semibold" x-text="getDateRangeSummary(createStartDate, createEndDate, entryFormType, rewardSelectedUnits).label"></span>
+                                        <span class="font-extrabold font-mono shrink-0" x-text="getDateRangeSummary(createStartDate, createEndDate, entryFormType, rewardSelectedUnits).badge"></span>
                                     </div>
                                 </template>
                             </div>
@@ -846,11 +855,11 @@
                                         <input type="date" name="end_date" x-model="editRewardEndDate" required class="w-full text-xs px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 font-mono">
                                     </div>
                                 </div>
-                                <template x-if="getDateRangeSummary(editRewardStartDate, editRewardEndDate, editEntryType)">
-                                    <div class="flex items-center justify-between px-3 py-1.5 rounded-lg border text-[11px]"
-                                         :class="getDateRangeSummary(editRewardStartDate, editRewardEndDate, editEntryType).valid ? 'bg-indigo-50/60 dark:bg-indigo-950/30 border-indigo-200/70 dark:border-indigo-800/50 text-indigo-700 dark:text-indigo-300' : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400'">
-                                        <span class="font-semibold" x-text="getDateRangeSummary(editRewardStartDate, editRewardEndDate, editEntryType).label"></span>
-                                        <span class="font-extrabold font-mono" x-text="getDateRangeSummary(editRewardStartDate, editRewardEndDate, editEntryType).badge"></span>
+                                <template x-if="getDateRangeSummary(editRewardStartDate, editRewardEndDate, editEntryType, editRewardUnits)">
+                                    <div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg border text-[11px]"
+                                         :class="getDateRangeSummary(editRewardStartDate, editRewardEndDate, editEntryType, editRewardUnits).valid ? 'bg-indigo-50/60 dark:bg-indigo-950/30 border-indigo-200/70 dark:border-indigo-800/50 text-indigo-700 dark:text-indigo-300' : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400'">
+                                        <span class="font-semibold" x-text="getDateRangeSummary(editRewardStartDate, editRewardEndDate, editEntryType, editRewardUnits).label"></span>
+                                        <span class="font-extrabold font-mono shrink-0" x-text="getDateRangeSummary(editRewardStartDate, editRewardEndDate, editEntryType, editRewardUnits).badge"></span>
                                     </div>
                                 </template>
                             </div>
@@ -1435,8 +1444,9 @@
             employeeSearch: '',
             employeePositionFilter: '',
             allUnitIds: @json($units->pluck('id')->map(fn($id) => (string)$id)->toArray()),
+            unitHolidayDates: @json($unitHolidayDates ?? []),
 
-            getDateRangeSummary(startStr, endStr, entryType) {
+            getDateRangeSummary(startStr, endStr, entryType, selectedUnitIds = []) {
                 if (!startStr || !endStr) return null;
                 const [sy, sm, sd] = startStr.split('-').map(Number);
                 const [ey, em, ed] = endStr.split('-').map(Number);
@@ -1451,25 +1461,53 @@
                     };
                 }
 
+                const targetUnits = (selectedUnitIds && selectedUnitIds.length > 0 ? selectedUnitIds : this.allUnitIds).map(String);
                 let totalDays = 0;
                 let sundayCount = 0;
+                let holidayCount = 0;
+                const holidayNames = [];
                 const cur = new Date(start.getTime());
+
+                const pad = (n) => String(n).padStart(2, '0');
                 while (cur <= end) {
                     totalDays++;
-                    if (cur.getDay() === 0) sundayCount++;
+                    const iso = `${cur.getFullYear()}-${pad(cur.getMonth() + 1)}-${pad(cur.getDate())}`;
+
+                    if (cur.getDay() === 0) {
+                        sundayCount++;
+                    } else if (entryType === 'annual_leave' && targetUnits.length > 0) {
+                        let allUnitsHoliday = true;
+                        const matched = [];
+                        for (const uId of targetUnits) {
+                            const hMap = this.unitHolidayDates?.[uId] || this.unitHolidayDates?.[Number(uId)] || {};
+                            if (hMap[iso]) {
+                                matched.push(hMap[iso]);
+                            } else {
+                                allUnitsHoliday = false;
+                            }
+                        }
+                        if (allUnitsHoliday && matched.length > 0) {
+                            holidayCount++;
+                            matched.forEach((n) => {
+                                if (!holidayNames.includes(n)) holidayNames.push(n);
+                            });
+                        }
+                    }
+
                     cur.setDate(cur.getDate() + 1);
                 }
 
                 if (entryType === 'annual_leave') {
-                    const effectiveWeekdays = totalDays - sundayCount;
+                    const effectiveWorkDays = Math.max(0, totalDays - sundayCount - holidayCount);
+                    const skippedParts = [];
+                    if (sundayCount > 0) skippedParts.push(`${sundayCount} Minggu`);
+                    if (holidayCount > 0) skippedParts.push(`${holidayCount} Libur Resmi`);
                     return {
                         valid: true,
-                        label: sundayCount > 0
-                            ? `Durasi kalender ${totalDays} hari (${sundayCount} hari Minggu dilewati)`
-                            : 'Durasi efektif rentang cuti tahunan',
-                        badge: sundayCount > 0
-                            ? `${effectiveWeekdays} Hari Non-Minggu (${totalDays} Kalender)`
-                            : `${totalDays} Hari`,
+                        label: skippedParts.length > 0
+                            ? `Dari ${totalDays} hari kalender (${skippedParts.join(', ')} dilewati${holidayNames.length > 0 ? ': ' + holidayNames.join(', ') : ''})`
+                            : 'Durasi efektif cuti tahunan',
+                        badge: `${effectiveWorkDays} Hari Kerja`,
                     };
                 }
 

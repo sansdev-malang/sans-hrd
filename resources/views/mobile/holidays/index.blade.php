@@ -47,7 +47,10 @@
                                 <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[9px] font-extrabold">Tanpa Uang Kehadiran (Rp 0)</span>
                             @endif
                             <h3 class="text-sm font-extrabold text-slate-900 dark:text-white mt-1">{{ $leave->name }}</h3>
-                            <p class="text-[11px] font-mono text-slate-500 mt-0.5">{{ $leave->start_date->format('d M Y') }} – {{ $leave->end_date->format('d M Y') }}</p>
+                            <p class="text-[11px] font-mono text-slate-500 mt-0.5">
+                                {{ $leave->start_date->format('d M Y') }} – {{ $leave->end_date->format('d M Y') }}
+                                <span class="font-sans font-bold text-sky-600">• {{ $leave->effective_work_days }} Hari Kerja</span>
+                            </p>
                         </div>
                         <form action="{{ route('holidays.destroy-annual-leave', $leave->id) }}" method="POST" onsubmit="return confirm('Hapus data Cuti Tahunan ini?')">
                             @csrf @method('DELETE')

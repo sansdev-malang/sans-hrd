@@ -39,7 +39,9 @@ class HolidayController extends Controller
             $employeesMap[(string)($emp['id'] ?? '')] = $emp;
         }
 
-        $allRewardEntries = HolidayReward::orderBy('start_date', 'desc')->get()->map(function ($hr) use ($unitsMap, $employeesMap) {
+        $unitHolidayDates = HolidayReward::buildUnitHolidayDatesMap($units);
+
+        $allRewardEntries = HolidayReward::orderBy('start_date', 'desc')->get()->map(function ($hr) use ($unitsMap, $employeesMap, $unitHolidayDates) {
             $unitIds = $hr->school_unit_ids ?? [];
             $unitNames = [];
             foreach ($unitIds as $uId) {
@@ -76,10 +78,17 @@ class HolidayController extends Controller
                 }
             }
 
+            $workdaySummary = $hr->summarizeEffectiveWorkdays($unitHolidayDates);
+
             $hr->unit_names_list = $unitNames;
             $hr->employee_names_list = $empNames;
             $hr->employee_details_list = $empDetails;
             $hr->is_all_employees = empty($empIds);
+            $hr->calendar_days = $workdaySummary['calendar_days'];
+            $hr->effective_work_days = $workdaySummary['effective_work_days'];
+            $hr->skipped_sundays = $workdaySummary['skipped_sundays'];
+            $hr->skipped_holidays = $workdaySummary['skipped_holidays'];
+            $hr->skipped_holiday_names = $workdaySummary['holiday_names'];
             return $hr;
         });
 
@@ -90,7 +99,7 @@ class HolidayController extends Controller
             return $emp['position'] ?? $emp['subject_position'] ?? null;
         })->filter()->unique()->sort()->values();
 
-        return mobile_view('holidays.index', compact('groupedHolidays', 'units', 'adjustments', 'holidayRewards', 'annualLeaves', 'rawEmployees', 'positions'));
+        return mobile_view('holidays.index', compact('groupedHolidays', 'units', 'adjustments', 'holidayRewards', 'annualLeaves', 'rawEmployees', 'positions', 'unitHolidayDates'));
     }
 
     /**
