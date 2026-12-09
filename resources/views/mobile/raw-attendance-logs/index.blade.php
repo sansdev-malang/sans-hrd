@@ -1,105 +1,5 @@
-<x-mobile-layout :title="'Log Absensi Mentah'" :subtitle="'Data Raw ZKTeco & Portal'" :backUrl="route('mobile.menu')">
-    <div class="p-4 space-y-3.5" x-data="{
-        showAdd: false,
-        showEdit: false,
-        showImport: false,
-        employees: @json($employees),
-        unitPositions: @json($unitPositions ?? []),
-        allPositions: @json($positions ?? []),
-
-        // Main filter state
-        filterUnitId: '{{ $unitId ?? '' }}',
-        filterPosition: '{{ $position ?? '' }}',
-        get filterPositionsList() {
-            if (this.filterUnitId && this.unitPositions[this.filterUnitId]) {
-                return this.unitPositions[this.filterUnitId];
-            }
-            return this.allPositions;
-        },
-
-        // Create state
-        createUnit: '',
-        createPosition: '',
-        createSearch: '',
-        createUid: '',
-        createLabel: '',
-        createErr: '',
-        get createPositionsList() {
-            if (this.createUnit && this.unitPositions[this.createUnit]) {
-                return this.unitPositions[this.createUnit];
-            }
-            return this.allPositions;
-        },
-        get filteredCreateEmployees() {
-            return this.employees.filter(emp => {
-                if (!emp.zkteco_uid) return false;
-                if (this.createUnit && String(emp.unit_id) !== String(this.createUnit)) return false;
-                if (this.createPosition && (emp.position || emp.subject_position || '') !== this.createPosition) return false;
-                if (this.createSearch) {
-                    const s = this.createSearch.toLowerCase();
-                    if (!(emp.name || '').toLowerCase().includes(s) && !String(emp.zkteco_uid).toLowerCase().includes(s)) return false;
-                }
-                return true;
-            });
-        },
-        openAdd() {
-            this.createUnit = this.filterUnitId || '';
-            this.createPosition = '';
-            this.createSearch = '';
-            this.createUid = '';
-            this.createLabel = '';
-            this.createErr = '';
-            this.showAdd = true;
-        },
-
-        // Edit state
-        editId: null,
-        editUnit: '',
-        editPosition: '',
-        editSearch: '',
-        editUid: '',
-        editLabel: '',
-        editDeviceId: '',
-        editTimestamp: '',
-        editState: '0',
-        editType: '15',
-        editLocalName: '',
-        editErr: '',
-        get editPositionsList() {
-            if (this.editUnit && this.unitPositions[this.editUnit]) {
-                return this.unitPositions[this.editUnit];
-            }
-            return this.allPositions;
-        },
-        get filteredEditEmployees() {
-            return this.employees.filter(emp => {
-                if (!emp.zkteco_uid) return false;
-                if (this.editUnit && String(emp.unit_id) !== String(this.editUnit)) return false;
-                if (this.editPosition && (emp.position || emp.subject_position || '') !== this.editPosition) return false;
-                if (this.editSearch) {
-                    const s = this.editSearch.toLowerCase();
-                    if (!(emp.name || '').toLowerCase().includes(s) && !String(emp.zkteco_uid).toLowerCase().includes(s)) return false;
-                }
-                return true;
-            });
-        },
-        openEdit(log) {
-            this.editId = log.id;
-            this.editUnit = '';
-            this.editPosition = '';
-            this.editSearch = '';
-            this.editUid = String(log.uid || '');
-            const emp = this.employees.find(e => String(e.zkteco_uid) === String(log.uid));
-            this.editLabel = emp ? `${emp.name} (UID: ${emp.zkteco_uid})` : `UID: ${log.uid}`;
-            this.editDeviceId = String(log.zkteco_device_id || '');
-            this.editTimestamp = log.timestamp ? String(log.timestamp).replace(' ', 'T').substring(0, 16) : '';
-            this.editState = String(log.state ?? '0');
-            this.editType = String(log.type ?? '15');
-            this.editLocalName = log.local_name || '';
-            this.editErr = '';
-            this.showEdit = true;
-        }
-    }">
+<x-mobile-layout :title="'Log Absensi'" :subtitle="'Data ZKTeco & Portal'" :backUrl="route('mobile.menu')">
+    <div class="p-4 space-y-3.5" x-data="mobileRawAttendanceLogs()">
         @if($errors->any())
             <div class="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs">
                 <ul class="list-disc list-inside space-y-0.5 font-semibold">
@@ -212,18 +112,16 @@
                         </p>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" @click='openEdit(@json($logPayload))'
+                        <button type="button" @click="openEdit({{ Js::from($logPayload) }})"
                                 class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 flex items-center justify-center"
                                 aria-label="Edit Log">
                             <i data-lucide="pencil" class="w-4 h-4"></i>
                         </button>
-                        <form method="POST" action="{{ route('raw-attendance-logs.destroy', $log->id) }}" onsubmit="return confirm('Hapus log absensi ini?')">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 flex items-center justify-center" aria-label="Hapus Log">
-                                <i data-lucide="trash-2" class="w-4 h-4"></i>
-                            </button>
-                        </form>
+                        <button type="button" @click="openDelete({{ Js::from(['id' => $log->id, 'name' => $employeeMap[$log->uid] ?? ('UID: ' . $log->uid), 'timestamp' => (string) $log->timestamp]) }})"
+                                class="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 flex items-center justify-center"
+                                aria-label="Hapus Log">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
                     </div>
                 </div>
             @empty
@@ -249,9 +147,9 @@
                         </button>
                     </div>
                     <form method="POST" action="{{ route('raw-attendance-logs.store') }}" class="space-y-3 text-xs"
-                          @submit="if(!createUid){ $event.preventDefault(); createErr = 'Pilih pegawai terlebih dahulu.'; }">
+                          @submit="if(!String(createUid || '').trim()){ $event.preventDefault(); createErr = 'Pilih pegawai terlebih dahulu.'; }">
                         @csrf
-                        <input type="hidden" name="uid" :value="createUid" required>
+                        <input type="hidden" name="uid" :value="createUid">
 
                         <!-- FILTER PEGAWAI BERDASARKAN UNIT & JABATAN -->
                         <div class="p-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 space-y-2">
@@ -363,10 +261,10 @@
                         </button>
                     </div>
                     <form method="POST" :action="editId ? `{{ url('raw-attendance-logs') }}/${editId}` : '#'" class="space-y-3 text-xs"
-                          @submit="if(!editUid){ $event.preventDefault(); editErr = 'Pilih pegawai terlebih dahulu.'; }">
+                          @submit="if(!String(editUid || '').trim()){ $event.preventDefault(); editErr = 'Pilih pegawai terlebih dahulu.'; }">
                         @csrf
                         @method('PUT')
-                        <input type="hidden" name="uid" :value="editUid" required>
+                        <input type="hidden" name="uid" :value="editUid">
 
                         <div class="p-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 space-y-2">
                             <p class="text-[10px] font-bold uppercase text-slate-400">Pegawai (<span class="text-[#009846]" x-text="editLabel"></span>)</p>
@@ -431,17 +329,21 @@
                                     <option value="3">Break-In</option>
                                     <option value="4">Overtime-In</option>
                                     <option value="5">Overtime-Out</option>
+                                    <option value="15">Otomatis (Sensor)</option>
                                     <option value="255">Otomatis</option>
+                                    <option x-show="editState !== '' && !['0','1','2','3','4','5','15','255'].includes(String(editState))" :value="editState" x-text="'Auto (' + editState + ')'"></option>
                                 </select>
                             </div>
                             <div>
                                 <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Metode Verifikasi</label>
                                 <select name="type" x-model="editType" required class="w-full h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 font-bold">
                                     <option value="15">Wajah</option>
+                                    <option value="1">Wajah (Mesin)</option>
                                     <option value="3">Sidik Jari</option>
                                     <option value="4">Kartu RFID</option>
                                     <option value="0">Password (PIN)</option>
                                     <option value="255">Wajah (API)</option>
+                                    <option x-show="editType !== '' && !['0','1','3','4','15','255'].includes(String(editType))" :value="editType" x-text="'Sensor (' + editType + ')'"></option>
                                 </select>
                             </div>
                         </div>
@@ -484,5 +386,151 @@
                 </div>
             </div>
         </template>
+        <!-- DELETE CONFIRMATION SHEET -->
+        <template x-teleport="body">
+            <div x-show="showDelete" x-cloak class="fixed inset-0 z-[95] flex items-end justify-center bg-slate-950/55 backdrop-blur-xs" @click.self="showDelete = false">
+                <div class="w-full max-w-lg bg-white dark:bg-zinc-900 rounded-t-3xl border-t border-slate-200 dark:border-zinc-800 p-5 pb-8 space-y-4 safe-pb-nav">
+                    <div class="w-10 h-1 bg-slate-300 dark:bg-zinc-700 rounded-full mx-auto"></div>
+                    <div class="space-y-1">
+                        <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Hapus Log Absensi?</h3>
+                        <p class="text-xs text-slate-500 dark:text-zinc-400">
+                            Data log untuk <strong class="text-slate-800 dark:text-zinc-200" x-text="deleteTarget?.name || '-'"></strong>
+                            (<span class="font-mono" x-text="deleteTarget?.timestamp || '-'"></span>) akan dihapus permanen.
+                        </p>
+                    </div>
+                    <form method="POST" :action="deleteTarget ? `{{ url('raw-attendance-logs') }}/${deleteTarget.id}` : '#'" class="grid grid-cols-2 gap-2.5">
+                        @csrf
+                        @method('DELETE')
+                        <button type="button" @click="showDelete = false"
+                                class="h-11 rounded-2xl border border-slate-200 dark:border-zinc-700 font-bold text-xs text-slate-700 dark:text-slate-200">
+                            Batal
+                        </button>
+                        <button type="submit"
+                                class="h-11 rounded-2xl bg-rose-600 text-white font-extrabold text-xs">
+                            Ya, Hapus Log
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </template>
     </div>
+
+    <script>
+        document.addEventListener('alpine:init', () => {
+            Alpine.data('mobileRawAttendanceLogs', () => ({
+                showAdd: false,
+                showEdit: false,
+                showImport: false,
+                showDelete: false,
+                deleteTarget: null,
+                employees: @json($employees),
+                unitPositions: @json($unitPositions ?? []),
+                allPositions: @json($positions ?? []),
+
+                // Main filter state
+                filterUnitId: @json((string) ($unitId ?? '')),
+                filterPosition: @json((string) ($position ?? '')),
+                init() {
+                    const initialPos = this.filterPosition;
+                    this.$nextTick(() => {
+                        this.filterPosition = initialPos;
+                    });
+                },
+                get filterPositionsList() {
+                    if (this.filterUnitId && this.unitPositions[this.filterUnitId]) {
+                        return this.unitPositions[this.filterUnitId];
+                    }
+                    return this.allPositions;
+                },
+
+                // Create state
+                createUnit: '',
+                createPosition: '',
+                createSearch: '',
+                createUid: '',
+                createLabel: '',
+                createErr: '',
+                get createPositionsList() {
+                    if (this.createUnit && this.unitPositions[this.createUnit]) {
+                        return this.unitPositions[this.createUnit];
+                    }
+                    return this.allPositions;
+                },
+                get filteredCreateEmployees() {
+                    return this.employees.filter(emp => {
+                        if (!emp.zkteco_uid) return false;
+                        if (this.createUnit && String(emp.unit_id) !== String(this.createUnit)) return false;
+                        if (this.createPosition && (emp.position || emp.subject_position || '') !== this.createPosition) return false;
+                        if (this.createSearch) {
+                            const s = this.createSearch.toLowerCase();
+                            if (!(emp.name || '').toLowerCase().includes(s) && !String(emp.zkteco_uid).toLowerCase().includes(s)) return false;
+                        }
+                        return true;
+                    });
+                },
+                openAdd() {
+                    this.createUnit = this.filterUnitId || '';
+                    this.createPosition = '';
+                    this.createSearch = '';
+                    this.createUid = '';
+                    this.createLabel = '';
+                    this.createErr = '';
+                    this.showAdd = true;
+                },
+
+                // Edit state
+                editId: null,
+                editUnit: '',
+                editPosition: '',
+                editSearch: '',
+                editUid: '',
+                editLabel: '',
+                editDeviceId: '',
+                editTimestamp: '',
+                editState: '0',
+                editType: '15',
+                editLocalName: '',
+                editErr: '',
+                get editPositionsList() {
+                    if (this.editUnit && this.unitPositions[this.editUnit]) {
+                        return this.unitPositions[this.editUnit];
+                    }
+                    return this.allPositions;
+                },
+                get filteredEditEmployees() {
+                    return this.employees.filter(emp => {
+                        if (!emp.zkteco_uid) return false;
+                        if (this.editUnit && String(emp.unit_id) !== String(this.editUnit)) return false;
+                        if (this.editPosition && (emp.position || emp.subject_position || '') !== this.editPosition) return false;
+                        if (this.editSearch) {
+                            const s = this.editSearch.toLowerCase();
+                            if (!(emp.name || '').toLowerCase().includes(s) && !String(emp.zkteco_uid).toLowerCase().includes(s)) return false;
+                        }
+                        return true;
+                    });
+                },
+                openEdit(log) {
+                    this.editId = log.id;
+                    this.editUnit = '';
+                    this.editPosition = '';
+                    this.editSearch = '';
+                    this.editUid = String(log.uid ?? '');
+                    const emp = this.employees.find(e => String(e.zkteco_uid) === String(log.uid))
+                        || this.employees.find(e => e.unit_id && e.id && (`APP-${e.unit_id}-${e.id}` === String(log.uid)));
+                    this.editLabel = emp ? `${emp.name} (UID: ${emp.zkteco_uid || log.uid})` : `UID: ${log.uid}`;
+                    this.editDeviceId = log.zkteco_device_id ? String(log.zkteco_device_id) : '';
+                    this.editTimestamp = log.timestamp ? String(log.timestamp).replace(' ', 'T').substring(0, 16) : '';
+                    this.editState = String(log.state ?? '0');
+                    this.editType = String(log.type ?? '15');
+                    this.editLocalName = log.local_name || '';
+                    this.editErr = '';
+                    this.showEdit = true;
+                },
+                openDelete(target) {
+                    this.deleteTarget = target;
+                    this.showDelete = true;
+                }
+            }));
+        });
+    </script>
 </x-mobile-layout>

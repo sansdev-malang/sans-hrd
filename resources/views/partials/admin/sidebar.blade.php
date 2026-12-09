@@ -374,7 +374,7 @@
                         </a>
                         <a href="{{ route('raw-attendance-logs.index') }}"
                             class="flex items-center justify-between gap-2 py-1 text-xs font-medium {{ Request::routeIs('raw-attendance-logs.*') ? 'text-indigo-600 dark:text-indigo-400 font-semibold' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100' }} transition-colors">
-                            <span>Log Absensi Mentah</span>
+                            <span>Log Absensi</span>
                         </a>
                     </div>
                 </div>

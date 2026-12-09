@@ -147,7 +147,7 @@ class RawAttendanceLogController extends Controller
 
         AttendanceLog::create($validated);
 
-        return redirect()->route('raw-attendance-logs.index')->with('success', 'Log mentah mesin berhasil ditambahkan secara manual.');
+        return redirect()->route('raw-attendance-logs.index')->with('success', 'Log absensi berhasil ditambahkan secara manual.');
     }
 
     public function update(Request $request, $id)
@@ -165,7 +165,7 @@ class RawAttendanceLogController extends Controller
 
         $log->update($validated);
 
-        return redirect()->back()->with('success', 'Log mentah mesin berhasil diperbarui.');
+        return redirect()->back()->with('success', 'Log absensi berhasil diperbarui.');
     }
 
     public function destroy($id)
@@ -173,7 +173,7 @@ class RawAttendanceLogController extends Controller
         $log = AttendanceLog::findOrFail($id);
         $log->delete();
 
-        return redirect()->back()->with('success', 'Log mentah mesin berhasil dihapus.');
+        return redirect()->back()->with('success', 'Log absensi berhasil dihapus.');
     }
     public function downloadTemplate()
     {
