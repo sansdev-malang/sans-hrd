@@ -16,7 +16,11 @@
                 <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-4 shadow-2xs space-y-2">
                     <div class="flex items-start justify-between gap-2">
                         <div>
-                            <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-[#009846] text-[9px] font-extrabold">🎁 Bonus Penuh 100%</span>
+                            @if($reward->gets_presence_bonus)
+                                <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-[#009846] text-[9px] font-extrabold">Dapat Uang Kehadiran (100%)</span>
+                            @else
+                                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[9px] font-extrabold">Tanpa Uang Kehadiran (Rp 0)</span>
+                            @endif
                             <h3 class="text-sm font-extrabold text-slate-900 dark:text-white mt-1">{{ $reward->name }}</h3>
                             <p class="text-[11px] font-mono text-slate-500 mt-0.5">{{ $reward->start_date->format('d M Y') }} – {{ $reward->end_date->format('d M Y') }}</p>
                         </div>

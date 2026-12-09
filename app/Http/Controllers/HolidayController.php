@@ -309,10 +309,13 @@ class HolidayController extends Controller
 
     public function storeReward(Request $request)
     {
-        $this->saveHolidayEntry($request, HolidayReward::TYPE_REWARD);
+        $entry = $this->saveHolidayEntry($request, HolidayReward::TYPE_REWARD);
+        $bonusNote = $entry->gets_presence_bonus
+            ? 'Pegawai yang berhak akan menerima bonus kehadiran penuh pada tanggal tersebut.'
+            : 'Pegawai yang berhak tetap libur reward tanpa uang kehadiran pada tanggal tersebut.';
 
         return redirect()->route('holidays.index', ['tab' => 'reward'])
-            ->with('success', 'Reward Hari Libur berhasil ditambahkan. Pegawai yang berhak akan menerima bonus kehadiran penuh pada tanggal tersebut.');
+            ->with('success', "Reward Hari Libur berhasil ditambahkan. {$bonusNote}");
     }
 
     public function updateReward(Request $request, $id)
@@ -372,6 +375,7 @@ class HolidayController extends Controller
             'school_unit_ids.*' => 'exists:school_units,id',
             'target_type' => 'required|in:all,specific',
             'employee_ids' => 'nullable|array',
+            'gets_presence_bonus' => 'nullable|boolean',
             'notes' => 'nullable|string|max:500',
         ];
 
@@ -393,9 +397,9 @@ class HolidayController extends Controller
             'end_date' => $validated['end_date'],
             'school_unit_ids' => array_values(array_map('intval', $validated['school_unit_ids'])),
             'employee_ids' => $employeeIds,
-            'gets_presence_bonus' => $type === HolidayReward::TYPE_ANNUAL_LEAVE
+            'gets_presence_bonus' => array_key_exists('gets_presence_bonus', $validated) && $validated['gets_presence_bonus'] !== null
                 ? (bool) $validated['gets_presence_bonus']
-                : true,
+                : ($type === HolidayReward::TYPE_ANNUAL_LEAVE ? false : true),
             'notes' => $validated['notes'] ?? null,
         ];
 

@@ -306,7 +306,8 @@
                                         } elseif ($statusName === 'Reward Libur') {
                                             $statusBadge = 'Libur Reward';
                                             $statusColor = 'emerald';
-                                            $noteText = 'Mendapat reward libur (' . ($detail['reward_name'] ?? 'Libur Reward') . ').';
+                                            $rewardBonusTxt = ($detail['reward_gets_bonus'] ?? true) ? 'Dapat Uang Kehadiran' : 'Tanpa Uang Kehadiran';
+                                            $noteText = 'Mendapat reward libur (' . ($detail['reward_name'] ?? 'Libur Reward') . ' • ' . $rewardBonusTxt . ').';
                                         } elseif ($statusName === 'Alfa') {
                                             $statusBadge = 'Tidak Hadir (Alfa)';
                                             $statusColor = 'rose';
@@ -1319,7 +1320,8 @@
                     } else if (statusName === 'Reward Libur') {
                         statusBadge = 'Libur Reward';
                         statusColor = 'emerald';
-                        noteText = 'Mendapat reward libur (' + (detail.reward_name || 'Libur Reward') + ').';
+                        const rBonusTxt = detail.reward_gets_bonus !== false ? 'Dapat Uang Kehadiran' : 'Tanpa Uang Kehadiran';
+                        noteText = 'Mendapat reward libur (' + (detail.reward_name || 'Libur Reward') + ' • ' + rBonusTxt + ').';
                     } else if (statusName === 'Alfa') {
                         statusBadge = 'Tidak Hadir (Alfa)';
                         statusColor = 'rose';

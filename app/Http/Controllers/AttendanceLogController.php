@@ -270,6 +270,7 @@ class AttendanceLogController extends Controller
                 $hrMatch = \App\Models\HolidayReward::resolveForEmployeeDate($holidayRewards, $dateStr, $unit, $empId);
                 $isRewardHoliday = $hrMatch['is_reward'];
                 $rewardHolidayName = $hrMatch['reward_name'];
+                $rewardGetsBonus = $hrMatch['reward_gets_bonus'];
                 $isAnnualLeave = $hrMatch['is_annual_leave'];
                 $annualLeaveName = $hrMatch['annual_leave_name'];
                 $annualLeaveGetsBonus = $hrMatch['annual_leave_gets_bonus'];
@@ -484,12 +485,14 @@ class AttendanceLogController extends Controller
                             'shift_end' => $shiftEndTime,
                             'is_reward' => $isRewardHoliday,
                             'reward_name' => $rewardHolidayName,
+                            'reward_gets_bonus' => $rewardGetsBonus,
                         ];
                     } else {
                         if ($isRewardHoliday) {
                             $dailyDetails[$dateStr] = [
                                 'status' => 'Reward Libur',
                                 'reward_name' => $rewardHolidayName,
+                                'reward_gets_bonus' => $rewardGetsBonus,
                                 'is_reward' => true,
                                 'shift_name' => $shiftName ?? ($isShiftWorker ? 'Shift' : 'Reguler'),
                                 'shift_start' => $shiftStartTime,
@@ -534,6 +537,7 @@ class AttendanceLogController extends Controller
                     $dailyDetails[$dateStr] = [
                         'status' => 'Reward Libur',
                         'reward_name' => $rewardHolidayName,
+                        'reward_gets_bonus' => $rewardGetsBonus,
                         'is_reward' => true,
                         'shift_name' => $shiftName ?? ($isShiftWorker ? 'Shift' : 'Reguler'),
                         'shift_start' => $shiftStartTime,
@@ -623,10 +627,10 @@ class AttendanceLogController extends Controller
                 $getsBonus = $activeLeave ? ($activeLeave->gets_presence_bonus || ($originalType === 'Dinas') || ($activeLeave->status_code === 'H')) : false;
                 $isDinas = ($isOnLeave && $getsBonus && (!$hasRequiresAttendanceLeave || $isKedinasan));
 
-                $isEligibleForBonus = (!empty($checkInLog) || !empty($checkOutLog)) || $isDinas || $isRewardHoliday || ($hasShiftToday && $isAnnualLeave && $annualLeaveGetsBonus);
+                $isEligibleForBonus = (!empty($checkInLog) || !empty($checkOutLog)) || $isDinas || ($isRewardHoliday && $rewardGetsBonus) || ($hasShiftToday && $isAnnualLeave && $annualLeaveGetsBonus);
 
                 if ($isEligibleForBonus && $currentSchema && $currentSchema->tiers && $currentSchema->tiers->count() > 0) {
-                    if ($isRewardHoliday || $isDinas || $isKedinasan || ($hasShiftToday && $isAnnualLeave && $annualLeaveGetsBonus && empty($checkInLog) && empty($checkOutLog))) {
+                    if (($isRewardHoliday && $rewardGetsBonus) || $isDinas || $isKedinasan || ($hasShiftToday && $isAnnualLeave && $annualLeaveGetsBonus && empty($checkInLog) && empty($checkOutLog))) {
                         $bestTier = $currentSchema->tiers->sortByDesc('nominal')->first();
                         if ($bestTier) {
                             $dailyBonus = $bestTier->nominal;

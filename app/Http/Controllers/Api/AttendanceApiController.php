@@ -245,6 +245,7 @@ class AttendanceApiController extends Controller
                 $hrMatch = \App\Models\HolidayReward::resolveForEmployeeDate($holidayRewards, $dateStr, $unit, $empId);
                 $isRewardHoliday = $hrMatch['is_reward'];
                 $rewardHolidayName = $hrMatch['reward_name'];
+                $rewardGetsBonus = $hrMatch['reward_gets_bonus'];
                 $isAnnualLeave = $hrMatch['is_annual_leave'];
                 $annualLeaveName = $hrMatch['annual_leave_name'];
                 $annualLeaveGetsBonus = $hrMatch['annual_leave_gets_bonus'];
@@ -416,12 +417,14 @@ class AttendanceApiController extends Controller
                             'shift_end' => $shiftEndTime,
                             'is_reward' => $isRewardHoliday,
                             'reward_name' => $rewardHolidayName,
+                            'reward_gets_bonus' => $rewardGetsBonus,
                         ];
                     } else {
                         if ($isRewardHoliday) {
                             $dailyDetails[$dateStr] = [
                                 'status' => 'Reward Libur',
                                 'reward_name' => $rewardHolidayName,
+                                'reward_gets_bonus' => $rewardGetsBonus,
                                 'is_reward' => true,
                                 'shift_name' => $shiftName ?? ($isShiftWorker ? 'Shift' : 'Reguler'),
                                 'shift_start' => $shiftStartTime,
@@ -466,6 +469,7 @@ class AttendanceApiController extends Controller
                     $dailyDetails[$dateStr] = [
                         'status' => 'Reward Libur',
                         'reward_name' => $rewardHolidayName,
+                        'reward_gets_bonus' => $rewardGetsBonus,
                         'is_reward' => true,
                         'shift_name' => $shiftName ?? ($isShiftWorker ? 'Shift' : 'Reguler'),
                         'shift_start' => $shiftStartTime,
@@ -574,10 +578,10 @@ class AttendanceApiController extends Controller
                 $getsBonus = $activeLeave ? ($activeLeave->gets_presence_bonus || ($originalType === 'Dinas') || ($activeLeave->status_code === 'H')) : false;
                 $isDinas = ($isOnLeave && $getsBonus && (!$hasRequiresAttendanceLeave || $isKedinasan));
 
-                $isEligibleForBonus = (!empty($checkInLog) || !empty($checkOutLog)) || $isDinas || $isRewardHoliday || ($hasShiftToday && $isAnnualLeave && $annualLeaveGetsBonus);
+                $isEligibleForBonus = (!empty($checkInLog) || !empty($checkOutLog)) || $isDinas || ($isRewardHoliday && $rewardGetsBonus) || ($hasShiftToday && $isAnnualLeave && $annualLeaveGetsBonus);
 
                 if ($isEligibleForBonus && $currentSchema && $currentSchema->tiers && $currentSchema->tiers->count() > 0) {
-                    if ($isRewardHoliday || $isDinas || $isKedinasan || ($hasShiftToday && $isAnnualLeave && $annualLeaveGetsBonus && empty($checkInLog) && empty($checkOutLog))) {
+                    if (($isRewardHoliday && $rewardGetsBonus) || $isDinas || $isKedinasan || ($hasShiftToday && $isAnnualLeave && $annualLeaveGetsBonus && empty($checkInLog) && empty($checkOutLog))) {
                         $bestTier = $currentSchema->tiers->sortByDesc('nominal')->first();
                         if ($bestTier) {
                             $dailyBonus = $bestTier->nominal;
@@ -829,6 +833,7 @@ class AttendanceApiController extends Controller
                 $hrMatch = \App\Models\HolidayReward::resolveForEmployeeDate($holidayRewards, $dateStr, $unit, $empId);
                 $isRewardHoliday = $hrMatch['is_reward'];
                 $rewardHolidayName = $hrMatch['reward_name'];
+                $rewardGetsBonus = $hrMatch['reward_gets_bonus'];
                 $isAnnualLeave = $hrMatch['is_annual_leave'];
                 $annualLeaveName = $hrMatch['annual_leave_name'];
                 $annualLeaveGetsBonus = $hrMatch['annual_leave_gets_bonus'];
@@ -1043,7 +1048,9 @@ class AttendanceApiController extends Controller
                             $dailyStatus = 'Reward Libur';
                             $dailyCheckIn = 'REWARD';
                             $dailyCheckOut = 'REWARD';
-                            $totalPresent++;
+                            if ($rewardGetsBonus) {
+                                $totalPresent++;
+                            }
                         } elseif ($isAnnualLeave && !$checkInLog && !$checkOutLog) {
                             $dailyStatus = 'Cuti Tahunan';
                             $dailyCheckIn = 'CUTI';
@@ -1095,7 +1102,7 @@ class AttendanceApiController extends Controller
                         $schemaMode = $currentSchema ? ($currentSchema->calculation_mode ?? 'early_arrival') : 'early_arrival';
 
                         if ($currentSchema && $currentSchema->tiers->count() > 0) {
-                            if ($isRewardHoliday || $isDinas || $isKedinasan || ($isAnnualLeave && $annualLeaveGetsBonus && !$checkInLog && !$checkOutLog)) {
+                            if (($isRewardHoliday && $rewardGetsBonus) || $isDinas || $isKedinasan || ($isAnnualLeave && $annualLeaveGetsBonus && !$checkInLog && !$checkOutLog)) {
                                 $bestTier = $currentSchema->tiers->sortByDesc('nominal')->first();
                                 if ($bestTier) {
                                     $dailyBonus = $bestTier->nominal;
@@ -1176,6 +1183,7 @@ class AttendanceApiController extends Controller
                         'picket_start' => $isPicketToday ? substr($picketStartTime, 0, 5) : null,
                         'is_reward_holiday' => $isRewardHoliday,
                         'reward_name' => $rewardHolidayName,
+                        'reward_gets_bonus' => $rewardGetsBonus,
                         'is_annual_leave' => $isAnnualLeave,
                         'annual_leave_name' => $annualLeaveName,
                         'annual_leave_gets_bonus' => $annualLeaveGetsBonus,
@@ -1208,6 +1216,7 @@ class AttendanceApiController extends Controller
                         'picket_start' => null,
                         'is_reward_holiday' => false,
                         'reward_name' => null,
+                        'reward_gets_bonus' => false,
                         'is_annual_leave' => false,
                         'annual_leave_name' => null,
                         'annual_leave_gets_bonus' => false,
@@ -1506,6 +1515,7 @@ class AttendanceApiController extends Controller
                 $hrMatch = HolidayReward::resolveForEmployeeDate($holidayRewards, $dateStr, $unit, $empId);
                 $isRewardHoliday = $hrMatch['is_reward'];
                 $rewardHolidayName = $hrMatch['reward_name'];
+                $rewardGetsBonus = $hrMatch['reward_gets_bonus'];
                 $isAnnualLeave = $hrMatch['is_annual_leave'];
                 $annualLeaveName = $hrMatch['annual_leave_name'];
                 $annualLeaveGetsBonus = $hrMatch['annual_leave_gets_bonus'];
@@ -1643,7 +1653,8 @@ class AttendanceApiController extends Controller
                         'late_category' => null,
                         'is_picket' => $isPicketToday,
                         'picket_area' => $picketAreaName,
-                        'notes' => $rewardHolidayName ? "Reward Libur: {$rewardHolidayName}" : 'Hak Reward Hari Libur (Hadir Penuh)',
+                        'notes' => ($rewardHolidayName ? "Reward Libur: {$rewardHolidayName}" : 'Hak Reward Hari Libur') . ($rewardGetsBonus ? ' (Dapat Uang Kehadiran)' : ' (Tanpa Uang Kehadiran)'),
+                        'reward_gets_bonus' => $rewardGetsBonus,
                         'color' => 'indigo'
                     ];
 

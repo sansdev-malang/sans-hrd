@@ -1089,7 +1089,7 @@
                 if (isFuture) {
                     lines.push('⏱️ Status  : Belum Terlaksana');
                 } else if (isReward) {
-                    lines.push('⏱️ Status  : Bebas Keterlambatan (Reward)');
+                    lines.push('⏱️ Status  : Reward Libur (' + (detail.reward_gets_bonus !== false ? 'Dapat Uang Kehadiran' : 'Tanpa Uang Kehadiran') + ')');
                 } else if (isAnnualLeave) {
                     lines.push('⏱️ Status  : Cuti Tahunan (' + (detail.annual_leave_gets_bonus ? 'Dapat Uang Kehadiran' : 'Tanpa Uang Kehadiran') + ')');
                 } else if (isKedinasan) {

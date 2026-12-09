@@ -207,6 +207,7 @@ class AttendancePercentageReportController extends Controller
                 $hrMatch = HolidayReward::resolveForEmployeeDate($holidayRewards, $dateStr, $unit, $empId);
                 $isRewardHoliday = $hrMatch['is_reward'];
                 $rewardHolidayName = $hrMatch['reward_name'];
+                $rewardGetsBonus = $hrMatch['reward_gets_bonus'];
                 $isAnnualLeave = $hrMatch['is_annual_leave'];
                 $annualLeaveName = $hrMatch['annual_leave_name'];
                 $annualLeaveGetsBonus = $hrMatch['annual_leave_gets_bonus'];
@@ -313,7 +314,8 @@ class AttendancePercentageReportController extends Controller
                         'out_time' => $outTime,
                         'late_minutes' => 0,
                         'late_category' => null,
-                        'notes' => $rewardHolidayName ? "Reward Libur: {$rewardHolidayName}" : 'Hak Reward Hari Libur (Hadir Penuh)',
+                        'notes' => ($rewardHolidayName ? "Reward Libur: {$rewardHolidayName}" : 'Hak Reward Hari Libur') . ($rewardGetsBonus ? ' (Dapat Uang Kehadiran)' : ' (Tanpa Uang Kehadiran)'),
+                        'reward_gets_bonus' => $rewardGetsBonus,
                         'color' => 'indigo'
                     ];
 

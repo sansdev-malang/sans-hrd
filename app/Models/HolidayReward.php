@@ -44,10 +44,6 @@ class HolidayReward extends Model
 
     public function earnsPresenceBonus(): bool
     {
-        if ($this->isReward()) {
-            return true;
-        }
-
         return (bool) $this->gets_presence_bonus;
     }
 
@@ -93,12 +89,13 @@ class HolidayReward extends Model
      * Resolve active Holiday Reward and/or Annual Leave entry for an employee on a given date.
      *
      * @param iterable<int, self> $entries
-     * @return array{is_reward: bool, reward_name: ?string, is_annual_leave: bool, annual_leave_name: ?string, annual_leave_gets_bonus: bool}
+     * @return array{is_reward: bool, reward_name: ?string, reward_gets_bonus: bool, is_annual_leave: bool, annual_leave_name: ?string, annual_leave_gets_bonus: bool}
      */
     public static function resolveForEmployeeDate(iterable $entries, string $dateStr, int|string|null $unitId, int|string|null $empId): array
     {
         $isReward = false;
         $rewardName = null;
+        $rewardGetsBonus = false;
         $isAnnualLeave = false;
         $annualLeaveName = null;
         $annualLeaveGetsBonus = false;
@@ -111,6 +108,7 @@ class HolidayReward extends Model
             if ($entry->isReward() && ! $isReward) {
                 $isReward = true;
                 $rewardName = $entry->name;
+                $rewardGetsBonus = (bool) $entry->gets_presence_bonus;
             } elseif ($entry->isAnnualLeave() && ! $isAnnualLeave) {
                 $isAnnualLeave = true;
                 $annualLeaveName = $entry->name;
@@ -125,6 +123,7 @@ class HolidayReward extends Model
         return [
             'is_reward' => $isReward,
             'reward_name' => $rewardName,
+            'reward_gets_bonus' => $isReward && $rewardGetsBonus,
             'is_annual_leave' => ! $isReward && $isAnnualLeave,
             'annual_leave_name' => $annualLeaveName,
             'annual_leave_gets_bonus' => ! $isReward && $isAnnualLeave && $annualLeaveGetsBonus,

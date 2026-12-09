@@ -187,9 +187,15 @@
                                         @endif
                                     </td>
                                     <td class="px-6 py-4 text-center">
-                                        <span class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
-                                            ✨ Full Bonus (100%)
-                                        </span>
+                                        @if($reward->gets_presence_bonus)
+                                            <span class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
+                                                ✨ Dapat Uang Kehadiran (100%)
+                                            </span>
+                                        @else
+                                            <span class="inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60">
+                                                Tanpa Uang Kehadiran (Rp 0)
+                                            </span>
+                                        @endif
                                     </td>
                                     <td class="px-6 py-4 text-right">
                                         <div class="flex items-center justify-end gap-2">
@@ -202,7 +208,7 @@
                                                 data-units="{{ json_encode(array_values(array_map('strval', $reward->school_unit_ids ?? []))) }}"
                                                 data-target-type="{{ $reward->is_all_employees ? 'all' : 'specific' }}"
                                                 data-employees="{{ json_encode(array_values(array_map('strval', $reward->employee_ids ?? []))) }}"
-                                                data-gets-bonus="1"
+                                                data-gets-bonus="{{ $reward->gets_presence_bonus ? '1' : '0' }}"
                                                 data-notes="{{ $reward->notes ?? '' }}"
                                                 @click="openEditEntryModal($event.currentTarget, 'reward')"
                                                 class="h-7 px-2.5 bg-amber-50 hover:bg-amber-100 dark:bg-amber-955/30 dark:hover:bg-amber-955/50 text-amber-600 dark:text-amber-400 text-[10px] font-bold rounded-lg border border-amber-200/30 dark:border-amber-900/30 transition-all hover:scale-105 duration-150 flex items-center gap-1 cursor-pointer">
@@ -559,7 +565,7 @@
                                 </div>
                                 <div>
                                     <h3 class="text-sm font-bold text-slate-900 dark:text-slate-50" x-text="entryFormType === 'annual_leave' ? 'Tambah Cuti Tahunan' : 'Tambah Reward Hari Libur'"></h3>
-                                    <p class="text-[10px] text-slate-400" x-text="entryFormType === 'annual_leave' ? 'Atur jadwal cuti tahunan (hari kerja efektif) beserta hak uang kehadirannya.' : 'Penerima reward tetap berhak mendapatkan bonus kehadiran penuh (100%).'"></p>
+                                    <p class="text-[10px] text-slate-400" x-text="entryFormType === 'annual_leave' ? 'Atur jadwal cuti tahunan (hari kerja efektif) beserta hak uang kehadirannya.' : 'Atur jadwal reward hari libur beserta pilihan hak uang kehadirannya.'"></p>
                                 </div>
                             </div>
                             <button @click="showAddRewardModal = false" class="text-slate-450 hover:text-slate-650 transition-colors border-0 bg-transparent cursor-pointer">
@@ -588,39 +594,48 @@
                                 <input type="text" name="name" required :placeholder="entryFormType === 'annual_leave' ? 'Contoh: Cuti Tahunan Bersama Akhir Semester' : 'Contoh: Reward Libur Sukses Akreditasi SD & SMP'" class="w-full text-xs px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
                             </div>
 
-                            <!-- Pengaturan Uang Kehadiran (Khusus Cuti Tahunan) -->
-                            <div x-show="entryFormType === 'annual_leave'" class="space-y-2">
+                            <!-- Pengaturan Uang Kehadiran (Reward Libur & Cuti Tahunan) -->
+                            <div class="space-y-2">
                                 <label class="block font-semibold text-slate-700 dark:text-slate-300">Pengaturan Uang Kehadiran <span class="text-rose-500">*</span></label>
                                 <div class="grid grid-cols-2 gap-3">
                                     <label class="flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition-all select-none"
                                            :class="createAnnualLeaveGetsBonus === '1' ? 'border-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300' : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'">
-                                        <input type="radio" name="gets_presence_bonus" value="1" x-model="createAnnualLeaveGetsBonus" :disabled="entryFormType !== 'annual_leave'" class="text-emerald-600 focus:ring-emerald-500">
+                                        <input type="radio" name="gets_presence_bonus" value="1" x-model="createAnnualLeaveGetsBonus" class="text-emerald-600 focus:ring-emerald-500">
                                         <div class="flex flex-col">
                                             <span class="font-bold text-xs">Dapat Uang Kehadiran</span>
-                                            <span class="text-[9px] opacity-80">Tetap dibayarkan penuh (Tier 1) di hari kerja efektif</span>
+                                            <span class="text-[9px] opacity-80" x-text="entryFormType === 'annual_leave' ? 'Tetap dibayarkan penuh (Tier 1) di hari kerja efektif' : 'Tetap berhak mendapatkan bonus penuh (Tier 1)'"></span>
                                         </div>
                                     </label>
                                     <label class="flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition-all select-none"
                                            :class="createAnnualLeaveGetsBonus === '0' ? 'border-slate-500 bg-slate-100/70 dark:bg-slate-800/70 text-slate-800 dark:text-slate-200' : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'">
-                                        <input type="radio" name="gets_presence_bonus" value="0" x-model="createAnnualLeaveGetsBonus" :disabled="entryFormType !== 'annual_leave'" class="text-slate-600 focus:ring-slate-500">
+                                        <input type="radio" name="gets_presence_bonus" value="0" x-model="createAnnualLeaveGetsBonus" class="text-slate-600 focus:ring-slate-500">
                                         <div class="flex flex-col">
                                             <span class="font-bold text-xs">Tanpa Uang Kehadiran</span>
-                                            <span class="text-[9px] opacity-80">Tercatat cuti tahunan, bonus harian Rp 0</span>
+                                            <span class="text-[9px] opacity-80" x-text="entryFormType === 'annual_leave' ? 'Tercatat cuti tahunan, bonus harian Rp 0' : 'Libur tanpa alfa, bonus harian Rp 0'"></span>
                                         </div>
                                     </label>
                                 </div>
                             </div>
 
                             <!-- Rentang Tanggal -->
-                            <div class="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Tanggal Mulai <span class="text-rose-500">*</span></label>
-                                    <input type="date" name="start_date" required class="w-full text-xs px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 font-mono">
+                            <div class="space-y-2">
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Tanggal Mulai <span class="text-rose-500">*</span></label>
+                                        <input type="date" name="start_date" x-model="createStartDate" required class="w-full text-xs px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 font-mono">
+                                    </div>
+                                    <div>
+                                        <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Tanggal Selesai <span class="text-rose-500">*</span></label>
+                                        <input type="date" name="end_date" x-model="createEndDate" required class="w-full text-xs px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 font-mono">
+                                    </div>
                                 </div>
-                                <div>
-                                    <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Tanggal Selesai <span class="text-rose-500">*</span></label>
-                                    <input type="date" name="end_date" required class="w-full text-xs px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 font-mono">
-                                </div>
+                                <template x-if="getDateRangeSummary(createStartDate, createEndDate, entryFormType)">
+                                    <div class="flex items-center justify-between px-3 py-1.5 rounded-lg border text-[11px]"
+                                         :class="getDateRangeSummary(createStartDate, createEndDate, entryFormType).valid ? 'bg-indigo-50/60 dark:bg-indigo-950/30 border-indigo-200/70 dark:border-indigo-800/50 text-indigo-700 dark:text-indigo-300' : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400'">
+                                        <span class="font-semibold" x-text="getDateRangeSummary(createStartDate, createEndDate, entryFormType).label"></span>
+                                        <span class="font-extrabold font-mono" x-text="getDateRangeSummary(createStartDate, createEndDate, entryFormType).badge"></span>
+                                    </div>
+                                </template>
                             </div>
 
                             <!-- Pilih Unit Penerima (Multi-select) -->
@@ -796,39 +811,48 @@
                                 <input type="text" name="name" x-model="editRewardName" required class="w-full text-xs px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
                             </div>
 
-                            <!-- Pengaturan Uang Kehadiran (Khusus Cuti Tahunan) -->
-                            <div x-show="editEntryType === 'annual_leave'" class="space-y-2">
+                            <!-- Pengaturan Uang Kehadiran (Reward Libur & Cuti Tahunan) -->
+                            <div class="space-y-2">
                                 <label class="block font-semibold text-slate-700 dark:text-slate-300">Pengaturan Uang Kehadiran <span class="text-rose-500">*</span></label>
                                 <div class="grid grid-cols-2 gap-3">
                                     <label class="flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition-all select-none"
                                            :class="editAnnualLeaveGetsBonus === '1' ? 'border-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300' : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'">
-                                        <input type="radio" name="gets_presence_bonus" value="1" x-model="editAnnualLeaveGetsBonus" :disabled="editEntryType !== 'annual_leave'" class="text-emerald-600 focus:ring-emerald-500">
+                                        <input type="radio" name="gets_presence_bonus" value="1" x-model="editAnnualLeaveGetsBonus" class="text-emerald-600 focus:ring-emerald-500">
                                         <div class="flex flex-col">
                                             <span class="font-bold text-xs">Dapat Uang Kehadiran</span>
-                                            <span class="text-[9px] opacity-80">Tetap dibayarkan penuh (Tier 1) di hari kerja efektif</span>
+                                            <span class="text-[9px] opacity-80" x-text="editEntryType === 'annual_leave' ? 'Tetap dibayarkan penuh (Tier 1) di hari kerja efektif' : 'Tetap berhak mendapatkan bonus penuh (Tier 1)'"></span>
                                         </div>
                                     </label>
                                     <label class="flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition-all select-none"
                                            :class="editAnnualLeaveGetsBonus === '0' ? 'border-slate-500 bg-slate-100/70 dark:bg-slate-800/70 text-slate-800 dark:text-slate-200' : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'">
-                                        <input type="radio" name="gets_presence_bonus" value="0" x-model="editAnnualLeaveGetsBonus" :disabled="editEntryType !== 'annual_leave'" class="text-slate-600 focus:ring-slate-500">
+                                        <input type="radio" name="gets_presence_bonus" value="0" x-model="editAnnualLeaveGetsBonus" class="text-slate-600 focus:ring-slate-500">
                                         <div class="flex flex-col">
                                             <span class="font-bold text-xs">Tanpa Uang Kehadiran</span>
-                                            <span class="text-[9px] opacity-80">Tercatat cuti tahunan, bonus harian Rp 0</span>
+                                            <span class="text-[9px] opacity-80" x-text="editEntryType === 'annual_leave' ? 'Tercatat cuti tahunan, bonus harian Rp 0' : 'Libur tanpa alfa, bonus harian Rp 0'"></span>
                                         </div>
                                     </label>
                                 </div>
                             </div>
 
                             <!-- Rentang Tanggal -->
-                            <div class="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Tanggal Mulai <span class="text-rose-500">*</span></label>
-                                    <input type="date" name="start_date" x-model="editRewardStartDate" required class="w-full text-xs px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 font-mono">
+                            <div class="space-y-2">
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Tanggal Mulai <span class="text-rose-500">*</span></label>
+                                        <input type="date" name="start_date" x-model="editRewardStartDate" required class="w-full text-xs px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 font-mono">
+                                    </div>
+                                    <div>
+                                        <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Tanggal Selesai <span class="text-rose-500">*</span></label>
+                                        <input type="date" name="end_date" x-model="editRewardEndDate" required class="w-full text-xs px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 font-mono">
+                                    </div>
                                 </div>
-                                <div>
-                                    <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Tanggal Selesai <span class="text-rose-500">*</span></label>
-                                    <input type="date" name="end_date" x-model="editRewardEndDate" required class="w-full text-xs px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 font-mono">
-                                </div>
+                                <template x-if="getDateRangeSummary(editRewardStartDate, editRewardEndDate, editEntryType)">
+                                    <div class="flex items-center justify-between px-3 py-1.5 rounded-lg border text-[11px]"
+                                         :class="getDateRangeSummary(editRewardStartDate, editRewardEndDate, editEntryType).valid ? 'bg-indigo-50/60 dark:bg-indigo-950/30 border-indigo-200/70 dark:border-indigo-800/50 text-indigo-700 dark:text-indigo-300' : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400'">
+                                        <span class="font-semibold" x-text="getDateRangeSummary(editRewardStartDate, editRewardEndDate, editEntryType).label"></span>
+                                        <span class="font-extrabold font-mono" x-text="getDateRangeSummary(editRewardStartDate, editRewardEndDate, editEntryType).badge"></span>
+                                    </div>
+                                </template>
                             </div>
 
                             <!-- Pilih Unit Penerima (Multi-select) -->
@@ -1401,6 +1425,8 @@
             // REWARD HARI LIBUR & CUTI TAHUNAN - TAMBAH / EDIT
             entryFormType: 'reward',
             editEntryType: 'reward',
+            createStartDate: '',
+            createEndDate: '',
             createAnnualLeaveGetsBonus: '1',
             editAnnualLeaveGetsBonus: '1',
             rewardTargetType: 'all',
@@ -1410,12 +1436,58 @@
             employeePositionFilter: '',
             allUnitIds: @json($units->pluck('id')->map(fn($id) => (string)$id)->toArray()),
 
+            getDateRangeSummary(startStr, endStr, entryType) {
+                if (!startStr || !endStr) return null;
+                const [sy, sm, sd] = startStr.split('-').map(Number);
+                const [ey, em, ed] = endStr.split('-').map(Number);
+                const start = new Date(sy, sm - 1, sd);
+                const end = new Date(ey, em - 1, ed);
+                if (isNaN(start.getTime()) || isNaN(end.getTime())) return null;
+                if (end < start) {
+                    return {
+                        valid: false,
+                        label: 'Tanggal selesai harus sama atau sesudah tanggal mulai.',
+                        badge: 'Rentang tidak valid',
+                    };
+                }
+
+                let totalDays = 0;
+                let sundayCount = 0;
+                const cur = new Date(start.getTime());
+                while (cur <= end) {
+                    totalDays++;
+                    if (cur.getDay() === 0) sundayCount++;
+                    cur.setDate(cur.getDate() + 1);
+                }
+
+                if (entryType === 'annual_leave') {
+                    const effectiveWeekdays = totalDays - sundayCount;
+                    return {
+                        valid: true,
+                        label: sundayCount > 0
+                            ? `Durasi kalender ${totalDays} hari (${sundayCount} hari Minggu dilewati)`
+                            : 'Durasi efektif rentang cuti tahunan',
+                        badge: sundayCount > 0
+                            ? `${effectiveWeekdays} Hari Non-Minggu (${totalDays} Kalender)`
+                            : `${totalDays} Hari`,
+                    };
+                }
+
+                return {
+                    valid: true,
+                    label: 'Total durasi pelaksanaan',
+                    badge: `${totalDays} Hari`,
+                };
+            },
+
             openCreateEntryModal(type) {
                 this.entryFormType = type || 'reward';
+                this.createStartDate = '';
+                this.createEndDate = '';
                 this.rewardSelectedUnits = [...this.allUnitIds];
                 this.rewardSelectedEmployees = [];
                 this.rewardTargetType = 'all';
-                this.createAnnualLeaveGetsBonus = '1';
+                this.createAnnualLeaveGetsBonus = this.entryFormType === 'annual_leave' ? '0' : '1';
                 this.employeeSearch = '';
                 this.employeePositionFilter = '';
                 this.showAddRewardModal = true;
