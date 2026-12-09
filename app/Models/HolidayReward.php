@@ -10,12 +10,17 @@ class HolidayReward extends Model
 {
     use HasFactory;
 
+    public const TYPE_REWARD = 'reward';
+    public const TYPE_ANNUAL_LEAVE = 'annual_leave';
+
     protected $fillable = [
         'name',
+        'type',
         'start_date',
         'end_date',
         'school_unit_ids',
         'employee_ids',
+        'gets_presence_bonus',
         'notes',
     ];
 
@@ -24,7 +29,27 @@ class HolidayReward extends Model
         'end_date' => 'date',
         'school_unit_ids' => 'array',
         'employee_ids' => 'array',
+        'gets_presence_bonus' => 'boolean',
     ];
+
+    public function isReward(): bool
+    {
+        return ($this->type ?? self::TYPE_REWARD) === self::TYPE_REWARD;
+    }
+
+    public function isAnnualLeave(): bool
+    {
+        return ($this->type ?? self::TYPE_REWARD) === self::TYPE_ANNUAL_LEAVE;
+    }
+
+    public function earnsPresenceBonus(): bool
+    {
+        if ($this->isReward()) {
+            return true;
+        }
+
+        return (bool) $this->gets_presence_bonus;
+    }
 
     /**
      * Check if this reward holiday applies to a given date.
@@ -62,5 +87,47 @@ class HolidayReward extends Model
 
         return in_array((string) $compositeKey, $empIdsStr, true)
             || in_array((string) $empId, $empIdsStr, true);
+    }
+
+    /**
+     * Resolve active Holiday Reward and/or Annual Leave entry for an employee on a given date.
+     *
+     * @param iterable<int, self> $entries
+     * @return array{is_reward: bool, reward_name: ?string, is_annual_leave: bool, annual_leave_name: ?string, annual_leave_gets_bonus: bool}
+     */
+    public static function resolveForEmployeeDate(iterable $entries, string $dateStr, int|string|null $unitId, int|string|null $empId): array
+    {
+        $isReward = false;
+        $rewardName = null;
+        $isAnnualLeave = false;
+        $annualLeaveName = null;
+        $annualLeaveGetsBonus = false;
+
+        foreach ($entries as $entry) {
+            if (! $entry->appliesToDate($dateStr) || ! $entry->appliesToEmployee($unitId, $empId)) {
+                continue;
+            }
+
+            if ($entry->isReward() && ! $isReward) {
+                $isReward = true;
+                $rewardName = $entry->name;
+            } elseif ($entry->isAnnualLeave() && ! $isAnnualLeave) {
+                $isAnnualLeave = true;
+                $annualLeaveName = $entry->name;
+                $annualLeaveGetsBonus = (bool) $entry->gets_presence_bonus;
+            }
+
+            if ($isReward) {
+                break;
+            }
+        }
+
+        return [
+            'is_reward' => $isReward,
+            'reward_name' => $rewardName,
+            'is_annual_leave' => ! $isReward && $isAnnualLeave,
+            'annual_leave_name' => $annualLeaveName,
+            'annual_leave_gets_bonus' => ! $isReward && $isAnnualLeave && $annualLeaveGetsBonus,
+        ];
     }
 }

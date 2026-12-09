@@ -329,7 +329,12 @@
                                             $colorMap = ['S' => 'amber', 'I' => 'purple', 'C' => 'blue', 'H' => 'emerald'];
                                             $statusColor = $colorMap[$lCode] ?? 'purple';
                                             $statusBadge = ($isPending ? 'Pending: ' : '') . $leaveType;
-                                            $noteText = ($isPending ? 'Menunggu persetujuan: ' : 'Disetujui: ') . $leaveType . '.';
+                                            if (!empty($detail['is_annual_leave'])) {
+                                                $bonusDesc = !empty($detail['annual_leave_gets_bonus']) ? 'Dapat Uang Kehadiran' : 'Tanpa Uang Kehadiran';
+                                                $noteText = 'Cuti Tahunan: ' . ($detail['annual_leave_name'] ?? 'Cuti Tahunan') . " ({$bonusDesc}).";
+                                            } else {
+                                                $noteText = ($isPending ? 'Menunggu persetujuan: ' : 'Disetujui: ') . $leaveType . '.';
+                                            }
                                             if (!empty($detail['check_in']) || !empty($detail['check_out'])) {
                                                 $noteText .= ' Disertai scan (' . ($detail['check_in'] ?? '-') . ' - ' . ($detail['check_out'] ?? '-') . ').';
                                             }
@@ -1335,7 +1340,12 @@
                         const isP = !!detail.is_pending;
                         statusBadge = (isP ? 'Pending: ' : '') + lType;
                         statusColor = detail.leave_code === 'S' ? 'amber' : (detail.leave_code === 'C' ? 'blue' : (detail.leave_code === 'H' ? 'emerald' : 'purple'));
-                        noteText = (isP ? 'Menunggu persetujuan: ' : 'Disetujui: ') + lType + '.';
+                        if (detail.is_annual_leave) {
+                            const bLabel = detail.annual_leave_gets_bonus ? 'Dapat Uang Kehadiran' : 'Tanpa Uang Kehadiran';
+                            noteText = `Cuti Tahunan: ${detail.annual_leave_name || 'Cuti Tahunan'} (${bLabel}).`;
+                        } else {
+                            noteText = (isP ? 'Menunggu persetujuan: ' : 'Disetujui: ') + lType + '.';
+                        }
                         if (detail.check_in || detail.check_out) {
                             noteText += ' Disertai scan (' + (detail.check_in || '-') + ' - ' + (detail.check_out || '-') + ').';
                         }

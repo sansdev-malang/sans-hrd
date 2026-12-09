@@ -203,16 +203,13 @@ class AttendancePercentageReportController extends Controller
                 $formattedDate = $currentDate->translatedFormat('l, d M Y'); // e.g. Senin, 10 Agt 2026
                 $dayOfWeek = $currentDate->dayOfWeek; // 1 (Mon) - 7 (Sun)
 
-                // Check Reward Holiday for this employee on this date
-                $isRewardHoliday = false;
-                $rewardHolidayName = null;
-                foreach ($holidayRewards as $hr) {
-                    if ($hr->appliesToDate($dateStr) && $hr->appliesToEmployee($unit, $empId)) {
-                        $isRewardHoliday = true;
-                        $rewardHolidayName = $hr->name;
-                        break;
-                    }
-                }
+                // Check Reward Holiday & Annual Leave for this employee on this date
+                $hrMatch = HolidayReward::resolveForEmployeeDate($holidayRewards, $dateStr, $unit, $empId);
+                $isRewardHoliday = $hrMatch['is_reward'];
+                $rewardHolidayName = $hrMatch['reward_name'];
+                $isAnnualLeave = $hrMatch['is_annual_leave'];
+                $annualLeaveName = $hrMatch['annual_leave_name'];
+                $annualLeaveGetsBonus = $hrMatch['annual_leave_gets_bonus'];
 
                 // Skip Holidays based on employee's unit (unless it is a Reward Holiday)
                 $empUnitKey = ($unit && isset($unitHolidays[$unit])) ? $unit : '';
@@ -510,6 +507,23 @@ class AttendancePercentageReportController extends Controller
                                 'color' => 'amber'
                             ];
                         }
+                    } elseif ($isAnnualLeave) {
+                        $totalCuti++;
+                        $cutiDates[] = $currentDate->translatedFormat('d M');
+                        $bonusLabel = $annualLeaveGetsBonus ? 'Dapat Uang Kehadiran' : 'Tanpa Uang Kehadiran';
+                        $dayDetails[] = [
+                            'date' => $formattedDate,
+                            'status' => 'Cuti',
+                            'label' => 'Cuti Tahunan',
+                            'detail' => ($annualLeaveName ?: 'Cuti Tahunan') . ' • ' . $bonusLabel,
+                            'shift_name' => $shiftName,
+                            'shift_schedule' => $shiftScheduleText,
+                            'in_time' => null,
+                            'out_time' => null,
+                            'late_minutes' => 0,
+                            'notes' => ($annualLeaveName ?: 'Cuti Tahunan') . ' (' . $bonusLabel . ')',
+                            'color' => 'blue'
+                        ];
                     } else {
                         $totalAbsent++;
                         $absentDates[] = $currentDate->translatedFormat('d M');

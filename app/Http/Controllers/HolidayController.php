@@ -39,7 +39,7 @@ class HolidayController extends Controller
             $employeesMap[(string)($emp['id'] ?? '')] = $emp;
         }
 
-        $holidayRewards = HolidayReward::orderBy('start_date', 'desc')->get()->map(function ($hr) use ($unitsMap, $employeesMap) {
+        $allRewardEntries = HolidayReward::orderBy('start_date', 'desc')->get()->map(function ($hr) use ($unitsMap, $employeesMap) {
             $unitIds = $hr->school_unit_ids ?? [];
             $unitNames = [];
             foreach ($unitIds as $uId) {
@@ -83,11 +83,14 @@ class HolidayController extends Controller
             return $hr;
         });
 
+        $holidayRewards = $allRewardEntries->filter(fn ($hr) => $hr->isReward())->values();
+        $annualLeaves = $allRewardEntries->filter(fn ($hr) => $hr->isAnnualLeave())->values();
+
         $positions = collect($rawEmployees)->map(function ($emp) {
             return $emp['position'] ?? $emp['subject_position'] ?? null;
         })->filter()->unique()->sort()->values();
 
-        return mobile_view('holidays.index', compact('groupedHolidays', 'units', 'adjustments', 'holidayRewards', 'rawEmployees', 'positions'));
+        return mobile_view('holidays.index', compact('groupedHolidays', 'units', 'adjustments', 'holidayRewards', 'annualLeaves', 'rawEmployees', 'positions'));
     }
 
     /**
@@ -304,79 +307,23 @@ class HolidayController extends Controller
             ->with('success', 'Penyesuaian hari libur berhasil dihapus.');
     }
 
-    /**
-     * Store a newly created Holiday Reward.
-     */
     public function storeReward(Request $request)
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'start_date' => 'required|date',
-            'end_date' => 'required|date|after_or_equal:start_date',
-            'school_unit_ids' => 'required|array|min:1',
-            'school_unit_ids.*' => 'exists:school_units,id',
-            'target_type' => 'required|in:all,specific',
-            'employee_ids' => 'nullable|array',
-            'notes' => 'nullable|string|max:500',
-        ]);
-
-        $employeeIds = null;
-        if ($validated['target_type'] === 'specific' && !empty($request->input('employee_ids'))) {
-            $employeeIds = array_values(array_unique($request->input('employee_ids')));
-        }
-
-        HolidayReward::create([
-            'name' => $validated['name'],
-            'start_date' => $validated['start_date'],
-            'end_date' => $validated['end_date'],
-            'school_unit_ids' => array_values(array_map('intval', $validated['school_unit_ids'])),
-            'employee_ids' => $employeeIds,
-            'notes' => $validated['notes'] ?? null,
-        ]);
+        $this->saveHolidayEntry($request, HolidayReward::TYPE_REWARD);
 
         return redirect()->route('holidays.index', ['tab' => 'reward'])
             ->with('success', 'Reward Hari Libur berhasil ditambahkan. Pegawai yang berhak akan menerima bonus kehadiran penuh pada tanggal tersebut.');
     }
 
-    /**
-     * Update the specified Holiday Reward.
-     */
     public function updateReward(Request $request, $id)
     {
         $reward = HolidayReward::findOrFail($id);
-
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'start_date' => 'required|date',
-            'end_date' => 'required|date|after_or_equal:start_date',
-            'school_unit_ids' => 'required|array|min:1',
-            'school_unit_ids.*' => 'exists:school_units,id',
-            'target_type' => 'required|in:all,specific',
-            'employee_ids' => 'nullable|array',
-            'notes' => 'nullable|string|max:500',
-        ]);
-
-        $employeeIds = null;
-        if ($validated['target_type'] === 'specific' && !empty($request->input('employee_ids'))) {
-            $employeeIds = array_values(array_unique($request->input('employee_ids')));
-        }
-
-        $reward->update([
-            'name' => $validated['name'],
-            'start_date' => $validated['start_date'],
-            'end_date' => $validated['end_date'],
-            'school_unit_ids' => array_values(array_map('intval', $validated['school_unit_ids'])),
-            'employee_ids' => $employeeIds,
-            'notes' => $validated['notes'] ?? null,
-        ]);
+        $this->saveHolidayEntry($request, HolidayReward::TYPE_REWARD, $reward);
 
         return redirect()->route('holidays.index', ['tab' => 'reward'])
             ->with('success', 'Reward Hari Libur berhasil diperbarui.');
     }
 
-    /**
-     * Remove the specified Holiday Reward.
-     */
     public function destroyReward($id)
     {
         $reward = HolidayReward::findOrFail($id);
@@ -384,6 +331,80 @@ class HolidayController extends Controller
 
         return redirect()->route('holidays.index', ['tab' => 'reward'])
             ->with('success', 'Reward Hari Libur berhasil dihapus.');
+    }
+
+    public function storeAnnualLeave(Request $request)
+    {
+        $entry = $this->saveHolidayEntry($request, HolidayReward::TYPE_ANNUAL_LEAVE);
+        $bonusNote = $entry->gets_presence_bonus
+            ? 'Pegawai terkait tetap menerima uang kehadiran penuh pada hari kerja efektif.'
+            : 'Pegawai terkait dicatat cuti tahunan tanpa uang kehadiran pada hari kerja efektif.';
+
+        return redirect()->route('holidays.index', ['tab' => 'annual_leave'])
+            ->with('success', "Cuti Tahunan berhasil ditambahkan. {$bonusNote}");
+    }
+
+    public function updateAnnualLeave(Request $request, $id)
+    {
+        $annualLeave = HolidayReward::findOrFail($id);
+        $this->saveHolidayEntry($request, HolidayReward::TYPE_ANNUAL_LEAVE, $annualLeave);
+
+        return redirect()->route('holidays.index', ['tab' => 'annual_leave'])
+            ->with('success', 'Data Cuti Tahunan berhasil diperbarui.');
+    }
+
+    public function destroyAnnualLeave($id)
+    {
+        $annualLeave = HolidayReward::findOrFail($id);
+        $annualLeave->delete();
+
+        return redirect()->route('holidays.index', ['tab' => 'annual_leave'])
+            ->with('success', 'Data Cuti Tahunan berhasil dihapus.');
+    }
+
+    private function saveHolidayEntry(Request $request, string $type, ?HolidayReward $existing = null): HolidayReward
+    {
+        $rules = [
+            'name' => 'required|string|max:255',
+            'start_date' => 'required|date',
+            'end_date' => 'required|date|after_or_equal:start_date',
+            'school_unit_ids' => 'required|array|min:1',
+            'school_unit_ids.*' => 'exists:school_units,id',
+            'target_type' => 'required|in:all,specific',
+            'employee_ids' => 'nullable|array',
+            'notes' => 'nullable|string|max:500',
+        ];
+
+        if ($type === HolidayReward::TYPE_ANNUAL_LEAVE) {
+            $rules['gets_presence_bonus'] = 'required|boolean';
+        }
+
+        $validated = $request->validate($rules);
+
+        $employeeIds = null;
+        if ($validated['target_type'] === 'specific' && !empty($request->input('employee_ids'))) {
+            $employeeIds = array_values(array_unique($request->input('employee_ids')));
+        }
+
+        $payload = [
+            'name' => $validated['name'],
+            'type' => $type,
+            'start_date' => $validated['start_date'],
+            'end_date' => $validated['end_date'],
+            'school_unit_ids' => array_values(array_map('intval', $validated['school_unit_ids'])),
+            'employee_ids' => $employeeIds,
+            'gets_presence_bonus' => $type === HolidayReward::TYPE_ANNUAL_LEAVE
+                ? (bool) $validated['gets_presence_bonus']
+                : true,
+            'notes' => $validated['notes'] ?? null,
+        ];
+
+        if ($existing) {
+            $existing->update($payload);
+            return $existing;
+        }
+
+        return HolidayReward::create($payload);
     }
 
     /**

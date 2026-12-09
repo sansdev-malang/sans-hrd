@@ -431,16 +431,13 @@ class AttendanceBonusReportController extends Controller
                 $dateStr = $currentDate->format('Y-m-d');
                 $dayOfWeek = $currentDate->dayOfWeek; // 0 (Sun) - 6 (Sat)
 
-                // Check Reward Holiday
-                $isRewardHoliday = false;
-                $rewardHolidayName = null;
-                foreach ($holidayRewards as $hr) {
-                    if ($hr->appliesToDate($dateStr) && $hr->appliesToEmployee($unit, $empId)) {
-                        $isRewardHoliday = true;
-                        $rewardHolidayName = $hr->name;
-                        break;
-                    }
-                }
+                // Check Reward Holiday & Annual Leave
+                $hrMatch = \App\Models\HolidayReward::resolveForEmployeeDate($holidayRewards, $dateStr, $unit, $empId);
+                $isRewardHoliday = $hrMatch['is_reward'];
+                $rewardHolidayName = $hrMatch['reward_name'];
+                $isAnnualLeave = $hrMatch['is_annual_leave'];
+                $annualLeaveName = $hrMatch['annual_leave_name'];
+                $annualLeaveGetsBonus = $hrMatch['annual_leave_gets_bonus'];
 
                 // Skip Holidays only for non-shift workers
                 $empUnitKey = ($unit && isset($unitHolidays[$unit])) ? $unit : '';
@@ -488,7 +485,7 @@ class AttendanceBonusReportController extends Controller
                         }
                     }
                 }
-                if ($isOnLeave && !$getsBonus && !$hasRequiresAttendanceLeave && !$isRewardHoliday) {
+                if ($isOnLeave && !$getsBonus && !$hasRequiresAttendanceLeave && !$isRewardHoliday && !$isAnnualLeave) {
                     $currentDate->addDay();
                     continue;
                 }
@@ -655,21 +652,30 @@ class AttendanceBonusReportController extends Controller
                     }
                     $isDinas = ($isOnLeave && $getsBonus && (!$hasRequiresAttendanceLeave || $isKedinasan));
 
-                    if ($checkInLog || $checkOutLog || $isDinas || $isRewardHoliday) {
+                    if ($checkInLog || $checkOutLog || $isDinas || $isRewardHoliday || $isAnnualLeave) {
                         if ($isRewardHoliday) {
                             $dailyStatus = 'Reward Libur';
                             $dailyCheckIn = 'REWARD';
                             $dailyCheckOut = 'REWARD';
+                            $totalPresent++;
+                        } elseif ($isAnnualLeave && !$checkInLog && !$checkOutLog) {
+                            $dailyStatus = 'Cuti Tahunan';
+                            $dailyCheckIn = 'CUTI';
+                            $dailyCheckOut = 'CUTI';
+                            if ($annualLeaveGetsBonus) {
+                                $totalPresent++;
+                            }
                         } elseif ($isKedinasan || $isDinas) {
                             $dailyStatus = ($leaveType ?: 'Dinas');
                             $dailyCheckIn = $checkInLog ? substr($checkInLog, 11, 5) : 'DINAS';
                             $dailyCheckOut = $checkOutLog ? substr($checkOutLog, 11, 5) : ($checkInLog ? '-' : 'DINAS');
+                            $totalPresent++;
                         } else {
                             $dailyStatus = 'Present';
                             $dailyCheckIn = $checkInLog ? substr($checkInLog, 11, 5) : 'Tidak Hadir';
                             $dailyCheckOut = $checkOutLog ? substr($checkOutLog, 11, 5) : '-';
+                            $totalPresent++;
                         }
-                        $totalPresent++;
 
                         // Calculate Early / Late / Early Checkout via shared timing helper
                         if (($checkInLog || $checkOutLog) && !$isDinas && !$isRewardHoliday && !$isKedinasan) {
@@ -703,7 +709,7 @@ class AttendanceBonusReportController extends Controller
                         $schemaMode = $currentSchema ? ($currentSchema->calculation_mode ?? 'early_arrival') : 'early_arrival';
 
                         if ($currentSchema && $currentSchema->tiers->count() > 0) {
-                            if ($isRewardHoliday || $isDinas || $isKedinasan) {
+                            if ($isRewardHoliday || $isDinas || $isKedinasan || ($isAnnualLeave && $annualLeaveGetsBonus && !$checkInLog && !$checkOutLog)) {
                                 $bestTier = $currentSchema->tiers->sortByDesc('nominal')->first();
                                 if ($bestTier) {
                                     $dailyBonus = $bestTier->nominal;
@@ -782,6 +788,9 @@ class AttendanceBonusReportController extends Controller
                         'picket_start' => $isPicketToday ? substr($picketStartTime, 0, 5) : null,
                         'is_reward_holiday' => $isRewardHoliday,
                         'reward_name' => $rewardHolidayName,
+                        'is_annual_leave' => $isAnnualLeave,
+                        'annual_leave_name' => $annualLeaveName,
+                        'annual_leave_gets_bonus' => $annualLeaveGetsBonus,
                     ];
                 } else {
                     $dailyDetails[$dateStr] = [
@@ -809,6 +818,9 @@ class AttendanceBonusReportController extends Controller
                         'picket_start' => null,
                         'is_reward_holiday' => false,
                         'reward_name' => null,
+                        'is_annual_leave' => false,
+                        'annual_leave_name' => null,
+                        'annual_leave_gets_bonus' => false,
                     ];
                 }
 

@@ -266,18 +266,13 @@ class AttendanceLogController extends Controller
                     }
                 }
 
-                // Check Reward Holiday for this employee on this date
-                $isRewardHoliday = false;
-                $rewardHolidayName = null;
-                if (!empty($holidayRewards)) {
-                    foreach ($holidayRewards as $hr) {
-                        if ($hr->appliesToDate($dateStr) && $hr->appliesToEmployee($unit, $empId)) {
-                            $isRewardHoliday = true;
-                            $rewardHolidayName = $hr->name;
-                            break;
-                        }
-                    }
-                }
+                // Check Reward Holiday & Annual Leave for this employee on this date
+                $hrMatch = \App\Models\HolidayReward::resolveForEmployeeDate($holidayRewards, $dateStr, $unit, $empId);
+                $isRewardHoliday = $hrMatch['is_reward'];
+                $rewardHolidayName = $hrMatch['reward_name'];
+                $isAnnualLeave = $hrMatch['is_annual_leave'];
+                $annualLeaveName = $hrMatch['annual_leave_name'];
+                $annualLeaveGetsBonus = $hrMatch['annual_leave_gets_bonus'];
 
                 // Resolve if they are a shift worker on this date
                 $isShiftWorkerOnDate = false;
@@ -500,6 +495,19 @@ class AttendanceLogController extends Controller
                                 'shift_start' => $shiftStartTime,
                                 'shift_end' => $shiftEndTime,
                             ];
+                        } elseif ($isAnnualLeave) {
+                            $dailyDetails[$dateStr] = [
+                                'status' => 'Cuti/Izin',
+                                'is_pending' => false,
+                                'leave_code' => 'C',
+                                'leave_type' => 'Cuti Tahunan',
+                                'is_annual_leave' => true,
+                                'annual_leave_name' => $annualLeaveName,
+                                'annual_leave_gets_bonus' => $annualLeaveGetsBonus,
+                                'shift_name' => $shiftName ?? ($isShiftWorker ? 'Shift' : 'Reguler'),
+                                'shift_start' => $shiftStartTime,
+                                'shift_end' => $shiftEndTime,
+                            ];
                         } else {
                             // Determine if it is actually Alfa or if the shift hasn't started yet
                             $now = \Carbon\Carbon::now('Asia/Jakarta');
@@ -615,10 +623,10 @@ class AttendanceLogController extends Controller
                 $getsBonus = $activeLeave ? ($activeLeave->gets_presence_bonus || ($originalType === 'Dinas') || ($activeLeave->status_code === 'H')) : false;
                 $isDinas = ($isOnLeave && $getsBonus && (!$hasRequiresAttendanceLeave || $isKedinasan));
 
-                $isEligibleForBonus = (!empty($checkInLog) || !empty($checkOutLog)) || $isDinas || $isRewardHoliday;
+                $isEligibleForBonus = (!empty($checkInLog) || !empty($checkOutLog)) || $isDinas || $isRewardHoliday || ($hasShiftToday && $isAnnualLeave && $annualLeaveGetsBonus);
 
                 if ($isEligibleForBonus && $currentSchema && $currentSchema->tiers && $currentSchema->tiers->count() > 0) {
-                    if ($isRewardHoliday || $isDinas || $isKedinasan) {
+                    if ($isRewardHoliday || $isDinas || $isKedinasan || ($hasShiftToday && $isAnnualLeave && $annualLeaveGetsBonus && empty($checkInLog) && empty($checkOutLog))) {
                         $bestTier = $currentSchema->tiers->sortByDesc('nominal')->first();
                         if ($bestTier) {
                             $dailyBonus = $bestTier->nominal;

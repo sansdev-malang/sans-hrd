@@ -536,6 +536,9 @@
                                                 <template x-if="selectedReport && selectedReport.daily_details[day.dateStr] && selectedReport.daily_details[day.dateStr].is_reward_holiday">
                                                     <span class="text-[8px] leading-none text-emerald-500 font-bold" :title="'Reward: ' + (selectedReport.daily_details[day.dateStr].reward_name || 'Reward Libur')">🎁</span>
                                                 </template>
+                                                <template x-if="selectedReport && selectedReport.daily_details[day.dateStr] && selectedReport.daily_details[day.dateStr].is_annual_leave">
+                                                    <span class="text-[8px] leading-none text-sky-600 dark:text-sky-400 font-bold" :title="'Cuti Tahunan: ' + (selectedReport.daily_details[day.dateStr].annual_leave_name || 'Cuti Tahunan')">🏖️</span>
+                                                </template>
                                                 <template x-if="selectedReport && selectedReport.daily_details[day.dateStr] && selectedReport.daily_details[day.dateStr].is_picket && day.dateStr <= todayDateStr">
                                                     <span class="text-[8px] leading-none text-amber-500 dark:text-amber-400 font-bold" :title="'Piket: 06:30 (' + (selectedReport.daily_details[day.dateStr].picket_area || 'Area Piket') + ')' + (selectedReport.daily_details[day.dateStr].schema_name ? ' • [' + selectedReport.daily_details[day.dateStr].schema_name + ']' : '')">⚡</span>
                                                 </template>
@@ -1044,6 +1047,7 @@
                 if (!detail) return '';
                 const isFuture = dateStr > new Date().toLocaleDateString('en-CA');
                 const isReward = (detail.status === 'Reward Libur' || !!detail.is_reward_holiday);
+                const isAnnualLeave = (detail.status === 'Cuti Tahunan' || !!detail.is_annual_leave);
                 const isPicket = !!detail.is_picket;
                 const isKedinasan = (detail.status && (detail.status === 'Dinas' || detail.status.toLowerCase().includes('dinas')));
 
@@ -1052,6 +1056,8 @@
                 // 1. Shift / Piket / Reward info
                 if (isReward) {
                     lines.push('🎁 REWARD LIBUR: ' + (detail.reward_name || 'Libur Reward'));
+                } else if (isAnnualLeave) {
+                    lines.push('🏖️ CUTI TAHUNAN: ' + (detail.annual_leave_name || 'Cuti Tahunan'));
                 } else if (isPicket) {
                     lines.push('⚡ PIKET: ' + (detail.picket_area || 'Area Piket'));
                 } else if (isKedinasan) {
@@ -1084,6 +1090,8 @@
                     lines.push('⏱️ Status  : Belum Terlaksana');
                 } else if (isReward) {
                     lines.push('⏱️ Status  : Bebas Keterlambatan (Reward)');
+                } else if (isAnnualLeave) {
+                    lines.push('⏱️ Status  : Cuti Tahunan (' + (detail.annual_leave_gets_bonus ? 'Dapat Uang Kehadiran' : 'Tanpa Uang Kehadiran') + ')');
                 } else if (isKedinasan) {
                     lines.push('⏱️ Status  : Dispensasi Tugas Dinas');
                 } else if (detail.late_minutes && detail.late_minutes > 0) {
