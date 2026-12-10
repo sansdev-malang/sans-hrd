@@ -362,7 +362,7 @@
                                             $jadwalStr = ($statusBadge === 'Akhir Pekan' || $statusBadge === 'Jadwal Libur (OFF)' || $statusName === 'Libur' || $statusName === 'Off') ? 'OFF' : '-';
                                         }
 
-                                        $isOff = ($statusName === 'Libur' || $statusName === 'Off' || ($isSunday && empty($detail['check_in'])));
+                                        $isOff = ($statusName === 'Libur' || $statusName === 'Off');
                                         $inStr = $isFuture ? '-' : ($detail['check_in'] ?? '-');
                                         $outStr = $isFuture ? '-' : ($detail['check_out'] ?? '-');
 
@@ -1064,6 +1064,11 @@
                                   x-text="'Awal ' + formatDuration(matrixTooltip.data?.early_minutes)">
                             </span>
                         </template>
+                        <template x-if="(!matrixTooltip.data?.check_in || matrixTooltip.data?.check_in === '-' || matrixTooltip.data?.check_in === 'Tidak Hadir') && matrixTooltip.data?.check_out && matrixTooltip.data?.check_out !== '-'">
+                            <span class="text-[8px] font-bold text-amber-700 bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300 px-1.5 py-0.5 rounded-md mt-1 mx-auto leading-none">
+                                Tidak Tap Masuk
+                            </span>
+                        </template>
                         <template x-if="matrixTooltip.data?.check_in && matrixTooltip.data?.check_in !== '-' && matrixTooltip.data?.check_in !== 'Tidak Hadir' && !matrixTooltip.data?.is_late && (!matrixTooltip.data?.early_minutes || matrixTooltip.data?.early_minutes <= 0)">
                             <span class="text-[8px] font-bold text-emerald-700 bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 px-1.5 py-0.5 rounded-md mt-1 mx-auto leading-none">
                                 Tepat Waktu
@@ -1365,7 +1370,7 @@
                         noteText = 'Shift belum dimulai.';
                     }
 
-                    const isOff = (statusName === 'Libur' || statusName === 'Off' || (isSunday && !detail.check_in));
+                    const isOff = (statusName === 'Libur' || statusName === 'Off');
                     const shiftStart = detail.shift_start ? detail.shift_start.substring(0, 5) : '';
                     const shiftEnd = detail.shift_end ? detail.shift_end.substring(0, 5) : '';
                     const jadwalStr = shiftStart ? (shiftEnd ? `${shiftStart} - ${shiftEnd}` : shiftStart) : (isOff ? 'OFF' : '-');
