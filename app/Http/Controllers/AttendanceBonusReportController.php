@@ -709,49 +709,21 @@ class AttendanceBonusReportController extends Controller
                         }
 
                         // Calculate Daily Bonus
-                        $schemaMode = $currentSchema ? ($currentSchema->calculation_mode ?? 'early_arrival') : 'early_arrival';
+                        $getsBestTierFallback = ($isRewardHoliday && $rewardGetsBonus)
+                            || $isDinas
+                            || $isKedinasan
+                            || ($isAnnualLeave && $annualLeaveGetsBonus && !$checkInLog && !$checkOutLog);
 
-                        if ($currentSchema && $currentSchema->tiers->count() > 0) {
-                            if (($isRewardHoliday && $rewardGetsBonus) || $isDinas || $isKedinasan || ($isAnnualLeave && $annualLeaveGetsBonus && !$checkInLog && !$checkOutLog)) {
-                                $bestTier = $currentSchema->tiers->sortByDesc('nominal')->first();
-                                if ($bestTier) {
-                                    $dailyBonus = $bestTier->nominal;
-                                    $dailyTierLevel = $bestTier->tier_level;
-                                }
-                            } elseif ($checkInLog) {
-                                if ($schemaMode === 'early_arrival') {
-                                    if ($dailyLateMinutes > 0) {
-                                        $baseTier = $currentSchema->tiers->first(function($t) {
-                                            return ($t->min_early_minutes ?? 0) == 0;
-                                        });
-                                        if ($baseTier && $baseTier->nominal > 0) {
-                                            $dailyBonus = $baseTier->nominal;
-                                            $dailyTierLevel = $baseTier->tier_level;
-                                        }
-                                    } else {
-                                        $qualifyingTiers = $currentSchema->tiers->filter(function($tier) use ($earlyMinutes) {
-                                            return ($tier->min_early_minutes ?? 0) <= $earlyMinutes;
-                                        })->sortByDesc('nominal');
-
-                                        if ($qualifyingTiers->count() > 0) {
-                                            $bestTier = $qualifyingTiers->first();
-                                            $dailyBonus = $bestTier->nominal;
-                                            $dailyTierLevel = $bestTier->tier_level;
-                                        }
-                                    }
-                                } else {
-                                    $qualifyingTiers = $currentSchema->tiers->filter(function($tier) use ($dailyLateMinutes) {
-                                        return $dailyLateMinutes <= $tier->max_late_minutes;
-                                    })->sortByDesc('nominal');
-
-                                    if ($qualifyingTiers->count() > 0) {
-                                        $bestTier = $qualifyingTiers->first();
-                                        $dailyBonus = $bestTier->nominal;
-                                        $dailyTierLevel = $bestTier->tier_level;
-                                    }
-                                }
-                            }
-                        }
+                        $bonusResolved = \App\Support\AttendanceEmployeeHelper::resolveDailyBonus(
+                            $currentSchema,
+                            $checkInLog,
+                            $checkOutLog,
+                            $dailyLateMinutes,
+                            $earlyMinutes,
+                            $getsBestTierFallback
+                        );
+                        $dailyBonus = $bonusResolved['bonus_nominal'];
+                        $dailyTierLevel = $bonusResolved['tier_level'];
 
                         $totalBonusNominal += $dailyBonus;
                     } else {

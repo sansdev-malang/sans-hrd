@@ -248,6 +248,10 @@
                                             $statusColor = 'emerald';
                                             $early = $detail['early_minutes'] ?? 0;
                                             $noteText = $early > 0 ? 'Datang ' . $early . ' menit lebih awal.' : 'Tepat waktu sesuai jadwal.';
+                                        } elseif (!empty($detail['check_out']) && $detail['check_out'] !== '-') {
+                                            $statusBadge = 'Tidak Tap Masuk';
+                                            $statusColor = 'amber';
+                                            $noteText = 'Hanya tercatat tap pulang (' . $detail['check_out'] . '), mendapat uang kehadiran tier terendah.';
                                         } else {
                                             $statusBadge = 'Tidak Hadir';
                                             $statusColor = 'rose';
@@ -897,6 +901,10 @@
                         statusBadge = 'Tepat Waktu';
                         statusColor = 'emerald';
                         noteText = (detail.early_minutes > 0) ? 'Datang ' + detail.early_minutes + ' menit lebih awal.' : 'Tepat waktu sesuai toleransi.';
+                    } else if (detail.check_out && detail.check_out !== '-') {
+                        statusBadge = 'Tidak Tap Masuk';
+                        statusColor = 'amber';
+                        noteText = 'Hanya tercatat tap pulang (' + detail.check_out + '), mendapat uang kehadiran tier terendah.';
                     } else {
                         statusBadge = 'Tidak Hadir';
                         statusColor = 'rose';

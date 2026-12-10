@@ -293,7 +293,7 @@
                                             } elseif (!$hasCheckIn) {
                                                 $statusBadge = 'Tidak Tap Masuk';
                                                 $statusColor = 'amber';
-                                                $noteText = 'Tidak tercatat presensi masuk (hanya tap pulang).';
+                                                $noteText = 'Hanya tercatat tap pulang, mendapat uang kehadiran tier terendah.';
                                             } elseif ($isRedLate) {
                                                 $statusBadge = 'Terlambat Berat';
                                                 $statusColor = 'rose';
@@ -1311,7 +1311,7 @@
                         } else if (!hasCheckIn) {
                             statusBadge = 'Tidak Tap Masuk';
                             statusColor = 'amber';
-                            noteText = 'Tidak tercatat presensi masuk (hanya tap pulang).';
+                            noteText = 'Hanya tercatat tap pulang, mendapat uang kehadiran tier terendah.';
                         } else if (isRedLate) {
                             statusBadge = 'Terlambat Berat';
                             statusColor = 'rose';

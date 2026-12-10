@@ -607,4 +607,83 @@ class AttendanceEmployeeHelper
             'check_out_color' => $checkOutColor,
         ];
     }
+
+    /**
+     * Hitung nominal uang kehadiran dan tier level secara seragam di seluruh laporan & API.
+     * - Reward Libur / Dinas / Cuti berbonus -> tier tertinggi.
+     * - Tap pulang tanpa tap masuk -> tier terendah (nominal > 0) karena tetap tercatat hadir.
+     * - Ada tap masuk (dengan atau tanpa tap pulang) -> evaluasi early_arrival / late_tolerance.
+     *
+     * @return array{bonus_nominal: int, tier_level: int|string|null}
+     */
+    public static function resolveDailyBonus(
+        ?\App\Models\BonusSchema $schema,
+        ?string $checkInLog,
+        ?string $checkOutLog,
+        int $lateMinutes,
+        int $earlyMinutes,
+        bool $getsBestTierFallback = false
+    ): array {
+        if (! $schema || ! $schema->tiers || $schema->tiers->isEmpty()) {
+            return ['bonus_nominal' => 0, 'tier_level' => null];
+        }
+
+        if ($getsBestTierFallback) {
+            $bestTier = $schema->tiers->sortByDesc('nominal')->first();
+            return [
+                'bonus_nominal' => $bestTier ? (int) $bestTier->nominal : 0,
+                'tier_level' => $bestTier?->tier_level,
+            ];
+        }
+
+        if (empty($checkInLog)) {
+            if (empty($checkOutLog)) {
+                return ['bonus_nominal' => 0, 'tier_level' => null];
+            }
+
+            $positiveTiers = $schema->tiers->filter(fn ($tier) => (float) $tier->nominal > 0);
+            $lowestTier = ($positiveTiers->isNotEmpty() ? $positiveTiers : $schema->tiers)
+                ->sortBy(fn ($tier) => [(float) $tier->nominal, -((int) $tier->tier_level)])
+                ->first();
+
+            return [
+                'bonus_nominal' => $lowestTier ? (int) $lowestTier->nominal : 0,
+                'tier_level' => $lowestTier?->tier_level,
+            ];
+        }
+
+        $schemaMode = $schema->calculation_mode ?? 'early_arrival';
+        if ($schemaMode === 'early_arrival') {
+            if ($lateMinutes > 0) {
+                $baseTier = $schema->tiers->first(fn ($t) => ($t->min_early_minutes ?? 0) == 0);
+                if ($baseTier && $baseTier->nominal > 0) {
+                    return [
+                        'bonus_nominal' => (int) $baseTier->nominal,
+                        'tier_level' => $baseTier->tier_level,
+                    ];
+                }
+                return ['bonus_nominal' => 0, 'tier_level' => null];
+            }
+
+            $bestTier = $schema->tiers
+                ->filter(fn ($tier) => ($tier->min_early_minutes ?? 0) <= $earlyMinutes)
+                ->sortByDesc('nominal')
+                ->first();
+
+            return [
+                'bonus_nominal' => $bestTier ? (int) $bestTier->nominal : 0,
+                'tier_level' => $bestTier?->tier_level,
+            ];
+        }
+
+        $bestTier = $schema->tiers
+            ->filter(fn ($tier) => $lateMinutes <= $tier->max_late_minutes)
+            ->sortByDesc('nominal')
+            ->first();
+
+        return [
+            'bonus_nominal' => $bestTier ? (int) $bestTier->nominal : 0,
+            'tier_level' => $bestTier?->tier_level,
+        ];
+    }
 }
