@@ -3,7 +3,7 @@
     $attendanceRateAll = $employeesCount > 0 ? round(($hadir / $employeesCount) * 100) : 0;
 @endphp
 
-<x-mobile-layout :title="setting('app_name', 'SAANS HRD')" :subtitle="'Ringkasan • ' . \Carbon\Carbon::parse($date)->translatedFormat('d M Y')">
+<x-mobile-layout :title="'Beranda'" :subtitle="'Ringkasan • ' . \Carbon\Carbon::parse($date)->translatedFormat('d M Y')">
     <div class="p-4 space-y-4" data-ajax-scope>
 
         <!-- HERO ATTENDANCE SUMMARY CARD -->
