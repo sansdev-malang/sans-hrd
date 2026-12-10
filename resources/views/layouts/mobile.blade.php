@@ -192,6 +192,17 @@
                             </span>
                         @endif
                     </button>
+                @elseif(auth()->user()->isLeadership())
+                    <button type="button" @click="showNotifSheet = true"
+                            class="relative w-9 h-9 rounded-full bg-slate-100/80 dark:bg-zinc-900 text-slate-700 dark:text-slate-200 flex items-center justify-center active:scale-90 transition-transform"
+                            aria-label="Notifikasi">
+                        <i data-lucide="bell" class="w-[18px] h-[18px]"></i>
+                        @if(($leadNotifCount ?? 0) > 0)
+                            <span class="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-extrabold flex items-center justify-center ring-2 ring-white dark:ring-[#0c0e12]">
+                                {{ $leadNotifCount > 9 ? '9+' : $leadNotifCount }}
+                            </span>
+                        @endif
+                    </button>
                 @endif
 
                 <button type="button" id="mobile-theme-toggle"
@@ -287,14 +298,14 @@
                             $isAttTab = Request::routeIs('attendance-logs.*', 'bonus-reports.*', 'attendance-history.*', 'attendance-percentage-reports.*');
                             $isEmpTab = Request::routeIs('employees.*');
                             $isLeaveTab = Request::routeIs('leave-approvals.*');
-                            $isDashTab = Request::routeIs('dashboard');
-                            $isMenuTab = Request::routeIs('mobile.menu') || (!$isAttTab && !$isEmpTab && !$isLeaveTab && !$isDashTab);
+                            $isProfileTab = Request::routeIs('profile.*');
+                            $isDashTab = Request::routeIs('dashboard', 'mobile.menu') || (!$isAttTab && !$isEmpTab && !$isLeaveTab && !$isProfileTab);
                             $hNavs = [
-                                ['route' => 'dashboard', 'active' => $isDashTab, 'icon' => 'layout-grid', 'label' => 'Beranda', 'badge' => 0],
-                                ['route' => 'attendance-logs.index', 'active' => $isAttTab, 'icon' => 'scan-face', 'label' => 'Hadir', 'badge' => 0],
-                                ['route' => 'leave-approvals.index', 'active' => $isLeaveTab, 'icon' => 'clipboard-check', 'label' => 'Izin', 'badge' => (int) ($pendingLeavesCount ?? 0)],
+                                ['route' => 'dashboard', 'active' => $isDashTab, 'icon' => 'home', 'label' => 'Beranda', 'badge' => 0],
+                                ['route' => 'attendance-logs.index', 'active' => $isAttTab, 'icon' => 'calendar-days', 'label' => 'Presensi', 'badge' => 0],
+                                ['route' => 'leave-approvals.index', 'active' => $isLeaveTab, 'icon' => 'file-check-2', 'label' => 'Izin', 'badge' => (int) ($pendingLeavesCount ?? 0)],
                                 ['route' => 'employees.index', 'active' => $isEmpTab, 'icon' => 'users', 'label' => 'Pegawai', 'badge' => 0],
-                                ['route' => 'mobile.menu', 'active' => $isMenuTab, 'icon' => 'grid', 'label' => 'Menu', 'badge' => 0],
+                                ['route' => 'profile.edit', 'active' => $isProfileTab, 'icon' => 'user-round', 'label' => 'Profil', 'badge' => 0],
                             ];
                         @endphp
                         @foreach($hNavs as $item)
@@ -320,7 +331,7 @@
             </nav>
         @endif
 
-        <!-- NOTIFICATION BOTTOM SHEET (HRD / SUPER ADMIN) -->
+        <!-- NOTIFICATION BOTTOM SHEET -->
         @if(in_array(auth()->user()->role, ['super_admin', 'hrd'], true))
             <div x-show="showNotifSheet" x-cloak class="fixed inset-0 z-[70] flex items-end justify-center">
                 <div @click="showNotifSheet = false"
@@ -367,6 +378,85 @@
                                 <p class="text-xs font-medium">Tidak ada notifikasi izin baru.</p>
                             </div>
                         @endforelse
+                    </div>
+                    <div class="p-4 border-t border-slate-100 dark:border-zinc-800 safe-pb-nav">
+                        <button type="button" @click="showNotifSheet = false"
+                                class="w-full h-11 rounded-2xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-slate-200 font-bold text-xs">
+                            Tutup
+                        </button>
+                    </div>
+                </div>
+            </div>
+        @elseif(auth()->user()->isLeadership())
+            <div x-show="showNotifSheet" x-cloak class="fixed inset-0 z-[70] flex items-end justify-center">
+                <div @click="showNotifSheet = false"
+                     x-show="showNotifSheet"
+                     x-transition.opacity.duration.150ms
+                     class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"></div>
+
+                <div x-show="showNotifSheet"
+                     x-transition:enter="transition ease-out duration-200"
+                     x-transition:enter-start="translate-y-full"
+                     x-transition:enter-end="translate-y-0"
+                     x-transition:leave="transition ease-in duration-150"
+                     x-transition:leave-start="translate-y-0"
+                     x-transition:leave-end="translate-y-full"
+                     class="relative w-full max-w-xl bg-white dark:bg-zinc-900 rounded-t-3xl shadow-2xl border-t border-slate-200 dark:border-zinc-800 max-h-[82vh] flex flex-col overflow-hidden">
+                    <div class="pt-3 pb-2 flex justify-center">
+                        <div class="w-10 h-1 rounded-full bg-slate-300 dark:bg-zinc-700"></div>
+                    </div>
+                    <div class="px-5 pb-3 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Notifikasi</h3>
+                            <p class="text-[11px] text-slate-500 dark:text-zinc-400">{{ $leadNotifCount ?? 0 }} pemberitahuan terbaru</p>
+                        </div>
+                        @if(($leadNotifCount ?? 0) > 0)
+                            <form method="POST" action="{{ route('pimpinan.notifications.mark-all-read') }}" class="m-0">
+                                @csrf
+                                <button type="submit" class="text-xs font-bold text-[#009846] dark:text-emerald-400">Tandai Dibaca</button>
+                            </form>
+                        @endif
+                    </div>
+                    <div class="overflow-y-auto divide-y divide-slate-100 dark:divide-zinc-800/70">
+                        @foreach($leadAnnouncements ?? [] as $ann)
+                            <a href="{{ route('announcements.show', $ann) }}" class="flex items-start gap-3 px-5 py-3.5 active:bg-slate-50 dark:active:bg-zinc-800/50">
+                                <div class="w-10 h-10 rounded-2xl bg-[#009846]/12 text-[#009846] dark:text-emerald-400 flex items-center justify-center shrink-0">
+                                    <i data-lucide="megaphone" class="w-5 h-5"></i>
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-xs font-bold text-slate-900 dark:text-white truncate">{{ $ann->title }}</p>
+                                    <p class="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                                        Pengumuman {{ ucfirst((string) ($ann->category ?? 'Umum')) }} &bull; {{ ($ann->publish_date ?? $ann->created_at)?->translatedFormat('d M Y') }}
+                                    </p>
+                                </div>
+                                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0 mt-1"></i>
+                            </a>
+                        @endforeach
+                        @foreach($myNotifications ?? [] as $item)
+                            @php
+                                $itemStatusId = match ((string) ($item->status ?? 'Pending')) {
+                                    'Approved' => 'Disetujui',
+                                    'Rejected' => 'Ditolak',
+                                    default => 'Menunggu',
+                                };
+                            @endphp
+                            <a href="{{ route('pimpinan.leaves') }}" class="flex items-start gap-3 px-5 py-3.5 active:bg-slate-50 dark:active:bg-zinc-800/50">
+                                <div class="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-[#009846] dark:text-emerald-400 flex items-center justify-center shrink-0">
+                                    <i data-lucide="calendar-check" class="w-5 h-5"></i>
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-xs font-bold text-slate-900 dark:text-white truncate">Status Izin {{ $item->type_name ?? $item->type }}: {{ $itemStatusId }}</p>
+                                    <p class="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">{{ \Carbon\Carbon::parse($item->start_date)->translatedFormat('d M Y') }}</p>
+                                </div>
+                                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0 mt-1"></i>
+                            </a>
+                        @endforeach
+                        @if(($leadNotifCount ?? 0) === 0)
+                            <div class="py-12 px-5 text-center text-slate-400 dark:text-zinc-500">
+                                <i data-lucide="bell-off" class="w-8 h-8 mx-auto mb-2 opacity-60"></i>
+                                <p class="text-xs font-medium">Tidak ada notifikasi baru.</p>
+                            </div>
+                        @endif
                     </div>
                     <div class="p-4 border-t border-slate-100 dark:border-zinc-800 safe-pb-nav">
                         <button type="button" @click="showNotifSheet = false"

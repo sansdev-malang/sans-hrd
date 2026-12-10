@@ -18,6 +18,10 @@ class AnnouncementController extends Controller
     {
         $query = Announcement::with('creator:id,name')->latest();
 
+        if (auth()->check() && auth()->user()->isLeadership()) {
+            $query->where('is_active', true);
+        }
+
         if ($request->filled('category') && $request->category !== 'all') {
             $query->where('category', $request->category);
         }
@@ -111,6 +115,10 @@ class AnnouncementController extends Controller
      */
     public function show(Announcement $announcement)
     {
+        if (auth()->check() && auth()->user()->isLeadership() && ! $announcement->is_active) {
+            abort(404);
+        }
+
         $units = SchoolUnit::where('is_active', true)->get();
         return mobile_view('admin.announcements.show', compact('announcement', 'units'));
     }

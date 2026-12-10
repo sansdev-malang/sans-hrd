@@ -79,6 +79,66 @@ class AppServiceProvider extends ServiceProvider
                     }
                     
                     $view->with(compact('pendingLeaves', 'pendingLeavesCount'));
+                } elseif ($user->isLeadership()) {
+                    $readKey = 'lead_read_notifs_' . $user->id;
+                    $readTokens = \Illuminate\Support\Facades\Cache::get($readKey);
+                    if ($readTokens === null) {
+                        $raw = \App\Models\Setting::get($readKey);
+                        $readTokens = $raw ? json_decode($raw, true) : [];
+                        \Illuminate\Support\Facades\Cache::forever($readKey, is_array($readTokens) ? $readTokens : []);
+                    }
+                    $readTokens = is_array($readTokens) ? $readTokens : [];
+
+                    $pairs = [];
+                    if ($user->central_employee_id) {
+                        $ce = \App\Models\CentralEmployee::find($user->central_employee_id);
+                        if ($ce) {
+                            if ($ce->school_unit_id) {
+                                $pairs[] = [(int) $ce->school_unit_id, (int) $ce->id];
+                            }
+                            if ($ce->linked_school_unit_id && $ce->linked_employee_id) {
+                                $pairs[] = [(int) $ce->linked_school_unit_id, (int) $ce->linked_employee_id];
+                            }
+                        }
+                    }
+                    if ($user->linked_school_unit_id && $user->linked_employee_id) {
+                        $pairs[] = [(int) $user->linked_school_unit_id, (int) $user->linked_employee_id];
+                    }
+
+                    $myNotifications = collect();
+                    if (!empty($pairs)) {
+                        $readLeaveIds = collect($readTokens)
+                            ->filter(fn ($t) => str_starts_with((string) $t, 'L:'))
+                            ->map(fn ($t) => (int) substr((string) $t, 2))
+                            ->all();
+
+                        $myNotifications = \App\Models\LeaveRequest::where('updated_at', '>=', now()->subDays(7))
+                            ->when(!empty($readLeaveIds), fn ($q) => $q->whereNotIn('id', $readLeaveIds))
+                            ->where(function ($q) use ($pairs) {
+                                foreach ($pairs as [$uId, $eId]) {
+                                    $q->orWhere(fn ($sub) => $sub->where('school_unit_id', $uId)->where('employee_id', $eId));
+                                }
+                            })
+                            ->latest('updated_at')
+                            ->limit(5)
+                            ->get();
+                    }
+
+                    $readAnnIds = collect($readTokens)
+                        ->filter(fn ($t) => str_starts_with((string) $t, 'A:'))
+                        ->map(fn ($t) => (int) substr((string) $t, 2))
+                        ->all();
+
+                    $leadAnnouncements = \App\Models\Announcement::where('is_active', true)
+                        ->where('created_at', '>=', now()->subDays(14))
+                        ->when(!empty($readAnnIds), fn ($q) => $q->whereNotIn('id', $readAnnIds))
+                        ->latest('publish_date')
+                        ->latest('created_at')
+                        ->limit(5)
+                        ->get();
+
+                    $leadNotifCount = $myNotifications->count() + $leadAnnouncements->count();
+                    $view->with(compact('myNotifications', 'leadAnnouncements', 'leadNotifCount'));
                 }
             }
         });

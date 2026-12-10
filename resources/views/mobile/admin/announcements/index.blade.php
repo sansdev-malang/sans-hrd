@@ -1,4 +1,5 @@
 @php
+    $canManageAnnouncements = auth()->check() && !auth()->user()->isLeadership();
     $activeCategory = strtolower((string) request('category', 'all'));
     $searchQuery = trim((string) request('search', ''));
     $categories = [
@@ -10,7 +11,7 @@
     ];
 @endphp
 
-<x-mobile-layout :title="'Pengumuman'" :subtitle="$announcements->total() . ' pengumuman'" :backUrl="route('mobile.menu')">
+<x-mobile-layout :title="'Pengumuman'" :subtitle="$announcements->total() . ' pengumuman'" :backUrl="route('dashboard')">
     <div class="p-4 space-y-3.5"
          x-data="{
             category: '{{ $activeCategory }}',
@@ -43,6 +44,7 @@
             }
          }">
 
+        @if($canManageAnnouncements)
         <!-- ACTIONS -->
         <div class="flex items-center justify-between gap-2">
             <form action="{{ route('announcements.sync') }}" method="POST">
@@ -55,6 +57,7 @@
                 <i data-lucide="plus" class="w-4 h-4"></i> Buat Baru
             </a>
         </div>
+        @endif
 
         <!-- SEARCH & CATEGORY FILTER CARD -->
         <section class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-3xl p-3.5 shadow-2xs space-y-3">
@@ -102,7 +105,7 @@
         <div id="mobile-announcements-list" x-show="!loadingList" class="space-y-3">
             <div class="space-y-2.5">
                 @forelse($announcements as $ann)
-                    @include('mobile.partials.announcement-card', ['ann' => $ann])
+                    @include('mobile.partials.announcement-card', ['ann' => $ann, 'canEdit' => $canManageAnnouncements])
                 @empty
                     <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-3xl py-10 px-6 text-center space-y-2">
                         <span class="w-11 h-11 mx-auto rounded-2xl bg-slate-100 dark:bg-zinc-800 text-slate-400 flex items-center justify-center">

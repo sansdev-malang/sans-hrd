@@ -22,6 +22,7 @@
             'pill' => 'bg-indigo-100/80 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300',
         ],
     };
+    $canManageAnnouncements = auth()->check() && !auth()->user()->isLeadership();
     $pubDate = ($announcement->publish_date ?? $announcement->created_at)?->translatedFormat('d M Y, H:i');
 @endphp
 
@@ -35,6 +36,7 @@
                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide {{ $catMeta['pill'] }}">
                         {{ $catMeta['label'] }}
                     </span>
+                    @if($canManageAnnouncements)
                     <div class="flex items-center gap-1.5">
                         <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase {{ $announcement->is_active ? 'bg-emerald-50 text-[#009846] dark:bg-emerald-950/60 dark:text-emerald-400' : 'bg-slate-100 text-slate-500 dark:bg-zinc-800 dark:text-zinc-400' }}">
                             {{ $announcement->is_active ? 'Aktif' : 'Draft' }}
@@ -45,6 +47,7 @@
                             <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                         </a>
                     </div>
+                    @endif
                 </div>
 
                 <h1 class="text-base font-extrabold text-slate-900 dark:text-white leading-snug">
@@ -85,7 +88,7 @@
             </div>
         </article>
 
-        @if(isset($units) && count($units) > 0)
+        @if($canManageAnnouncements && isset($units) && count($units) > 0)
             <section class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-3xl p-4 space-y-2.5 shadow-2xs">
                 <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Unit Penerima</h3>
                 <div class="flex flex-wrap gap-1.5">

@@ -62,6 +62,7 @@ class PimpinanPortalController extends Controller
         $todayShift = null;
         $todayLogs = collect();
         $todayBonusSummary = null;
+        $myReport = null;
         $attendanceState = $this->resolveTodayAttendanceState($todayLogs, null);
 
         if ($context['employee']) {
@@ -73,7 +74,29 @@ class PimpinanPortalController extends Controller
             $todayLogs = $this->queryTodayLogs($preparedEmp, $todayStr);
             $todayBonusSummary = $this->resolveTodayBonusSummary($preparedEmp, $today);
             $attendanceState = $this->resolveTodayAttendanceState($todayLogs, $todayBonusSummary, $preparedEmp);
+
+            $cutoffDate = (int) Setting::get('payroll_cutoff_date', 25);
+            $periodMonth = $today->day > $cutoffDate
+                ? $today->copy()->startOfMonth()->addMonth()
+                : $today->copy()->startOfMonth();
+            $periodStart = $periodMonth->copy()->subMonthNoOverflow()->setDay($cutoffDate + 1)->startOfDay();
+            $periodEnd = $periodMonth->copy()->setDay($cutoffDate)->endOfDay();
+            $bonusController = app(AttendanceBonusReportController::class);
+            $periodReports = $bonusController->calculateBonusReportData(
+                $periodStart,
+                $periodEnd,
+                collect([$preparedEmp]),
+                $cutoffDate
+            );
+            $myReport = $periodReports[0] ?? null;
         }
+
+        $latestAnnouncements = \App\Models\Announcement::with('creator')
+            ->where('is_active', true)
+            ->orderByDesc('publish_date')
+            ->orderByDesc('created_at')
+            ->take(4)
+            ->get();
 
         return mobile_view('pimpinan.dashboard', [
             'user' => $user,
@@ -82,7 +105,9 @@ class PimpinanPortalController extends Controller
             'todayShift' => $todayShift,
             'todayLogs' => $todayLogs,
             'todayBonusSummary' => $todayBonusSummary,
+            'myReport' => $myReport,
             'attendanceState' => $attendanceState,
+            'latestAnnouncements' => $latestAnnouncements,
         ]);
     }
 
@@ -547,6 +572,239 @@ class PimpinanPortalController extends Controller
             'user' => $user,
             'context' => $context,
         ]);
+    }
+
+    /**
+     * Halaman form ubah biodata kepegawaian pribadi pimpinan.
+     */
+    public function editBiodata()
+    {
+        $user = auth()->user();
+        $context = $this->resolveEmployeeContext($user);
+
+        if (! $context['employee']) {
+            return redirect()->route('pimpinan.profile')
+                ->with('error', 'Akun Anda belum ditautkan ke data pegawai.');
+        }
+
+        return mobile_view('pimpinan.biodata', [
+            'user' => $user,
+            'context' => $context,
+            'employee' => $context['employee'],
+        ]);
+    }
+
+    /**
+     * Simpan perubahan biodata kepegawaian pimpinan (pusat maupun tertaut unit).
+     */
+    public function updateBiodata(Request $request)
+    {
+        $user = auth()->user();
+        $context = $this->resolveEmployeeContext($user);
+
+        if (! $context['employee']) {
+            return redirect()->route('pimpinan.profile')
+                ->with('error', 'Akun Anda belum ditautkan ke data pegawai.');
+        }
+
+        $validated = $request->validate([
+            'front_title' => 'nullable|string|max:50',
+            'name' => 'required|string|max:255',
+            'back_title' => 'nullable|string|max:50',
+            'email' => 'nullable|email|max:255',
+            'gender' => 'required|in:Male,Female,L,P',
+            'birth_place' => 'nullable|string|max:255',
+            'birth_date' => 'nullable|date',
+            'nik' => 'nullable|string|max:255',
+            'niy' => 'nullable|string|max:255',
+            'nuptk' => 'nullable|string|max:255',
+            'last_education' => 'nullable|string|max:255',
+            'major' => 'nullable|string|max:255',
+            'address' => 'nullable|string',
+            'phone' => 'nullable|string|max:255',
+            'photo' => 'nullable|image|max:2048',
+        ], [
+            'name.required' => 'Nama lengkap wajib diisi.',
+            'gender.required' => 'Jenis kelamin wajib dipilih.',
+            'email.email' => 'Format email tidak valid.',
+            'photo.image' => 'File harus berupa gambar.',
+            'photo.max' => 'Ukuran foto tidak boleh lebih dari 2MB.',
+        ]);
+
+        $validated['gender'] = match (strtoupper((string) $validated['gender'])) {
+            'L', 'MALE' => 'Male',
+            'P', 'FEMALE' => 'Female',
+            default => 'Male',
+        };
+
+        $central = $context['central_employee'];
+        $targetUnit = $context['target_unit'];
+        $targetEmpId = (int) $context['target_employee_id'];
+        $emp = $context['employee'];
+
+        if ($central && ! $central->isLinkedUnitEmployee()) {
+            if ($request->hasFile('photo')) {
+                if ($central->photo && Storage::disk('public')->exists($central->photo)) {
+                    Storage::disk('public')->delete($central->photo);
+                }
+                $validated['photo'] = $request->file('photo')->store('central-employees/photos', 'public');
+            } else {
+                unset($validated['photo']);
+            }
+
+            $central->update($validated);
+            Cache::forget('sd_employees_all');
+            Cache::forget('hrd_employees_all');
+
+            return redirect()->route('pimpinan.biodata.edit')
+                ->with('success', 'Biodata kepegawaian berhasil diperbarui.');
+        }
+
+        if ($targetUnit && $targetUnit->isExternal() && $targetEmpId > 0) {
+            $unitLower = strtolower($targetUnit->name);
+            $unitCode = str_contains($unitLower, 'paud') ? 'paud' : (str_contains($unitLower, 'smp') ? 'smp' : 'sd');
+
+            $apiData = array_merge([
+                'employee_type_code' => $emp['employee_type']['code'] ?? 'management',
+                'position' => $emp['position'] ?? null,
+                'additional_position' => $emp['additional_position'] ?? null,
+                'task_start_date' => $emp['task_start_date'] ?? null,
+                'employment_status' => $emp['employment_status'] ?? null,
+                'appointment_date' => $emp['appointment_date'] ?? null,
+                'last_sk_date' => $emp['last_sk_date'] ?? null,
+                'last_sk_number' => $emp['last_sk_number'] ?? null,
+                'work_period' => $emp['work_period'] ?? null,
+                'zkteco_uid' => $emp['zkteco_uid'] ?? null,
+                'status' => $emp['status'] ?? 'Active',
+                'unit' => $unitCode,
+            ], collect($validated)->except(['photo'])->toArray());
+
+            $req = Http::timeout(8)->withHeaders([
+                'X-API-TOKEN' => $targetUnit->api_token,
+                'Accept' => 'application/json',
+            ]);
+
+            if ($request->hasFile('photo')) {
+                $req = $req->attach(
+                    'photo',
+                    file_get_contents($request->file('photo')->getRealPath()),
+                    $request->file('photo')->getClientOriginalName()
+                );
+                $apiData['_method'] = 'PUT';
+                $res = $req->post(rtrim($targetUnit->api_url, '/') . '/employees/' . $targetEmpId, $apiData);
+            } else {
+                $res = $req->put(rtrim($targetUnit->api_url, '/') . '/employees/' . $targetEmpId, $apiData);
+            }
+
+            if ($res->successful()) {
+                Cache::forget('sd_employees_all');
+                Cache::forget('hrd_employees_all');
+
+                return redirect()->route('pimpinan.biodata.edit')
+                    ->with('success', 'Biodata kepegawaian berhasil diperbarui.');
+            }
+
+            return redirect()->back()->withInput()
+                ->withErrors(['api_error' => $res->json('message') ?? 'Gagal memperbarui biodata kepegawaian di unit.']);
+        }
+
+        return redirect()->back()->with('error', 'Data pegawai tidak mendukung pembaruan langsung.');
+    }
+
+    /**
+     * Unggah cepat foto profil pegawai dari kartu Digital ID di halaman Profil.
+     */
+    public function updatePhoto(Request $request)
+    {
+        $user = auth()->user();
+        $context = $this->resolveEmployeeContext($user);
+
+        if (! $context['employee']) {
+            return redirect()->back()->with('error', 'Akun Anda belum ditautkan ke data pegawai.');
+        }
+
+        $request->validate([
+            'photo' => 'required|image|max:2048',
+        ], [
+            'photo.required' => 'Silakan pilih file foto terlebih dahulu.',
+            'photo.image' => 'File harus berupa gambar.',
+            'photo.max' => 'Ukuran foto maksimal 2MB.',
+        ]);
+
+        $central = $context['central_employee'];
+        $targetUnit = $context['target_unit'];
+        $targetEmpId = (int) $context['target_employee_id'];
+        $emp = $context['employee'];
+
+        if ($central && ! $central->isLinkedUnitEmployee()) {
+            if ($central->photo && Storage::disk('public')->exists($central->photo)) {
+                Storage::disk('public')->delete($central->photo);
+            }
+            $photoPath = $request->file('photo')->store('central-employees/photos', 'public');
+            $central->update(['photo' => $photoPath]);
+
+            Cache::forget('sd_employees_all');
+            Cache::forget('hrd_employees_all');
+
+            return redirect()->route('pimpinan.profile')
+                ->with('success', 'Foto profil berhasil diperbarui.');
+        }
+
+        if ($targetUnit && $targetUnit->isExternal() && $targetEmpId > 0) {
+            $unitLower = strtolower($targetUnit->name);
+            $unitCode = str_contains($unitLower, 'paud') ? 'paud' : (str_contains($unitLower, 'smp') ? 'smp' : 'sd');
+
+            $apiData = [
+                '_method' => 'PUT',
+                'name' => $emp['raw_name'] ?? $emp['name'] ?? $user->name,
+                'gender' => in_array(strtoupper((string) ($emp['gender'] ?? '')), ['P', 'FEMALE'], true) ? 'Female' : 'Male',
+                'status' => $emp['status'] ?? 'Active',
+                'employee_type_code' => $emp['employee_type']['code'] ?? 'management',
+                'unit' => $unitCode,
+            ];
+
+            $res = Http::timeout(8)->withHeaders([
+                'X-API-TOKEN' => $targetUnit->api_token,
+                'Accept' => 'application/json',
+            ])->attach(
+                'photo',
+                file_get_contents($request->file('photo')->getRealPath()),
+                $request->file('photo')->getClientOriginalName()
+            )->post(rtrim($targetUnit->api_url, '/') . '/employees/' . $targetEmpId, $apiData);
+
+            if ($res->successful()) {
+                Cache::forget('sd_employees_all');
+                Cache::forget('hrd_employees_all');
+
+                return redirect()->route('pimpinan.profile')
+                    ->with('success', 'Foto profil berhasil diperbarui.');
+            }
+
+            return redirect()->back()->with('error', $res->json('message') ?? 'Gagal memperbarui foto profil di unit.');
+        }
+
+        return redirect()->back()->with('error', 'Data pegawai tidak mendukung unggah foto langsung.');
+    }
+
+    /**
+     * Tandai seluruh notifikasi (izin & pengumuman) untuk akun pimpinan/yayasan sudah dibaca.
+     */
+    public function markNotificationsRead()
+    {
+        $user = auth()->user();
+        $leaveIds = LeaveRequest::where('updated_at', '>=', now()->subDays(7))->pluck('id')->map(fn ($id) => 'L:' . $id)->all();
+        $annIds = \App\Models\Announcement::where('is_active', true)->where('created_at', '>=', now()->subDays(14))->pluck('id')->map(fn ($id) => 'A:' . $id)->all();
+        $key = 'lead_read_notifs_' . $user->id;
+        $existing = Cache::get($key);
+        if ($existing === null) {
+            $raw = Setting::get($key);
+            $existing = $raw ? json_decode($raw, true) : [];
+        }
+        $merged = array_values(array_unique(array_merge(is_array($existing) ? $existing : [], $leaveIds, $annIds)));
+        Setting::set($key, json_encode(array_slice($merged, -100)));
+        Cache::forever($key, array_slice($merged, -100));
+
+        return redirect()->back()->with('success', 'Semua notifikasi telah ditandai sudah dibaca.');
     }
 
     /**

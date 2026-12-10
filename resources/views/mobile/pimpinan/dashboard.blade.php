@@ -19,7 +19,51 @@
     ];
     $jamMasuk = $attState['check_in_time'] ?? '-';
     $jamPulang = $attState['check_out_time'] ?? '-';
-    $statusText = $todayBonusSummary['status'] ?? ($attState['has_checked_out'] ? 'Selesai' : ($attState['has_checked_in'] ? 'Sedang Bertugas' : 'Belum Absen'));
+    $rawStatusText = (string) ($todayBonusSummary['status'] ?? ($attState['has_checked_out'] ? 'Selesai' : ($attState['has_checked_in'] ? 'Sedang Bertugas' : 'Belum Absen')));
+    $statusText = in_array(strtolower(trim($rawStatusText)), ['alfa', 'alpha'], true) ? 'Alpa' : $rawStatusText;
+    $statusLower = strtolower(trim($statusText));
+    $statusTextColor = match (true) {
+        in_array($statusLower, ['alpa', 'alfa', 'alpha', 'absent'], true) => 'text-rose-600 dark:text-rose-400',
+        in_array($statusLower, ['terlambat'], true) => 'text-amber-600 dark:text-amber-400',
+        in_array($statusLower, ['izin', 'sakit', 'cuti', 'cuti/izin', 'cuti tahunan', 'cuti melahirkan', 'leave', 'sick', 'permit'], true) => 'text-sky-600 dark:text-sky-400',
+        in_array($statusLower, ['off', 'libur', 'belum absen', ''], true) => 'text-slate-500 dark:text-zinc-400',
+        default => 'text-[#009846] dark:text-emerald-400',
+    };
+
+    $heroCutoffVal = (int) \App\Models\Setting::get('payroll_cutoff_date', 25);
+    $heroNow = $today->copy();
+    $heroTodayStr = $heroNow->format('Y-m-d');
+    $heroMonth = $heroNow->day > $heroCutoffVal
+        ? $heroNow->copy()->startOfMonth()->addMonth()
+        : $heroNow->copy()->startOfMonth();
+    $heroCutOffStart = $heroMonth->copy()->subMonthNoOverflow()->setDay($heroCutoffVal + 1)->format('Y-m-d');
+    $heroEffectiveEnd = min($heroMonth->copy()->setDay($heroCutoffVal)->format('Y-m-d'), $heroTodayStr);
+
+    $heroDetails = collect($myReport['daily_details'] ?? [])
+        ->filter(fn ($det, $dDate) => (string) $dDate >= $heroCutOffStart && (string) $dDate <= $heroEffectiveEnd);
+    if ($heroDetails->isNotEmpty()) {
+        $heroHadir = $heroDetails->filter(function ($det) {
+            $st = strtolower(trim((string) ($det['status'] ?? '')));
+            return in_array($st, ['hadir', 'present', 'reward libur'], true) || !empty($det['is_reward']);
+        })->count();
+        $heroTerlambat = $heroDetails->filter(fn ($det) => !empty($det['is_late']))->count();
+        $heroIzin = $heroDetails->filter(function ($det) {
+            $st = strtolower(trim((string) ($det['status'] ?? '')));
+            return in_array($st, ['cuti/izin', 'izin', 'sakit', 'cuti', 'cuti tahunan', 'cuti melahirkan', 'leave', 'sick', 'permit'], true);
+        })->count();
+        $heroAlpa = $heroDetails->filter(function ($det) {
+            $st = strtolower(trim((string) ($det['status'] ?? '')));
+            return in_array($st, ['alpa', 'alfa', 'alpha', 'absent'], true);
+        })->count();
+        $heroBonusFromDet = (float) $heroDetails->sum(fn ($det) => (float) ($det['calculated_bonus'] ?? ($det['bonus_nominal'] ?? 0)));
+        $heroBonus = $heroBonusFromDet > 0 ? $heroBonusFromDet : (float) ($myReport['bonus_nominal'] ?? 0);
+    } else {
+        $heroHadir = (int) ($myReport['total_present'] ?? 0);
+        $heroTerlambat = (int) ($myReport['total_late'] ?? 0);
+        $heroIzin = (int) ($myReport['total_leave'] ?? 0);
+        $heroAlpa = (int) ($myReport['total_alpha'] ?? 0);
+        $heroBonus = (float) ($myReport['bonus_nominal'] ?? 0);
+    }
 @endphp
 
 <x-mobile-layout :title="'Beranda'" :subtitle="$roleLabels[$user->role] ?? strtoupper($user->role)">
@@ -65,7 +109,9 @@
                     <div class="min-w-0">
                         <h2 class="text-base font-extrabold leading-tight truncate">{{ $displayName }}</h2>
                         <p class="text-[11px] text-emerald-50/95 font-medium mt-0.5 truncate">{{ $positionLabel }}</p>
-                        <p class="text-[10px] text-emerald-100/90 font-semibold uppercase tracking-wide mt-0.5 truncate">{{ $unitLabel }}</p>
+                        <p class="text-[10px] text-emerald-100/90 font-semibold uppercase tracking-wide mt-0.5 truncate">
+                            {{ $emp ? ('NIY ' . ($emp['niy'] ?: ($emp['nip'] ?? ($emp['nuptk'] ?? '-')))) : $unitLabel }}
+                        </p>
                     </div>
                 </div>
                 <div class="text-right shrink-0">
@@ -288,7 +334,7 @@
                     </div>
                     <div class="rounded-2xl p-3 text-center border bg-slate-50 dark:bg-zinc-950 border-slate-200/80 dark:border-zinc-800">
                         <span class="text-[10px] font-bold uppercase text-slate-400 block">Status</span>
-                        <span class="text-xs font-extrabold text-[#009846] dark:text-emerald-400 mt-1.5 block truncate">{{ $statusText }}</span>
+                        <span class="text-xs font-extrabold {{ $statusTextColor }} mt-1.5 block truncate">{{ $statusText }}</span>
                     </div>
                 </div>
 
@@ -297,6 +343,33 @@
                     Absensi mesin dan aplikasi saat ini dinonaktifkan oleh HRD.
                 </p>
                 @endif
+                @endif
+
+                @if(!empty($myReport))
+                    <a href="{{ route('pimpinan.history') }}" class="block pt-3 border-t border-slate-100 dark:border-zinc-800 space-y-2.5 active:opacity-85 transition-opacity">
+                        <div class="flex items-center justify-between text-[11px]">
+                            <span class="font-bold text-slate-500 dark:text-zinc-400">Estimasi Uang Hadir</span>
+                            <span class="font-extrabold font-mono text-xs text-[#009846] dark:text-emerald-400">Rp {{ number_format($heroBonus, 0, ',', '.') }}</span>
+                        </div>
+                        <div class="grid grid-cols-4 gap-2 text-center pt-0.5">
+                            <div>
+                                <span class="block text-[10px] text-slate-400 font-semibold">Hadir</span>
+                                <span class="text-xs font-extrabold text-slate-900 dark:text-white">{{ $heroHadir }} Hr</span>
+                            </div>
+                            <div>
+                                <span class="block text-[10px] text-slate-400 font-semibold">Terlambat</span>
+                                <span class="text-xs font-extrabold text-amber-600 dark:text-amber-400">{{ $heroTerlambat }} Kali</span>
+                            </div>
+                            <div>
+                                <span class="block text-[10px] text-slate-400 font-semibold">Izin</span>
+                                <span class="text-xs font-extrabold text-sky-600 dark:text-sky-400">{{ $heroIzin }} Hr</span>
+                            </div>
+                            <div>
+                                <span class="block text-[10px] text-slate-400 font-semibold">Alpa</span>
+                                <span class="text-xs font-extrabold text-rose-600 dark:text-rose-400">{{ $heroAlpa }} Hr</span>
+                            </div>
+                        </div>
+                    </a>
                 @endif
             </section>
 
@@ -326,6 +399,29 @@
                     </span>
                     <span class="text-[10px] font-bold text-slate-700 dark:text-zinc-200 leading-tight">Dokumen</span>
                 </a>
+            </section>
+
+            <!-- PENGUMUMAN TERBARU -->
+            <section class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-3xl p-4 shadow-2xs space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Pengumuman</h2>
+                    <a href="{{ route('announcements.index') }}" class="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#009846] dark:text-emerald-400">
+                        <span>Semua</span>
+                        <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                    </a>
+                </div>
+                <div class="space-y-2.5">
+                    @forelse($latestAnnouncements ?? collect() as $ann)
+                        @include('mobile.partials.announcement-card', ['ann' => $ann, 'compact' => true, 'canEdit' => false])
+                    @empty
+                        <div class="py-5 text-center space-y-1.5">
+                            <span class="w-10 h-10 mx-auto rounded-2xl bg-slate-100 dark:bg-zinc-800 text-slate-400 flex items-center justify-center">
+                                <i data-lucide="megaphone" class="w-4 h-4"></i>
+                            </span>
+                            <p class="text-xs text-slate-400 dark:text-zinc-500">Belum ada pengumuman terbaru.</p>
+                        </div>
+                    @endforelse
+                </div>
             </section>
 
             <!-- TODAY TIMELINE LOGS -->

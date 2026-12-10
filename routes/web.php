@@ -23,9 +23,13 @@ Route::middleware(['auth', 'role:pimpinan,kepala_sekolah,waka,manajemen'])->pref
     Route::delete('/documents/{id}', [\App\Http\Controllers\PimpinanPortalController::class, 'destroyDocument'])->name('documents.destroy');
     Route::get('/documents/download/{source}/{unitId}/{docId}', [\App\Http\Controllers\PimpinanPortalController::class, 'downloadDocument'])->name('documents.download');
     Route::get('/profile', [\App\Http\Controllers\PimpinanPortalController::class, 'profile'])->name('profile');
+    Route::get('/biodata', [\App\Http\Controllers\PimpinanPortalController::class, 'editBiodata'])->name('biodata.edit');
+    Route::put('/biodata', [\App\Http\Controllers\PimpinanPortalController::class, 'updateBiodata'])->name('biodata.update');
+    Route::post('/profile/photo', [\App\Http\Controllers\PimpinanPortalController::class, 'updatePhoto'])->name('profile.photo');
     Route::post('/profile/diplomas', [\App\Http\Controllers\PimpinanPortalController::class, 'storeDiploma'])->name('diplomas.store');
     Route::get('/profile/diplomas/{unitId}/{diplomaId}/download', [\App\Http\Controllers\PimpinanPortalController::class, 'downloadDiploma'])->name('diplomas.download');
     Route::delete('/profile/diplomas/{diplomaId}', [\App\Http\Controllers\PimpinanPortalController::class, 'destroyDiploma'])->name('diplomas.destroy');
+    Route::post('/notifications/mark-all-read', [\App\Http\Controllers\PimpinanPortalController::class, 'markNotificationsRead'])->name('notifications.mark-all-read');
 });
 
 Route::middleware(['auth', 'role:hrd'])->group(function () {
@@ -164,7 +168,7 @@ Route::middleware(['auth', 'role:hrd'])->group(function () {
 
     // Announcements CRUD
     Route::post('announcements/sync', [\App\Http\Controllers\AnnouncementController::class, 'triggerSync'])->name('announcements.sync');
-    Route::resource('announcements', \App\Http\Controllers\AnnouncementController::class);
+    Route::resource('announcements', \App\Http\Controllers\AnnouncementController::class)->except(['index', 'show']);
 
     // Synced Performance Reports Web Views
     Route::get('performance-reports', [\App\Http\Controllers\PerformanceReportController::class, 'index'])->name('performance-reports.index');
@@ -172,6 +176,10 @@ Route::middleware(['auth', 'role:hrd'])->group(function () {
 
     // Layanan SDM (Mockup / Tahap Pengembangan)
     Route::get('layanan-sdm', [\App\Http\Controllers\LayananSdmController::class, 'index'])->name('layanan-sdm.index');
+});
+
+Route::middleware(['auth', 'role:hrd,pimpinan,kepala_sekolah,waka,manajemen'])->group(function () {
+    Route::resource('announcements', \App\Http\Controllers\AnnouncementController::class)->only(['index', 'show']);
 });
 
 // Unit API access - PROTECTED with School Unit Token

@@ -3,7 +3,7 @@
     $isLinkedEmp = !empty($user->central_employee_id);
 @endphp
 
-<x-mobile-layout :title="'Profil Akun'" :subtitle="$user->email" :backUrl="route('mobile.menu')">
+<x-mobile-layout :title="'Profil Saya'" :subtitle="$user->email">
     <div class="p-4 pb-6 space-y-4">
         @if (session('status') === 'profile-updated' || session('success'))
             <div class="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-[#009846]/30 text-[#007a38] dark:text-emerald-300 text-xs font-bold flex items-center gap-2">
@@ -236,6 +236,26 @@
                 <span class="text-slate-400 font-bold">Bergabung</span>
                 <span class="font-mono text-slate-700 dark:text-zinc-200">{{ $user->created_at ? $user->created_at->translatedFormat('d M Y') : '-' }}</span>
             </div>
+        </section>
+
+        <!-- PREFERENSI APLIKASI & KELUAR -->
+        <section class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-3xl overflow-hidden shadow-2xs divide-y divide-slate-100 dark:divide-zinc-800">
+            <button type="button" data-pwa-install-trigger onclick="window.saansShowInstallSheet?.()"
+                    class="hidden w-full flex items-center justify-between px-4 py-3.5 text-xs font-bold text-[#009846] dark:text-emerald-400 active:bg-slate-50 dark:active:bg-zinc-800">
+                <span class="flex items-center gap-3"><i data-lucide="smartphone" class="w-4 h-4"></i> Pasang Aplikasi di HP</span>
+                <i data-lucide="chevron-right" class="w-4 h-4 opacity-70"></i>
+            </button>
+            <a href="{{ route('ui-mode.switch', 'desktop') }}"
+               class="flex items-center justify-between px-4 py-3.5 text-xs font-bold text-slate-700 dark:text-slate-200 active:bg-slate-50 dark:active:bg-zinc-800">
+                <span class="flex items-center gap-3"><i data-lucide="monitor" class="w-4 h-4 text-slate-500"></i> Beralih ke Mode Desktop</span>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+            </a>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button type="submit" class="w-full flex items-center justify-between px-4 py-3.5 text-xs font-extrabold text-rose-600 active:bg-rose-50/40">
+                    <span class="flex items-center gap-3"><i data-lucide="log-out" class="w-4 h-4"></i> Keluar Aplikasi</span>
+                </button>
+            </form>
         </section>
     </div>
     @if (session('status') === 'profile-updated')
