@@ -430,8 +430,9 @@ class EmployeeDocumentController extends Controller
 
     protected function excludeMutatedOut(array $employees): array
     {
-        $mutatedOutKeys = EmployeeMutation::all()
-            ->map(fn ($m) => $m->from_unit_id . '-' . $m->from_employee_id)
+        $mutatedOutKeys = EmployeeMutation::query()
+            ->get(['from_school_unit_id', 'from_employee_id'])
+            ->map(fn ($m) => $m->from_school_unit_id . '-' . $m->from_employee_id)
             ->flip();
 
         return array_values(array_filter($employees, function ($emp) use ($mutatedOutKeys) {
@@ -439,7 +440,17 @@ class EmployeeDocumentController extends Controller
                 return true;
             }
             $key = ($emp['unit_id'] ?? '') . '-' . ($emp['id'] ?? '');
-            return ! $mutatedOutKeys->has($key);
+            if ($mutatedOutKeys->has($key)) {
+                return false;
+            }
+
+            $status = strtolower(trim((string) ($emp['status'] ?? 'active')));
+            if (in_array($status, ['inactive', 'nonaktif', '0', 'false'], true)
+                && str_starts_with(trim((string) ($emp['notes'] ?? '')), '[Mutasi] Dipindahkan')) {
+                return false;
+            }
+
+            return true;
         }));
     }
 }
