@@ -1043,7 +1043,7 @@
                                             </div>
                                             <div>
                                                 <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase mb-1">Pilih Pegawai Unit <span class="text-rose-500">*</span></label>
-                                                <select name="linked_employee_id" id="modal_linked_employee_id" class="w-full h-9 px-3 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
+                                                <select name="linked_employee_id" id="modal_linked_employee_id" data-searchable="true" data-search-placeholder="Ketik nama pegawai unit..." class="w-full h-9 px-3 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
                                                     <option value="">-- Pilih Unit Asal Dahulu --</option>
                                                 </select>
                                             </div>

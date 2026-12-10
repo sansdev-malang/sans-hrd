@@ -518,7 +518,7 @@ class AttendanceHistoryController extends Controller
                             if ($now->lessThan($shiftStartDateTime)) {
                                 $record['status'] = 'Pending';
                             } else {
-                                $record['status'] = 'Alfa';
+                                $record['status'] = 'Alpa';
                             }
                         }
                     } elseif ($isOffShift) {
@@ -612,7 +612,7 @@ class AttendanceHistoryController extends Controller
                 }
 
                 // Override if leave is approved/pending on working days
-                if ($isOnLeave && ($record['status'] === 'Alfa' || $record['status'] === 'Pending')) {
+                if ($isOnLeave && (in_array($record['status'], ['Alpa', 'Alfa', 'Pending'], true))) {
                     if ($statusCode === 'S') {
                         $record['status'] = 'Sakit';
                     } elseif ($statusCode === 'C') {
@@ -655,6 +655,9 @@ class AttendanceHistoryController extends Controller
             $historyList = array_filter($historyList, function ($item) use ($selectedStatus) {
                 if (strtolower($selectedStatus) === 'tepat waktu' || strtolower($selectedStatus) === 'hadir') {
                     return in_array(strtolower($item['status']), ['tepat waktu', 'hadir']);
+                }
+                if (in_array(strtolower($selectedStatus), ['alpa', 'alfa'], true)) {
+                    return in_array(strtolower($item['status']), ['alpa', 'alfa'], true);
                 }
                 return strtolower($item['status']) === strtolower($selectedStatus);
             });
@@ -1142,7 +1145,7 @@ class AttendanceHistoryController extends Controller
                             if ($now->lessThan($shiftStartDateTime)) {
                                 $record['status'] = 'Pending';
                             } else {
-                                $record['status'] = 'Alfa';
+                                $record['status'] = 'Alpa';
                             }
                         }
                     } elseif ($isOffShift) {
@@ -1236,7 +1239,7 @@ class AttendanceHistoryController extends Controller
                 }
 
                 // Override if leave is approved/pending on working days
-                if ($isOnLeave && ($record['status'] === 'Alfa' || $record['status'] === 'Pending')) {
+                if ($isOnLeave && (in_array($record['status'], ['Alpa', 'Alfa', 'Pending'], true))) {
                     if ($statusCode === 'S') {
                         $record['status'] = 'Sakit';
                     } elseif ($statusCode === 'C') {
@@ -1279,6 +1282,9 @@ class AttendanceHistoryController extends Controller
             $historyList = array_filter($historyList, function ($item) use ($selectedStatus) {
                 if (strtolower($selectedStatus) === 'tepat waktu' || strtolower($selectedStatus) === 'hadir') {
                     return in_array(strtolower($item['status']), ['tepat waktu', 'hadir']);
+                }
+                if (in_array(strtolower($selectedStatus), ['alpa', 'alfa'], true)) {
+                    return in_array(strtolower($item['status']), ['alpa', 'alfa'], true);
                 }
                 return strtolower($item['status']) === strtolower($selectedStatus);
             });
@@ -1368,7 +1374,7 @@ class AttendanceHistoryController extends Controller
                 'Tepat waktu', 'Hadir' => ['bg' => 'ECFDF5', 'color' => '047857'],
                 'Terlambat' => $isApprovedLate ? ['bg' => 'F0F9FF', 'color' => '0284C7'] : ['bg' => 'FFFBEB', 'color' => 'B45309'],
                 'Mengkhawatirkan' => ['bg' => 'FFF1F2', 'color' => 'BE123C'],
-                'Alfa' => ['bg' => 'FFF1F2', 'color' => 'BE123C'],
+                'Alpa', 'Alfa' => ['bg' => 'FFF1F2', 'color' => 'BE123C'],
                 'Sakit' => ['bg' => 'FEF2F2', 'color' => 'B91C1C'],
                 'Izin' => ['bg' => 'FFF7ED', 'color' => 'C2410C'],
                 'Cuti' => ['bg' => 'EFF6FF', 'color' => '1D4ED8'],

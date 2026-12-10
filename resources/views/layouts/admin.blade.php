@@ -894,5 +894,6 @@
                 });
             }
         </script>
+        @include('partials.searchable-select')
     </body>
 </html>

@@ -498,7 +498,8 @@ class AttendanceLogController extends Controller
                                 'shift_end' => $shiftEndTime,
                             ];
                         } else {
-                            // Determine if it is actually Alfa or if the shift hasn't started yet
+                            // Determine if it is actually Alpa or if the shift hasn't started yet
+            $shiftStartDateTime = \Carbon\Carbon::parse($dateStr . ' ' . $shiftStartTime, 'Asia/Jakarta');
                             $now = \Carbon\Carbon::now('Asia/Jakarta');
                             $shiftStartDateTime = \Carbon\Carbon::parse($dateStr . ' ' . $shiftStartTime, 'Asia/Jakarta');
                             
@@ -511,7 +512,7 @@ class AttendanceLogController extends Controller
                                 ];
                             } else {
                                 $dailyDetails[$dateStr] = [
-                                    'status' => 'Alfa',
+                                    'status' => 'Alpa',
                                     'shift_name' => $shiftName ?? ($isShiftWorker ? 'Shift' : 'Reguler'),
                                     'shift_start' => $shiftStartTime,
                                     'shift_end' => $shiftEndTime,
@@ -875,7 +876,7 @@ class AttendanceLogController extends Controller
                         $outRun->getFont()->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('FF64748B'));
 
                         $cellValue = $richText;
-                    } elseif ($detail['status'] === 'Alfa') {
+                    } elseif (in_array($detail['status'] ?? '', ['Alpa', 'Alfa', 'Alpha'], true)) {
                         $cellValue = 'A';
                         if (!empty($detail['pending_leave'])) {
                             $cellValue = "A\n" . $detail['pending_leave']['leave_code'];

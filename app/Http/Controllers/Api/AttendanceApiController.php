@@ -58,6 +58,10 @@ class AttendanceApiController extends Controller
                 return str_contains($eUnit, strtolower($unitId)) || (string)($e['unit_id'] ?? '') === (string)$unitId;
             });
         }
+        $employeeIdFilter = $request->query('employee_id');
+        if ($employeeIdFilter !== null && $employeeIdFilter !== '') {
+            $rawEmployees = $rawEmployees->filter(fn ($e) => (string) ($e['id'] ?? '') === (string) $employeeIdFilter);
+        }
         $employeesCollection = \App\Support\AttendanceEmployeeHelper::filterAndAnnotateForPeriod(
             $rawEmployees->values(),
             $startDate->format('Y-m-d')
@@ -170,6 +174,9 @@ class AttendanceApiController extends Controller
 
         $reports = [];
         $lastDay = clone $endDate;
+        $nowWibTimestamp = Carbon::now('Asia/Jakarta')->getTimestamp();
+
+        $shiftDetailsIndex = $this->indexShiftDetailsByDay($assignedShifts);
 
         foreach ($employeesCollection as $emp) {
             $uid = $emp['effective_uid'] ?? $emp['zkteco_uid'] ?? null;
@@ -183,13 +190,13 @@ class AttendanceApiController extends Controller
             $shiftKey = $unit . '_' . $empId;
             if (isset($assignedShifts[$shiftKey])) {
                 foreach ($assignedShifts[$shiftKey] as $assignment) {
-                    if ($assignment->workingShift->is_shift) {
+                    if ($assignment->workingShift?->is_shift) {
                         $isShiftWorker = true;
                         break;
                     }
                 }
             }
-            $userLogs = $attendanceLogs[(string)$uid] ?? [];
+            $userLogs = $this->normalizeSortedTimestamps($attendanceLogs[(string)$uid] ?? []);
 
             $dailyDetails = [];
             $currentDate = $startDate->copy();
@@ -288,7 +295,7 @@ class AttendanceApiController extends Controller
                         if ($dateStr >= $assignStartDate && (!$assignEndDate || $dateStr <= $assignEndDate)) {
                             $activeAssignmentOnDate = $assignment;
                             $shiftName = $assignment->workingShift->name ?? 'Reguler';
-                            $detail = $assignment->workingShift->details->where('day_of_week', $dayOfWeek)->first();
+                            $detail = $shiftDetailsIndex[$assignment->workingShift->id][$dayOfWeek] ?? null;
                             if ($detail) {
                                 if ($detail->is_off) {
                                     $isOffShift = true;
@@ -318,56 +325,16 @@ class AttendanceApiController extends Controller
 
                 if ($hasShiftToday) {
                     $isNightShift = $shiftStartTime > $shiftEndTime;
-                    $expectedIn = \Carbon\Carbon::parse($dateStr . ' ' . $shiftStartTime);
-                    $expectedOut = \Carbon\Carbon::parse($dateStr . ' ' . $shiftEndTime);
-                    if ($isNightShift) {
-                        $expectedOut->addDay();
-                    }
+                    $expectedInTs = strtotime($dateStr . ' ' . $shiftStartTime);
+                    $expectedOutTs = strtotime($dateStr . ' ' . $shiftEndTime) + ($isNightShift ? 86400 : 0);
 
-                    $inStart = $expectedIn->copy()->subHours(6);
-                    $inEnd = $expectedIn->copy()->addHours(6);
-                    $outStart = $expectedOut->copy()->subHours(6);
-                    $outEnd = $expectedOut->copy()->addHours(6);
-
-                    $checkInLog = null;
-                    $checkOutLog = null;
-
-                    foreach ($userLogs as $tsStr) {
-                        $ts = \Carbon\Carbon::parse($tsStr);
-                        if ($ts->between($inStart, $inEnd)) {
-                            if (!$checkInLog || $ts < \Carbon\Carbon::parse($checkInLog)) {
-                                $checkInLog = $tsStr;
-                            }
-                        }
-                        if ($ts->between($outStart, $outEnd)) {
-                            if (!$checkOutLog || $ts > \Carbon\Carbon::parse($checkOutLog)) {
-                                $checkOutLog = $tsStr;
-                            }
-                        }
-                    }
+                    [$checkInLog, $checkOutLog] = $this->resolveShiftWindowLogs(
+                        $userLogs,
+                        $expectedInTs,
+                        $expectedOutTs
+                    );
 
                     if ($checkInLog || $checkOutLog) {
-                        if ($checkInLog && $checkOutLog && $checkInLog === $checkOutLog) {
-                            $diffIn = abs(\Carbon\Carbon::parse($checkInLog)->diffInMinutes($expectedIn));
-                            $diffOut = abs(\Carbon\Carbon::parse($checkOutLog)->diffInMinutes($expectedOut));
-                            if ($diffIn < $diffOut) {
-                                $checkOutLog = null;
-                            } else {
-                                $checkInLog = null;
-                            }
-                        }
-
-                        if ($checkInLog && $checkOutLog && $checkInLog !== $checkOutLog) {
-                            if (\Carbon\Carbon::parse($checkInLog)->diffInHours(\Carbon\Carbon::parse($checkOutLog)) < 2) {
-                                $diffIn = abs(\Carbon\Carbon::parse($checkInLog)->diffInMinutes($expectedIn));
-                                $diffOut = abs(\Carbon\Carbon::parse($checkOutLog)->diffInMinutes($expectedOut));
-                                if ($diffIn < $diffOut) {
-                                    $checkOutLog = null;
-                                } else {
-                                    $checkInLog = null;
-                                }
-                            }
-                        }
 
                         $timing = \App\Support\AttendanceEmployeeHelper::evaluateDailyTimings(
                             $dateStr,
@@ -427,11 +394,10 @@ class AttendanceApiController extends Controller
                                 'shift_end' => $shiftEndTime,
                             ];
                         } else {
-                            // Determine if it is actually Alfa or if the shift hasn't started yet
-                            $now = \Carbon\Carbon::now('Asia/Jakarta');
-                            $shiftStartDateTime = \Carbon\Carbon::parse($dateStr . ' ' . $shiftStartTime, 'Asia/Jakarta');
-                            
-                            if ($now->lessThan($shiftStartDateTime)) {
+                            // Determine if it is actually Alpa or if the shift hasn't started yet
+                            $shiftStartTs = strtotime($dateStr . ' ' . $shiftStartTime);
+
+                            if ($nowWibTimestamp < $shiftStartTs) {
                                 $dailyDetails[$dateStr] = [
                                     'status' => 'Pending',
                                     'shift_name' => $shiftName ?? ($isShiftWorker ? 'Shift' : 'Reguler'),
@@ -440,7 +406,7 @@ class AttendanceApiController extends Controller
                                 ];
                             } else {
                                 $dailyDetails[$dateStr] = [
-                                    'status' => 'Alfa',
+                                    'status' => 'Alpa',
                                     'shift_name' => $shiftName ?? ($isShiftWorker ? 'Shift' : 'Reguler'),
                                     'shift_start' => $shiftStartTime,
                                     'shift_end' => $shiftEndTime,
@@ -642,6 +608,10 @@ class AttendanceApiController extends Controller
                 return str_contains($empUnit, strtolower($unitId)) || (string)($emp['unit_id'] ?? '') === (string)$unitId;
             });
         }
+        $employeeIdFilter = $request->query('employee_id');
+        if ($employeeIdFilter !== null && $employeeIdFilter !== '') {
+            $employeesCollection = $employeesCollection->filter(fn ($e) => (string) ($e['id'] ?? '') === (string) $employeeIdFilter);
+        }
         $employeesCollection = \App\Support\AttendanceEmployeeHelper::prepareCollection($employeesCollection, $unitId);
         $employeesCollection = \App\Support\AttendanceEmployeeHelper::filterAndAnnotateForPeriod(
             $employeesCollection,
@@ -745,6 +715,7 @@ class AttendanceApiController extends Controller
 
         // 5. Calculate Attendance Report
         $reports = [];
+        $shiftDetailsIndex = $this->indexShiftDetailsByDay($assignedShifts);
 
         foreach ($employeesCollection as $emp) {
             $uid = $emp['effective_uid'] ?? $emp['zkteco_uid'] ?? null;
@@ -753,7 +724,7 @@ class AttendanceApiController extends Controller
 
             if (!$uid || !$empId) continue;
 
-            $userLogs = $attendanceLogs[(string)$uid] ?? [];
+            $userLogs = $this->normalizeSortedTimestamps($attendanceLogs[(string)$uid] ?? []);
 
             $isShiftWorker = false;
             $shiftKey = $unit . '_' . $empId;
@@ -847,7 +818,7 @@ class AttendanceApiController extends Controller
                         $assignStartDate = substr($assignment->start_date, 0, 10);
                         $assignEndDate = $assignment->end_date ? substr($assignment->end_date, 0, 10) : null;
                         if ($dateStr >= $assignStartDate && (!$assignEndDate || $dateStr <= $assignEndDate)) {
-                            $detail = $assignment->workingShift->details->where('day_of_week', $dayOfWeek)->first();
+                            $detail = $shiftDetailsIndex[$assignment->workingShift->id][$dayOfWeek] ?? null;
                             if ($detail) {
                                 $shiftName = $assignment->workingShift->name;
                                 $shiftCode = $assignment->workingShift->short_code ?: strtoupper(last(explode('_', $assignment->workingShift->code)));
@@ -888,56 +859,14 @@ class AttendanceApiController extends Controller
 
                     // Shift windows (handling cross-day night shifts)
                     $isNightShift = $shiftStartTime > $shiftEndTime;
-                    $expectedIn = Carbon::parse($dateStr . ' ' . $shiftStartTime);
-                    $expectedOut = Carbon::parse($dateStr . ' ' . $shiftEndTime);
-                    if ($isNightShift) {
-                        $expectedOut->addDay();
-                    }
+                    $expectedInTs = strtotime($dateStr . ' ' . $shiftStartTime);
+                    $expectedOutTs = strtotime($dateStr . ' ' . $shiftEndTime) + ($isNightShift ? 86400 : 0);
 
-                    $inStart = $expectedIn->copy()->subHours(6);
-                    $inEnd = $expectedIn->copy()->addHours(6);
-                    $outStart = $expectedOut->copy()->subHours(6);
-                    $outEnd = $expectedOut->copy()->addHours(6);
-
-                    $checkInLog = null;
-                    $checkOutLog = null;
-
-                    foreach ($userLogs as $tsStr) {
-                        $ts = Carbon::parse($tsStr);
-                        if ($ts->between($inStart, $inEnd)) {
-                            if (!$checkInLog || $ts < Carbon::parse($checkInLog)) {
-                                $checkInLog = $tsStr;
-                            }
-                        }
-                        if ($ts->between($outStart, $outEnd)) {
-                            if (!$checkOutLog || $ts > Carbon::parse($checkOutLog)) {
-                                $checkOutLog = $tsStr;
-                            }
-                        }
-                    }
-
-                    // Disambiguation
-                    if ($checkInLog && $checkOutLog && $checkInLog === $checkOutLog) {
-                        $diffIn = abs(Carbon::parse($checkInLog)->diffInMinutes($expectedIn));
-                        $diffOut = abs(Carbon::parse($checkOutLog)->diffInMinutes($expectedOut));
-                        if ($diffIn < $diffOut) {
-                            $checkOutLog = null;
-                        } else {
-                            $checkInLog = null;
-                        }
-                    }
-
-                    if ($checkInLog && $checkOutLog && $checkInLog !== $checkOutLog) {
-                        if (Carbon::parse($checkInLog)->diffInHours(Carbon::parse($checkOutLog)) < 2) {
-                            $diffIn = abs(Carbon::parse($checkInLog)->diffInMinutes($expectedIn));
-                            $diffOut = abs(Carbon::parse($checkOutLog)->diffInMinutes($expectedOut));
-                            if ($diffIn < $diffOut) {
-                                $checkOutLog = null;
-                            } else {
-                                $checkInLog = null;
-                            }
-                        }
-                    }
+                    [$checkInLog, $checkOutLog] = $this->resolveShiftWindowLogs(
+                        $userLogs,
+                        $expectedInTs,
+                        $expectedOutTs
+                    );
 
                     $currentSchema = null;
                     if ($isPicketToday && $picketBonusSchema) {
@@ -2201,5 +2130,101 @@ class AttendanceApiController extends Controller
             'shift_id' => $shift ? $shift->id : null,
             'shift_name' => $shift ? $shift->name : 'Unknown',
         ];
+    }
+
+    /**
+     * Index working shift details by [working_shift_id][day_of_week] to avoid repeated collection queries.
+     */
+    private function indexShiftDetailsByDay(iterable $assignedShifts): array
+    {
+        $index = [];
+        foreach ($assignedShifts as $shiftGroup) {
+            foreach ($shiftGroup as $assignment) {
+                $ws = $assignment->workingShift;
+                if ($ws && !isset($index[$ws->id])) {
+                    $byDay = [];
+                    foreach ($ws->details as $d) {
+                        $byDay[$d->day_of_week] = $d;
+                    }
+                    $index[$ws->id] = $byDay;
+                }
+            }
+        }
+        return $index;
+    }
+
+    /**
+     * Normalize timestamp strings to a sorted 'Y-m-d H:i:s' list once per employee.
+     */
+    private function normalizeSortedTimestamps(array $timestamps): array
+    {
+        if (empty($timestamps)) {
+            return [];
+        }
+        $normalized = [];
+        foreach ($timestamps as $ts) {
+            $s = trim((string) $ts);
+            if ($s !== '') {
+                $normalized[] = strlen($s) >= 19 ? substr($s, 0, 19) : date('Y-m-d H:i:s', strtotime($s));
+            }
+        }
+        sort($normalized);
+        return $normalized;
+    }
+
+    /**
+     * Find earliest check-in and latest check-out within +/-6h of expected shift times.
+     */
+    private function resolveShiftWindowLogs(array $sortedLogs, int $expectedInTs, int $expectedOutTs): array
+    {
+        if (empty($sortedLogs)) {
+            return [null, null];
+        }
+
+        $inStartStr = date('Y-m-d H:i:s', $expectedInTs - 21600);
+        $inEndStr = date('Y-m-d H:i:s', $expectedInTs + 21600);
+        $outStartStr = date('Y-m-d H:i:s', $expectedOutTs - 21600);
+        $outEndStr = date('Y-m-d H:i:s', $expectedOutTs + 21600);
+
+        $minBound = $inStartStr < $outStartStr ? $inStartStr : $outStartStr;
+        $maxBound = $inEndStr > $outEndStr ? $inEndStr : $outEndStr;
+
+        $checkInLog = null;
+        $checkOutLog = null;
+
+        foreach ($sortedLogs as $tsStr) {
+            if ($tsStr < $minBound) {
+                continue;
+            }
+            if ($tsStr > $maxBound) {
+                break;
+            }
+            if ($tsStr >= $inStartStr && $tsStr <= $inEndStr) {
+                if ($checkInLog === null || $tsStr < $checkInLog) {
+                    $checkInLog = $tsStr;
+                }
+            }
+            if ($tsStr >= $outStartStr && $tsStr <= $outEndStr) {
+                if ($checkOutLog === null || $tsStr > $checkOutLog) {
+                    $checkOutLog = $tsStr;
+                }
+            }
+        }
+
+        if ($checkInLog !== null && $checkOutLog !== null) {
+            $inTs = strtotime($checkInLog);
+            $outTs = strtotime($checkOutLog);
+            if ($checkInLog === $checkOutLog || abs($outTs - $inTs) < 7200) {
+                $diffIn = intdiv(abs($inTs - $expectedInTs), 60);
+                $diffOut = intdiv(abs($outTs - $expectedOutTs), 60);
+                if ($diffIn < $diffOut) {
+                    $checkOutLog = null;
+                } else {
+                    $checkInLog = null;
+                }
+            }
+        }
+
+        return [$checkInLog, $checkOutLog];
     }
 }

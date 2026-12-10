@@ -158,7 +158,7 @@
                 @endif
 
                 <div class="min-w-0 leading-tight">
-                    <h1 id="mobile-header-title" data-orig-title="{{ $title }}" class="text-[15px] font-extrabold tracking-tight text-slate-900 dark:text-white truncate">{{ $title }}</h1>
+                    <h1 id="mobile-header-title" data-orig-title="{{ $title }}" class="text-[15.5px] font-extrabold tracking-tight bg-gradient-to-r from-[#007a38] via-[#009846] to-teal-600 dark:from-emerald-300 dark:via-emerald-400 dark:to-teal-300 bg-clip-text text-transparent truncate">{{ $title }}</h1>
                     <p id="mobile-header-subtitle" data-orig-subtitle="{{ $subtitle ?? (auth()->user()->isLeadership() ? 'Portal Pimpinan SAANS' : (setting('app_name', 'SAANS') . ' • Pusat SDM')) }}" class="text-[11px] font-medium text-slate-500 dark:text-zinc-400 truncate">
                         {{ $subtitle ?? (auth()->user()->isLeadership() ? 'Portal Pimpinan SAANS' : (setting('app_name', 'SAANS') . ' • Pusat SDM')) }}
                     </p>
@@ -636,6 +636,7 @@
         @if(session('error'))
             <script>document.addEventListener('DOMContentLoaded', () => showMobileToast('Perhatian', @json(session('error')), 'error'));</script>
         @endif
+        @include('partials.searchable-select')
         @include('partials.mobile-pwa-install', ['pwaFallbackName' => 'SANS HRD'])
     </body>
 </html>

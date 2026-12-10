@@ -136,7 +136,7 @@
                                 } elseif ($status === 'Reward Libur') {
                                     $cellClass = 'cell-reward';
                                     $content = 'OFF';
-                                } elseif ($status === 'Alfa') {
+                                } elseif (in_array($status, ['Alpa', 'Alfa', 'Alpha'], true)) {
                                     $cellClass = 'cell-alfa';
                                     $content = 'A';
                                     if (!empty($detail['pending_leave'])) {

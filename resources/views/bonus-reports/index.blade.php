@@ -1111,7 +1111,7 @@
                         lines.push('⏱️ Terlambat: 0 menit (Tepat Waktu)');
                     }
                 } else {
-                    lines.push('⏱️ Status  : Tidak Hadir / Alfa');
+                    lines.push('⏱️ Status  : Tidak Hadir / Alpa');
                 }
 
                 // 5. Uang Kehadiran

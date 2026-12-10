@@ -573,43 +573,43 @@ class AttendanceEmployeeHelper
         $earlyCheckoutMinutes = 0;
 
         if ($inTime && ! $isForgiven && $startTime) {
-            $expectedIn = Carbon::parse($dateStr . ' ' . $startTime . ':00', 'Asia/Jakarta')->second(0);
-            $actualIn = Carbon::parse($dateStr . ' ' . $inTime . ':00', 'Asia/Jakarta')->second(0);
+            $expectedInTs = strtotime($dateStr . ' ' . $startTime . ':00');
+            $actualInTs = strtotime($dateStr . ' ' . $inTime . ':00');
 
-            if ($endTime && $startTime > $endTime && $actualIn->lt($expectedIn->copy()->subHours(12))) {
-                $actualIn->addDay();
+            if ($endTime && $startTime > $endTime && $actualInTs < ($expectedInTs - 43200)) {
+                $actualInTs += 86400;
             }
 
-            if ($actualIn->gt($expectedIn)) {
+            if ($actualInTs > $expectedInTs) {
                 $isLate = true;
-                $lateMinutes = (int) $expectedIn->diffInMinutes($actualIn);
+                $lateMinutes = intdiv($actualInTs - $expectedInTs, 60);
 
-                $redLateThreshold = ($isPicket
-                    ? $expectedIn->copy()->addMinutes(25)
-                    : Carbon::parse($dateStr . ' 07:25:00', 'Asia/Jakarta'))->second(0);
+                $redLateThresholdTs = $isPicket
+                    ? ($expectedInTs + 1500)
+                    : strtotime($dateStr . ' 07:25:00');
 
-                if (! $isShiftExempt && $actualIn->gt($redLateThreshold)) {
+                if (! $isShiftExempt && $actualInTs > $redLateThresholdTs) {
                     $isRedLate = true;
                 }
             } else {
-                $earlyMinutes = (int) $actualIn->diffInMinutes($expectedIn);
+                $earlyMinutes = intdiv($expectedInTs - $actualInTs, 60);
             }
         }
 
         if ($outTime && ! $isForgiven && $endTime) {
-            $expectedOut = Carbon::parse($dateStr . ' ' . $endTime . ':00', 'Asia/Jakarta')->second(0);
-            $actualOut = Carbon::parse($dateStr . ' ' . $outTime . ':00', 'Asia/Jakarta')->second(0);
+            $expectedOutTs = strtotime($dateStr . ' ' . $endTime . ':00');
+            $actualOutTs = strtotime($dateStr . ' ' . $outTime . ':00');
 
             if ($startTime && $startTime > $endTime) {
-                $expectedOut->addDay();
+                $expectedOutTs += 86400;
                 if ($outTime < $startTime) {
-                    $actualOut->addDay();
+                    $actualOutTs += 86400;
                 }
             }
 
-            if ($actualOut->lt($expectedOut)) {
+            if ($actualOutTs < $expectedOutTs) {
                 $isEarlyCheckout = true;
-                $earlyCheckoutMinutes = (int) $actualOut->diffInMinutes($expectedOut);
+                $earlyCheckoutMinutes = intdiv($expectedOutTs - $actualOutTs, 60);
             }
         }
 
@@ -651,8 +651,41 @@ class AttendanceEmployeeHelper
             return ['bonus_nominal' => 0, 'tier_level' => null];
         }
 
+        static $tierCache = [];
+        $schemaId = $schema->id;
+        if (! isset($tierCache[$schemaId])) {
+            $desc = [];
+            foreach ($schema->tiers as $t) {
+                $desc[] = $t;
+            }
+            usort($desc, fn ($a, $b) => (float) $b->nominal <=> (float) $a->nominal);
+
+            $lowestPositive = null;
+            $lowestAny = null;
+            $baseEarlyZero = null;
+            foreach ($desc as $t) {
+                $nom = (float) $t->nominal;
+                if ($lowestAny === null || $nom < (float) $lowestAny->nominal || ($nom === (float) $lowestAny->nominal && (int) $t->tier_level > (int) $lowestAny->tier_level)) {
+                    $lowestAny = $t;
+                }
+                if ($nom > 0 && ($lowestPositive === null || $nom < (float) $lowestPositive->nominal || ($nom === (float) $lowestPositive->nominal && (int) $t->tier_level > (int) $lowestPositive->tier_level))) {
+                    $lowestPositive = $t;
+                }
+                if ($baseEarlyZero === null && ($t->min_early_minutes ?? 0) == 0) {
+                    $baseEarlyZero = $t;
+                }
+            }
+            $tierCache[$schemaId] = [
+                'desc' => $desc,
+                'best' => $desc[0] ?? null,
+                'lowest' => $lowestPositive ?: $lowestAny,
+                'base_early' => $baseEarlyZero,
+            ];
+        }
+        $cached = $tierCache[$schemaId];
+
         if ($getsBestTierFallback) {
-            $bestTier = $schema->tiers->sortByDesc('nominal')->first();
+            $bestTier = $cached['best'];
             return [
                 'bonus_nominal' => $bestTier ? (int) $bestTier->nominal : 0,
                 'tier_level' => $bestTier?->tier_level,
@@ -664,11 +697,7 @@ class AttendanceEmployeeHelper
                 return ['bonus_nominal' => 0, 'tier_level' => null];
             }
 
-            $positiveTiers = $schema->tiers->filter(fn ($tier) => (float) $tier->nominal > 0);
-            $lowestTier = ($positiveTiers->isNotEmpty() ? $positiveTiers : $schema->tiers)
-                ->sortBy(fn ($tier) => [(float) $tier->nominal, -((int) $tier->tier_level)])
-                ->first();
-
+            $lowestTier = $cached['lowest'];
             return [
                 'bonus_nominal' => $lowestTier ? (int) $lowestTier->nominal : 0,
                 'tier_level' => $lowestTier?->tier_level,
@@ -678,7 +707,7 @@ class AttendanceEmployeeHelper
         $schemaMode = $schema->calculation_mode ?? 'early_arrival';
         if ($schemaMode === 'early_arrival') {
             if ($lateMinutes > 0) {
-                $baseTier = $schema->tiers->first(fn ($t) => ($t->min_early_minutes ?? 0) == 0);
+                $baseTier = $cached['base_early'];
                 if ($baseTier && $baseTier->nominal > 0) {
                     return [
                         'bonus_nominal' => (int) $baseTier->nominal,
@@ -688,26 +717,26 @@ class AttendanceEmployeeHelper
                 return ['bonus_nominal' => 0, 'tier_level' => null];
             }
 
-            $bestTier = $schema->tiers
-                ->filter(fn ($tier) => ($tier->min_early_minutes ?? 0) <= $earlyMinutes)
-                ->sortByDesc('nominal')
-                ->first();
-
-            return [
-                'bonus_nominal' => $bestTier ? (int) $bestTier->nominal : 0,
-                'tier_level' => $bestTier?->tier_level,
-            ];
+            foreach ($cached['desc'] as $tier) {
+                if (($tier->min_early_minutes ?? 0) <= $earlyMinutes) {
+                    return [
+                        'bonus_nominal' => (int) $tier->nominal,
+                        'tier_level' => $tier->tier_level,
+                    ];
+                }
+            }
+            return ['bonus_nominal' => 0, 'tier_level' => null];
         }
 
-        $bestTier = $schema->tiers
-            ->filter(fn ($tier) => $lateMinutes <= $tier->max_late_minutes)
-            ->sortByDesc('nominal')
-            ->first();
-
-        return [
-            'bonus_nominal' => $bestTier ? (int) $bestTier->nominal : 0,
-            'tier_level' => $bestTier?->tier_level,
-        ];
+        foreach ($cached['desc'] as $tier) {
+            if ($lateMinutes <= $tier->max_late_minutes) {
+                return [
+                    'bonus_nominal' => (int) $tier->nominal,
+                    'tier_level' => $tier->tier_level,
+                ];
+            }
+        }
+        return ['bonus_nominal' => 0, 'tier_level' => null];
     }
 
     /**

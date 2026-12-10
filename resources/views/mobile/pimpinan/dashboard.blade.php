@@ -288,13 +288,11 @@
                     </div>
                 </div>
 
+                @if(empty($attState['allow_machine_attendance']))
                 <p class="text-[11px] text-slate-400 dark:text-zinc-500 leading-relaxed">
-                    @if(!empty($attState['allow_machine_attendance']))
-                        Absensi menggunakan mesin ZKTeco (tap sidik jari / wajah di unit).
-                    @else
-                        Absensi mesin dan aplikasi saat ini dinonaktifkan oleh HRD.
-                    @endif
+                    Absensi mesin dan aplikasi saat ini dinonaktifkan oleh HRD.
                 </p>
+                @endif
                 @endif
             </section>
 

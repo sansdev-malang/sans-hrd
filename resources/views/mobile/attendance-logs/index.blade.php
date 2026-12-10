@@ -80,7 +80,7 @@
                         <div class="flex items-center gap-2 text-slate-500">
                             <span>Hadir: <strong class="text-slate-800 dark:text-white">{{ $report['total_present'] ?? 0 }}</strong></span>
                             <span>Telat: <strong class="text-amber-600">{{ $report['total_late'] ?? 0 }}</strong></span>
-                            <span>Alfa: <strong class="text-rose-600">{{ $report['total_absent'] ?? 0 }}</strong></span>
+                            <span>Alpa: <strong class="text-rose-600">{{ $report['total_absent'] ?? 0 }}</strong></span>
                         </div>
                         <span class="text-[#009846] dark:text-emerald-400">Tap kalender ›</span>
                     </div>
@@ -132,7 +132,7 @@
                             <span class="text-[10px] font-extrabold text-slate-700 dark:text-zinc-200" x-text="day.day"></span>
                             <template x-if="selectedReport?.daily_details?.[day.dateStr]">
                                 <span class="text-[9px] font-mono font-bold truncate max-w-full"
-                                      :class="selectedReport.daily_details[day.dateStr].status === 'Hadir' ? (!selectedReport.daily_details[day.dateStr].check_in || selectedReport.daily_details[day.dateStr].is_late ? 'text-amber-600' : 'text-[#009846]') : (selectedReport.daily_details[day.dateStr].status === 'Alfa' ? 'text-rose-500' : 'text-slate-400')"
+                                      :class="selectedReport.daily_details[day.dateStr].status === 'Hadir' ? (!selectedReport.daily_details[day.dateStr].check_in || selectedReport.daily_details[day.dateStr].is_late ? 'text-amber-600' : 'text-[#009846]') : (['Alpa', 'Alfa', 'Alpha'].includes(selectedReport.daily_details[day.dateStr].status) ? 'text-rose-500' : 'text-slate-400')"
                                       x-text="selectedReport.daily_details[day.dateStr].status === 'Hadir' ? (selectedReport.daily_details[day.dateStr].check_in || (selectedReport.daily_details[day.dateStr].check_out ? 'Pulang' : 'OK')) : selectedReport.daily_details[day.dateStr].status.substring(0,4)"></span>
                             </template>
                         </button>

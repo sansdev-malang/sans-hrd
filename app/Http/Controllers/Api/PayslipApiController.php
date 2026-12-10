@@ -7,6 +7,7 @@ use App\Models\EmployeeMutation;
 use App\Models\Payslip;
 use App\Models\SchoolUnit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 class PayslipApiController extends Controller
@@ -14,7 +15,7 @@ class PayslipApiController extends Controller
     public function index(Request $request)
     {
         $unitCode = $request->query('unit_id') ?? $request->query('school_unit_id'); // e.g., 'smp' or 'sd'
-        
+
         if (!$unitCode) {
             return response()->json(['error' => 'Missing unit_id or school_unit_id parameter'], 400);
         }
@@ -36,22 +37,25 @@ class PayslipApiController extends Controller
             ? $today->format('Y-m')
             : $today->copy()->subMonth()->format('Y-m');
 
+        $globalNote = (string) (\App\Models\Setting::get('payslip_global_note', '') ?? '');
+
+        if ($request->filled('year') && $request->filled('employee_id')) {
+            return $this->employeeYearlyResponse(
+                $unit,
+                (int) $request->query('employee_id'),
+                (int) $request->query('year', substr($defaultPeriod, 0, 4)),
+                $defaultPeriod,
+                $globalNote
+            );
+        }
+
         $month = $request->query('month', $defaultPeriod);
 
         $payslips = Payslip::where('school_unit_id', $unit->id)
             ->where('period', $month)
             ->get();
 
-        $formatted = $payslips->map(function ($p) {
-            return [
-                'employee_id' => $p->employee_id,
-                'period' => $p->period,
-                'file_url' => $p->file_path ? url(Storage::url($p->file_path)) : null,
-                'original_filename' => $p->original_filename,
-                'attachment_url' => $p->attachment_path ? url(Storage::url($p->attachment_path)) : null,
-                'original_attachment_name' => $p->original_attachment_name,
-            ];
-        })->keyBy('employee_id');
+        $formatted = $payslips->map(fn ($p) => $this->formatPayslip($p, $p->employee_id))->keyBy('employee_id');
 
         // Bridge historical payslips for employees who mutated into this unit from another unit
         $mutationsIntoUnit = EmployeeMutation::where('to_school_unit_id', $unit->id)
@@ -60,10 +64,7 @@ class PayslipApiController extends Controller
             ->get();
 
         if ($mutationsIntoUnit->isNotEmpty()) {
-            $allMutations = EmployeeMutation::orderByDesc('mutation_date')
-                ->orderByDesc('id')
-                ->get()
-                ->groupBy(fn ($m) => $m->to_school_unit_id . ':' . $m->to_employee_id);
+            $allMutations = $this->mutationsByTarget();
 
             $periodPayslips = Payslip::where('period', $month)
                 ->get()
@@ -75,52 +76,122 @@ class PayslipApiController extends Controller
                     continue;
                 }
 
-                // Walk backward through mutation chain in case an employee mutated multiple times
-                $currUnitId = $mut->from_school_unit_id;
-                $currEmpId = $mut->from_employee_id;
-                $visited = [$unit->id . ':' . $targetEmpId => true];
-                $foundSlip = null;
-
-                while ($currUnitId && $currEmpId) {
-                    $key = $currUnitId . ':' . $currEmpId;
-                    if (isset($visited[$key])) {
-                        break;
+                foreach ($this->resolveEmployeeChain($unit->id, $targetEmpId, $allMutations) as [$chainUnitId, $chainEmpId]) {
+                    if ($chainUnitId === $unit->id && $chainEmpId === $targetEmpId) {
+                        continue;
                     }
-                    $visited[$key] = true;
-
+                    $key = $chainUnitId . ':' . $chainEmpId;
                     if ($periodPayslips->has($key)) {
-                        $foundSlip = $periodPayslips->get($key);
+                        $formatted->put($targetEmpId, $this->formatPayslip($periodPayslips->get($key), $targetEmpId));
                         break;
                     }
-
-                    $prevMut = $allMutations->get($key)?->first();
-                    if (!$prevMut) {
-                        break;
-                    }
-                    $currUnitId = $prevMut->from_school_unit_id;
-                    $currEmpId = $prevMut->from_employee_id;
-                }
-
-                if ($foundSlip) {
-                    $formatted->put($targetEmpId, [
-                        'employee_id' => $targetEmpId,
-                        'period' => $foundSlip->period,
-                        'file_url' => $foundSlip->file_path ? url(Storage::url($foundSlip->file_path)) : null,
-                        'original_filename' => $foundSlip->original_filename,
-                        'attachment_url' => $foundSlip->attachment_path ? url(Storage::url($foundSlip->attachment_path)) : null,
-                        'original_attachment_name' => $foundSlip->original_attachment_name,
-                    ]);
                 }
             }
         }
 
-        $globalNote = \App\Models\Setting::get('payslip_global_note', '');
-        $periodNote = \App\Models\Setting::get("payslip_note_{$month}", '');
+        $periodNote = (string) (\App\Models\Setting::get("payslip_note_{$month}", '') ?? '');
 
         return response()->json([
             'data' => $formatted,
             'global_note' => $globalNote,
             'period_note' => $periodNote,
         ]);
+    }
+
+    protected function employeeYearlyResponse(SchoolUnit $unit, int $employeeId, int $year, string $defaultPeriod, string $globalNote)
+    {
+        $allMutations = $this->mutationsByTarget();
+        $pairs = $this->resolveEmployeeChain($unit->id, $employeeId, $allMutations);
+        $pairPriority = [];
+        foreach ($pairs as $idx => [$uId, $eId]) {
+            $pairPriority[$uId . ':' . $eId] = $idx;
+        }
+
+        $allEmployeeSlips = Payslip::where(function ($q) use ($pairs) {
+            foreach ($pairs as [$uId, $eId]) {
+                $q->orWhere(function ($sub) use ($uId, $eId) {
+                    $sub->where('school_unit_id', $uId)->where('employee_id', $eId);
+                });
+            }
+        })->orderByDesc('period')->get();
+
+        $defaultYear = (int) substr($defaultPeriod, 0, 4);
+        $availableYears = $allEmployeeSlips
+            ->map(fn ($p) => (int) substr((string) $p->period, 0, 4))
+            ->filter(fn ($y) => $y > 2000)
+            ->push($defaultYear)
+            ->unique()
+            ->sortDesc()
+            ->values()
+            ->all();
+
+        $yearPrefix = sprintf('%04d-', $year);
+        $yearSlips = $allEmployeeSlips
+            ->filter(fn ($p) => str_starts_with((string) $p->period, $yearPrefix))
+            ->sortBy(fn ($p) => $pairPriority[$p->school_unit_id . ':' . $p->employee_id] ?? 999)
+            ->unique('period')
+            ->sortByDesc('period')
+            ->values();
+
+        $formatted = $yearSlips->map(function ($p) use ($employeeId) {
+            $item = $this->formatPayslip($p, $employeeId);
+            $item['period_note'] = (string) (\App\Models\Setting::get("payslip_note_{$p->period}", '') ?? '');
+            return $item;
+        })->all();
+
+        return response()->json([
+            'mode' => 'employee_year',
+            'year' => $year,
+            'default_period' => $defaultPeriod,
+            'default_period_note' => (string) (\App\Models\Setting::get("payslip_note_{$defaultPeriod}", '') ?? ''),
+            'available_years' => $availableYears,
+            'global_note' => $globalNote,
+            'data' => $formatted,
+        ]);
+    }
+
+    protected function mutationsByTarget(): Collection
+    {
+        return EmployeeMutation::orderByDesc('mutation_date')
+            ->orderByDesc('id')
+            ->get()
+            ->groupBy(fn ($m) => $m->to_school_unit_id . ':' . $m->to_employee_id);
+    }
+
+    protected function resolveEmployeeChain(int $unitId, int $employeeId, Collection $mutationsByTarget): array
+    {
+        $chain = [[$unitId, $employeeId]];
+        $visited = [$unitId . ':' . $employeeId => true];
+        $currUnitId = $unitId;
+        $currEmpId = $employeeId;
+
+        while (true) {
+            $prevMut = $mutationsByTarget->get($currUnitId . ':' . $currEmpId)?->first();
+            if (!$prevMut || !$prevMut->from_school_unit_id || !$prevMut->from_employee_id) {
+                break;
+            }
+            $nextKey = $prevMut->from_school_unit_id . ':' . $prevMut->from_employee_id;
+            if (isset($visited[$nextKey])) {
+                break;
+            }
+            $visited[$nextKey] = true;
+            $chain[] = [(int) $prevMut->from_school_unit_id, (int) $prevMut->from_employee_id];
+            $currUnitId = (int) $prevMut->from_school_unit_id;
+            $currEmpId = (int) $prevMut->from_employee_id;
+        }
+
+        return $chain;
+    }
+
+    protected function formatPayslip(Payslip $p, int $targetEmployeeId): array
+    {
+        return [
+            'employee_id' => $targetEmployeeId,
+            'period' => $p->period,
+            'file_url' => $p->file_path ? url(Storage::url($p->file_path)) : null,
+            'original_filename' => $p->original_filename,
+            'attachment_url' => $p->attachment_path ? url(Storage::url($p->attachment_path)) : null,
+            'original_attachment_name' => $p->original_attachment_name,
+        ];
     }
 }

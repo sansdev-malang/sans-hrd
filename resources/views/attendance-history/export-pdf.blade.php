@@ -135,7 +135,7 @@
                                 'Tepat waktu', 'Hadir' => 'cell-hadir',
                                 'Terlambat' => $isApprovedLate ? 'cell-terlambat-izin' : 'cell-terlambat',
                                 'Mengkhawatirkan' => 'cell-mengkhawatirkan',
-                                'Alfa' => 'cell-alfa',
+                                'Alpa', 'Alfa' => 'cell-alfa',
                                 'Sakit' => 'cell-sakit',
                                 'Izin' => 'cell-izin',
                                 'Cuti' => 'cell-cuti',
@@ -147,7 +147,7 @@
                             };
                         @endphp
                         <td class="{{ $cellClass }}">
-                            {{ $row['status'] === 'Libur' ? 'OFF' : $row['status'] }}
+                            {{ $row['status'] === 'Libur' ? 'OFF' : (in_array($row['status'], ['Alfa', 'Alpha'], true) ? 'Alpa' : $row['status']) }}
                             @if(($row['status'] === 'Terlambat' || $row['status'] === 'Mengkhawatirkan') && $row['late_minutes'] > 0)
                                 <br><span style="font-size: 7px; font-weight: bold;">+{{ $row['late_minutes'] }} mnt</span>
                             @endif

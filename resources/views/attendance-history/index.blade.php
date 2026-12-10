@@ -55,7 +55,7 @@
                         <option value="Tepat waktu" {{ in_array(request('status'), ['Tepat waktu', 'Hadir']) ? 'selected' : '' }}>Tepat waktu</option>
                         <option value="Terlambat" {{ request('status') === 'Terlambat' ? 'selected' : '' }}>Terlambat</option>
                         <option value="Mengkhawatirkan" {{ request('status') === 'Mengkhawatirkan' ? 'selected' : '' }}>Mengkhawatirkan</option>
-                        <option value="Alfa" {{ request('status') === 'Alfa' ? 'selected' : '' }}>Alfa</option>
+                        <option value="Alpa" {{ in_array(request('status'), ['Alpa', 'Alfa']) ? 'selected' : '' }}>Alpa</option>
                         <option value="Sakit" {{ request('status') === 'Sakit' ? 'selected' : '' }}>Sakit</option>
                         <option value="Izin" {{ request('status') === 'Izin' ? 'selected' : '' }}>Izin</option>
                         <option value="Cuti" {{ request('status') === 'Cuti' ? 'selected' : '' }}>Cuti</option>
@@ -193,7 +193,7 @@
                                                 ? 'bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-800/40' 
                                                 : 'bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-500 border-amber-200 dark:border-amber-900/30',
                                             'Mengkhawatirkan' => 'bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-450 border-rose-250 dark:border-rose-900/40',
-                                            'Alfa' => 'bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-450 border-rose-250 dark:border-rose-900/40',
+                                            'Alpa', 'Alfa' => 'bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-450 border-rose-250 dark:border-rose-900/40',
                                             'Sakit' => 'bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-450 border-red-200 dark:border-red-900/40',
                                             'Izin' => 'bg-orange-50 dark:bg-orange-950/20 text-orange-700 dark:text-orange-450 border-orange-200 dark:border-orange-900/30',
                                             'Cuti' => 'bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-450 border-blue-200 dark:border-blue-900/40',
@@ -206,7 +206,7 @@
                                     @endphp
                                     <div class="inline-flex flex-col items-center justify-center gap-0.5">
                                         <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border {{ $statusClass }}">
-                                            {{ $row['status'] === 'Libur' ? 'OFF' : $row['status'] }}
+                                            {{ $row['status'] === 'Libur' ? 'OFF' : (in_array($row['status'], ['Alfa', 'Alpha'], true) ? 'Alpa' : $row['status']) }}
                                         </span>
                                         @if(($row['status'] === 'Terlambat' || $row['status'] === 'Mengkhawatirkan') && $row['late_minutes'] > 0)
                                             @php

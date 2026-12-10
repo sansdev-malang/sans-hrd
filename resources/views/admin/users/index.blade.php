@@ -242,7 +242,7 @@
                         <!-- Link Data Pegawai PIMPINAN (Untuk Role Pimpinan/Manajemen/Kepsek/Waka) -->
                         <div class="space-y-1.5" x-show="['pimpinan', 'kepala_sekolah', 'waka', 'manajemen'].includes(selectedRole)">
                             <label class="block font-bold text-slate-700 dark:text-slate-300">Tautkan Data Pegawai (Unit PIMPINAN)</label>
-                            <select name="central_employee_id" class="w-full text-xs h-9 px-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100">
+                            <select name="central_employee_id" data-searchable="true" data-search-placeholder="Ketik nama pegawai..." class="w-full text-xs h-9 px-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100">
                                 <option value="">-- Otomatis cocokkan via Email / Pilih Pegawai --</option>
                                 @foreach($centralEmployees as $ce)
                                     <option value="{{ $ce->id }}">{{ $ce->full_name }} {{ $ce->isLinkedUnitEmployee() ? '(Tautan ' . ($ce->linkedSchoolUnit?->name ?? 'Unit') . ')' : '(Pusat)' }}</option>
@@ -313,7 +313,7 @@
                         <!-- Link Data Pegawai PIMPINAN -->
                         <div class="space-y-1.5" x-show="['pimpinan', 'kepala_sekolah', 'waka', 'manajemen'].includes(editUser.role)">
                             <label class="block font-bold text-slate-700 dark:text-slate-300">Tautkan Data Pegawai (Unit PIMPINAN)</label>
-                            <select name="central_employee_id" x-model="editUser.central_employee_id" class="w-full text-xs h-9 px-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100">
+                            <select name="central_employee_id" x-model="editUser.central_employee_id" data-searchable="true" data-search-placeholder="Ketik nama pegawai..." class="w-full text-xs h-9 px-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100">
                                 <option value="">-- Otomatis cocokkan via Email / Pilih Pegawai --</option>
                                 @foreach($centralEmployees as $ce)
                                     <option value="{{ $ce->id }}">{{ $ce->full_name }} {{ $ce->isLinkedUnitEmployee() ? '(Tautan ' . ($ce->linkedSchoolUnit?->name ?? 'Unit') . ')' : '(Pusat)' }}</option>

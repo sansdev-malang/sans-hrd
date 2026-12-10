@@ -96,7 +96,7 @@
                             <option value="waka">Wakil Kepala Sekolah</option>
                         </select>
                         <div x-show="['pimpinan', 'kepala_sekolah', 'waka', 'manajemen'].includes(selectedRole)">
-                            <select name="central_employee_id" class="w-full h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700">
+                            <select name="central_employee_id" data-searchable="true" data-search-placeholder="Ketik nama pegawai..." class="w-full h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700">
                                 <option value="">-- Tautkan Pegawai (Opsional) --</option>
                                 @foreach($centralEmployees as $ce)
                                     <option value="{{ $ce->id }}">{{ $ce->full_name }}</option>
