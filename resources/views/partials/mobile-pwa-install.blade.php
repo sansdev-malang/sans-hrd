@@ -178,7 +178,7 @@
 (function () {
     const INSTALLED_KEY = 'saans_pwa_installed_v1';
     const SNOOZE_KEY = 'saans_pwa_snooze_until_v1';
-    const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
+    const SNOOZE_MS = 24 * 60 * 60 * 1000;
     const APP_NAME = @json($pwaAppName);
 
     @if(file_exists(public_path('sw.js')))
@@ -232,6 +232,10 @@
         try { localStorage.setItem(INSTALLED_KEY, '1'); } catch (e) {}
         hideBanner();
         syncTriggerVisibility(true);
+    }
+
+    function clearInstalledMark() {
+        try { localStorage.removeItem(INSTALLED_KEY); } catch (e) {}
     }
 
     function snoozePrompt() {
@@ -507,6 +511,9 @@
     window.addEventListener('beforeinstallprompt', function (e) {
         e.preventDefault();
         deferredPrompt = e;
+        if (!isStandalone()) {
+            clearInstalledMark();
+        }
         syncTriggerVisibility(false);
         setTimeout(function () {
             if (!isStandalone() && !isMarkedInstalled() && !isSnoozed() && deferredPrompt) {
