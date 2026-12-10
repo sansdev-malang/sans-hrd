@@ -132,8 +132,8 @@
                             <span class="text-[10px] font-extrabold text-slate-700 dark:text-zinc-200" x-text="day.day"></span>
                             <template x-if="selectedReport?.daily_details?.[day.dateStr]">
                                 <span class="text-[9px] font-mono font-bold truncate max-w-full"
-                                      :class="selectedReport.daily_details[day.dateStr].status === 'Hadir' ? (selectedReport.daily_details[day.dateStr].is_late ? 'text-amber-600' : 'text-[#009846]') : (selectedReport.daily_details[day.dateStr].status === 'Alfa' ? 'text-rose-500' : 'text-slate-400')"
-                                      x-text="selectedReport.daily_details[day.dateStr].status === 'Hadir' ? (selectedReport.daily_details[day.dateStr].check_in || 'OK') : selectedReport.daily_details[day.dateStr].status.substring(0,4)"></span>
+                                      :class="selectedReport.daily_details[day.dateStr].status === 'Hadir' ? (!selectedReport.daily_details[day.dateStr].check_in || selectedReport.daily_details[day.dateStr].is_late ? 'text-amber-600' : 'text-[#009846]') : (selectedReport.daily_details[day.dateStr].status === 'Alfa' ? 'text-rose-500' : 'text-slate-400')"
+                                      x-text="selectedReport.daily_details[day.dateStr].status === 'Hadir' ? (selectedReport.daily_details[day.dateStr].check_in || (selectedReport.daily_details[day.dateStr].check_out ? 'Pulang' : 'OK')) : selectedReport.daily_details[day.dateStr].status.substring(0,4)"></span>
                             </template>
                         </button>
                     </template>
@@ -182,7 +182,7 @@
                     this.selectedDay = {
                         dateStr: day.dateStr,
                         dateLabel: new Date(day.dateStr).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-                        status: !detail ? 'Jadwal Libur' : (isFuture && !detail.check_in ? 'Belum Terlaksana' : (detail.status || '-')),
+                        status: !detail ? 'Jadwal Libur' : (isFuture && !detail.check_in ? 'Belum Terlaksana' : (detail.status === 'Hadir' && !detail.check_in ? 'Tidak Tap Masuk' : (detail.status || '-'))),
                         check_in: detail?.check_in || '-',
                         check_out: detail?.check_out || '-',
                         bonus: detail?.bonus_nominal || 0,

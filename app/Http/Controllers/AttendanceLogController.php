@@ -627,7 +627,7 @@ class AttendanceLogController extends Controller
                 $getsBonus = $activeLeave ? ($activeLeave->gets_presence_bonus || ($originalType === 'Dinas') || ($activeLeave->status_code === 'H')) : false;
                 $isDinas = ($isOnLeave && $getsBonus && (!$hasRequiresAttendanceLeave || $isKedinasan));
 
-                $isEligibleForBonus = (!empty($checkInLog) || !empty($checkOutLog)) || $isDinas || ($isRewardHoliday && $rewardGetsBonus) || ($hasShiftToday && $isAnnualLeave && $annualLeaveGetsBonus);
+                $isEligibleForBonus = !empty($checkInLog) || $isDinas || ($isRewardHoliday && $rewardGetsBonus) || ($hasShiftToday && $isAnnualLeave && $annualLeaveGetsBonus);
 
                 if ($isEligibleForBonus && $currentSchema && $currentSchema->tiers && $currentSchema->tiers->count() > 0) {
                     if (($isRewardHoliday && $rewardGetsBonus) || $isDinas || $isKedinasan || ($hasShiftToday && $isAnnualLeave && $annualLeaveGetsBonus && empty($checkInLog) && empty($checkOutLog))) {

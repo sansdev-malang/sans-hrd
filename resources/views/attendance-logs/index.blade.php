@@ -290,6 +290,10 @@
                                                 $statusBadge = 'Libur Reward';
                                                 $statusColor = 'emerald';
                                                 $noteText = 'Bebas keterlambatan (' . ($detail['reward_name'] ?? 'Reward Libur') . ').';
+                                            } elseif (!$hasCheckIn) {
+                                                $statusBadge = 'Tidak Tap Masuk';
+                                                $statusColor = 'amber';
+                                                $noteText = 'Tidak tercatat presensi masuk (hanya tap pulang).';
                                             } elseif ($isRedLate) {
                                                 $statusBadge = 'Terlambat Berat';
                                                 $statusColor = 'rose';
@@ -1304,6 +1308,10 @@
                             statusBadge = 'Libur Reward';
                             statusColor = 'emerald';
                             noteText = 'Bebas keterlambatan (' + (detail.reward_name || 'Libur Reward') + ').';
+                        } else if (!hasCheckIn) {
+                            statusBadge = 'Tidak Tap Masuk';
+                            statusColor = 'amber';
+                            noteText = 'Tidak tercatat presensi masuk (hanya tap pulang).';
                         } else if (isRedLate) {
                             statusBadge = 'Terlambat Berat';
                             statusColor = 'rose';

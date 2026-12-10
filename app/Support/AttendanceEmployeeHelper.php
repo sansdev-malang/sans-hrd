@@ -553,6 +553,10 @@ class AttendanceEmployeeHelper
             $expectedIn = Carbon::parse($dateStr . ' ' . $startTime . ':00', 'Asia/Jakarta')->second(0);
             $actualIn = Carbon::parse($dateStr . ' ' . $inTime . ':00', 'Asia/Jakarta')->second(0);
 
+            if ($endTime && $startTime > $endTime && $actualIn->lt($expectedIn->copy()->subHours(12))) {
+                $actualIn->addDay();
+            }
+
             if ($actualIn->gt($expectedIn)) {
                 $isLate = true;
                 $lateMinutes = (int) $expectedIn->diffInMinutes($actualIn);
