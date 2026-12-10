@@ -181,26 +181,20 @@ class AttendanceEmployeeHelper
     }
 
     /**
-     * Exclude mutated-out origin employees from periods starting on/after their TMT mutation_date,
-     * exclude regular Inactive employees, and annotate transition-period records with "_mutated_out_date"
-     * so days >= TMT are left empty on the origin unit.
+     * Exclude mutated-out origin employees and Inactive employees from reports so attendance and
+     * bonus histories appear solely under their active post-mutation unit without duplicate rows.
      */
     public static function filterAndAnnotateForPeriod(Collection $employees, string $periodStartDate): Collection
     {
         $mutatedOutCutoffs = self::resolveMutationOutCutoffs();
 
-        return $employees->map(function ($emp) use ($mutatedOutCutoffs, $periodStartDate) {
+        return $employees->map(function ($emp) use ($mutatedOutCutoffs) {
             $unitId = (int) ($emp['unit_id'] ?? 0);
             $empId = (int) ($emp['id'] ?? 0);
             $key = $unitId . '_' . $empId;
 
             if ($unitId && $empId && isset($mutatedOutCutoffs[$key])) {
-                $tmtDate = $mutatedOutCutoffs[$key];
-                if ($periodStartDate >= $tmtDate) {
-                    return null;
-                }
-                $emp['_mutated_out_date'] = $tmtDate;
-                return $emp;
+                return null;
             }
 
             $status = strtolower(trim((string) ($emp['status'] ?? '')));
