@@ -120,12 +120,9 @@ class AttendanceApiController extends Controller
             ->where('start_date', '<=', $endDate->format('Y-m-d'))
             ->get();
 
-        // Pre-fetch Picket Schedules & Swaps
+        // Pre-fetch Picket Schedules & Swaps (mutation-aware)
         $startDateReq = $startDate->format('Y-m-d');
         $endDateReq = $endDate->format('Y-m-d');
-        $picketData = $this->getPicketDataIndexed($startDateReq, $endDateReq);
-        $picketSchedulesMap = $picketData['schedulesMap'];
-        $picketSwapOverrides = $picketData['swapOverrides'];
 
         $cutoffDate = (int) Setting::get('payroll_cutoff_date', 25);
         $defaultPicketEffectiveDate = Carbon::parse('2026-10-01')->subMonth()->setDay($cutoffDate + 1)->format('Y-m-d');
@@ -138,6 +135,12 @@ class AttendanceApiController extends Controller
         }
 
         $employeesCollection = \App\Support\AttendanceEmployeeHelper::prepareCollection(collect($employeesCollection), $request->query('unit'));
+        $picketData = \App\Support\AttendanceEmployeeHelper::indexPicketDataForEmployees(
+            $employeesCollection,
+            $this->service->getAllPicketAssignments($startDateReq, $endDateReq)
+        );
+        $picketSchedulesMap = $picketData['schedulesMap'];
+        $picketSwapOverrides = $picketData['swapOverrides'];
 
         // Fetch logs up to next day noon to catch night shift clock outs (machine + app)
         $attendanceLogs = \App\Support\AttendanceEmployeeHelper::mapTimestampArraysByEffectiveUid(
@@ -207,39 +210,19 @@ class AttendanceApiController extends Controller
                 $shiftName = null;
 
                 // Check Picket Duty for this employee on this date
-                $isPicketToday = false;
-                $picketAreaName = null;
-                $picketStartTime = '06:30:00';
-
-                // Picket integration takes effect starting from unit-specific effective date
-                $unitEffectiveDate = $unitPicketEffectiveDates[$unit] ?? $globalPicketEffectiveDate;
-                if ($dateStr >= $unitEffectiveDate) {
-                    $swapKey = $unit . '_' . $empId . '_' . $dateStr;
-                    if (isset($picketSwapOverrides[$swapKey])) {
-                        if ($picketSwapOverrides[$swapKey]['action'] === 'assigned') {
-                            $isPicketToday = true;
-                            $picketAreaName = $picketSwapOverrides[$swapKey]['picket_area_name'] ?? 'Tukar Piket';
-                            $picketStartTime = $picketSwapOverrides[$swapKey]['start_time'] ?? '06:30:00';
-                        }
-                    } else {
-                        $routineKey = $unit . '_' . $empId . '_' . $dayOfWeek;
-                        if (isset($picketSchedulesMap[$routineKey])) {
-                            $schedList = isset($picketSchedulesMap[$routineKey]['day_of_week']) 
-                                ? [$picketSchedulesMap[$routineKey]] 
-                                : $picketSchedulesMap[$routineKey];
-                            foreach ($schedList as $sched) {
-                                $schedStart = !empty($sched['start_date']) ? substr($sched['start_date'], 0, 10) : null;
-                                $schedEnd = !empty($sched['end_date']) ? substr($sched['end_date'], 0, 10) : null;
-                                if ((!$schedStart || $dateStr >= $schedStart) && (!$schedEnd || $dateStr <= $schedEnd)) {
-                                    $isPicketToday = true;
-                                    $picketAreaName = $sched['picket_area_name'] ?? 'Area Piket';
-                                    $picketStartTime = $sched['start_time'] ?? '06:30:00';
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                }
+                $picketResolved = \App\Support\AttendanceEmployeeHelper::resolvePicketForEmployeeDate(
+                    $unit,
+                    $empId,
+                    $dateStr,
+                    $dayOfWeek,
+                    $picketData,
+                    $unitPicketEffectiveDates,
+                    $globalPicketEffectiveDate,
+                    $emp['_mutated_out_date'] ?? null
+                );
+                $isPicketToday = $picketResolved['is_picket'];
+                $picketAreaName = $picketResolved['picket_area_name'];
+                $picketStartTime = $picketResolved['picket_start_time'];
 
                 // Check Reward Holiday & Annual Leave for this employee on this date
                 $hrMatch = \App\Models\HolidayReward::resolveForEmployeeDate($holidayRewards, $dateStr, $unit, $empId);
@@ -737,8 +720,11 @@ class AttendanceApiController extends Controller
             ->where('start_date', '<=', $endDate->format('Y-m-d'))
             ->get();
 
-        // Pre-fetch Picket Schedules & Swaps
-        $picketData = $this->getPicketDataIndexed($startDateReq, $endDateReq);
+        // Pre-fetch Picket Schedules & Swaps (mutation-aware)
+        $picketData = \App\Support\AttendanceEmployeeHelper::indexPicketDataForEmployees(
+            $employeesCollection,
+            $this->service->getAllPicketAssignments($startDateReq, $endDateReq)
+        );
         $picketSchedulesMap = $picketData['schedulesMap'];
         $picketSwapOverrides = $picketData['swapOverrides'];
         $defaultPicketEffectiveDate = Carbon::parse('2026-10-01')->subMonth()->setDay($cutoffDate + 1)->format('Y-m-d');
@@ -878,39 +864,19 @@ class AttendanceApiController extends Controller
                 }
 
                 // Check Picket Duty for this employee on this date
-                $isPicketToday = false;
-                $picketAreaName = null;
-                $picketStartTime = '06:30:00';
-
-                // Picket integration takes effect starting from unit-specific effective date
-                $unitEffectiveDate = $unitPicketEffectiveDates[$unit] ?? $globalPicketEffectiveDate;
-                if ($dateStr >= $unitEffectiveDate) {
-                    $swapKey = $unit . '_' . $empId . '_' . $dateStr;
-                    if (isset($picketSwapOverrides[$swapKey])) {
-                        if ($picketSwapOverrides[$swapKey]['action'] === 'assigned') {
-                            $isPicketToday = true;
-                            $picketAreaName = $picketSwapOverrides[$swapKey]['picket_area_name'] ?? 'Tukar Piket';
-                            $picketStartTime = $picketSwapOverrides[$swapKey]['start_time'] ?? '06:30:00';
-                        }
-                    } else {
-                        $routineKey = $unit . '_' . $empId . '_' . $dayOfWeek;
-                        if (isset($picketSchedulesMap[$routineKey])) {
-                            $schedList = isset($picketSchedulesMap[$routineKey]['day_of_week']) 
-                                ? [$picketSchedulesMap[$routineKey]] 
-                                : $picketSchedulesMap[$routineKey];
-                            foreach ($schedList as $sched) {
-                                $schedStart = !empty($sched['start_date']) ? substr($sched['start_date'], 0, 10) : null;
-                                $schedEnd = !empty($sched['end_date']) ? substr($sched['end_date'], 0, 10) : null;
-                                if ((!$schedStart || $dateStr >= $schedStart) && (!$schedEnd || $dateStr <= $schedEnd)) {
-                                    $isPicketToday = true;
-                                    $picketAreaName = $sched['picket_area_name'] ?? 'Area Piket';
-                                    $picketStartTime = $sched['start_time'] ?? '06:30:00';
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                }
+                $picketResolved = \App\Support\AttendanceEmployeeHelper::resolvePicketForEmployeeDate(
+                    $unit,
+                    $empId,
+                    $dateStr,
+                    $dayOfWeek,
+                    $picketData,
+                    $unitPicketEffectiveDates,
+                    $globalPicketEffectiveDate,
+                    $emp['_mutated_out_date'] ?? null
+                );
+                $isPicketToday = $picketResolved['is_picket'];
+                $picketAreaName = $picketResolved['picket_area_name'];
+                $picketStartTime = $picketResolved['picket_start_time'];
 
                 if ($hasShiftToday || $isRewardHoliday) {
                     $shiftStartTime = $shiftStartTime ?: '07:00:00';
@@ -1380,8 +1346,11 @@ class AttendanceApiController extends Controller
                 return $leave->school_unit_id . '_' . $leave->employee_id;
             });
 
-        // Pre-fetch Picket Schedules & Swaps
-        $picketData = $this->getPicketDataIndexed($startDateReq, $endDateReq);
+        // Pre-fetch Picket Schedules & Swaps (mutation-aware)
+        $picketData = \App\Support\AttendanceEmployeeHelper::indexPicketDataForEmployees(
+            $allEmployeesCollection,
+            $this->service->getAllPicketAssignments($startDateReq, $endDateReq)
+        );
         $defaultPicketEffectiveDate = Carbon::parse('2026-10-01')->subMonth()->setDay($cutoffDate + 1)->format('Y-m-d');
         $globalPicketEffectiveDate = Setting::get('picket_bonus_effective_date', $defaultPicketEffectiveDate);
 
@@ -1519,35 +1488,18 @@ class AttendanceApiController extends Controller
                 }
 
                 // Check Picket Duty (Overrides start time to 06:30)
-                $isPicketToday = false;
-                $picketAreaName = null;
-                $unitEffectiveDate = $unitPicketEffectiveDates[$unit] ?? $globalPicketEffectiveDate;
-                if (!empty($unit) && !empty($empId) && $dateStr >= $unitEffectiveDate) {
-                    $overrideKey = $unit . '_' . $empId . '_' . $dateStr;
-                    if (isset($picketData['swapOverrides'][$overrideKey])) {
-                        $ov = $picketData['swapOverrides'][$overrideKey];
-                        if ($ov['action'] === 'assigned') {
-                            $isPicketToday = true;
-                            $picketAreaName = $ov['picket_area_name'] ?? 'Tukar Piket';
-                        }
-                    } else {
-                        $schedKey = $unit . '_' . $empId . '_' . $dayOfWeek1to6;
-                        if (isset($picketData['schedulesMap'][$schedKey])) {
-                            $schedList = isset($picketData['schedulesMap'][$schedKey]['day_of_week']) 
-                                ? [$picketData['schedulesMap'][$schedKey]] 
-                                : $picketData['schedulesMap'][$schedKey];
-                            foreach ($schedList as $sched) {
-                                $schedStart = !empty($sched['start_date']) ? substr($sched['start_date'], 0, 10) : null;
-                                $schedEnd = !empty($sched['end_date']) ? substr($sched['end_date'], 0, 10) : null;
-                                if ((!$schedStart || $dateStr >= $schedStart) && (!$schedEnd || $dateStr <= $schedEnd)) {
-                                    $isPicketToday = true;
-                                    $picketAreaName = $sched['picket_area_name'] ?? 'Area Piket';
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                }
+                $picketResolved = \App\Support\AttendanceEmployeeHelper::resolvePicketForEmployeeDate(
+                    $unit,
+                    $empId,
+                    $dateStr,
+                    $dayOfWeek,
+                    $picketData,
+                    $unitPicketEffectiveDates,
+                    $globalPicketEffectiveDate,
+                    $emp['_mutated_out_date'] ?? null
+                );
+                $isPicketToday = $picketResolved['is_picket'];
+                $picketAreaName = $picketResolved['picket_area_name'];
 
                 if ($isPicketToday) {
                     $shiftStartTime = '06:30:00';
@@ -2248,62 +2200,6 @@ class AttendanceApiController extends Controller
             'calculated_bonus' => $calculatedBonus,
             'shift_id' => $shift ? $shift->id : null,
             'shift_name' => $shift ? $shift->name : 'Unknown',
-        ];
-    }
-
-    /**
-     * Fetch and index picket schedules and swaps across all school units.
-     */
-    private function getPicketDataIndexed(string $startDateReq, string $endDateReq): array
-    {
-        $picketData = $this->service->getAllPicketAssignments($startDateReq, $endDateReq);
-        $schedules = $picketData['schedules'] ?? [];
-        $swaps = $picketData['swaps'] ?? [];
-
-        $schedulesMap = [];
-        foreach ($schedules as $ps) {
-            $pKey = ($ps['school_unit_id'] ?? '') . '_' . ($ps['employee_id'] ?? '') . '_' . ($ps['day_of_week'] ?? '');
-            $schedulesMap[$pKey][] = $ps;
-        }
-
-        $swapOverrides = [];
-        foreach ($swaps as $sw) {
-            $swUnit = $sw['school_unit_id'] ?? '';
-            $reqId = $sw['requester_id'] ?? null;
-            $targetId = $sw['target_employee_id'] ?? null;
-            $reqDate = $sw['requested_date'] ?? null;
-            $targetDate = $sw['target_date'] ?? null;
-
-            if ($reqDate) {
-                if ($reqId) {
-                    $swapOverrides[$swUnit . '_' . $reqId . '_' . $reqDate] = ['action' => 'released'];
-                }
-                if ($targetId) {
-                    $swapOverrides[$swUnit . '_' . $targetId . '_' . $reqDate] = [
-                        'action' => 'assigned',
-                        'start_time' => '06:30:00',
-                        'picket_area_name' => 'Tukar Piket',
-                    ];
-                }
-            }
-
-            if ($targetDate) {
-                if ($targetId) {
-                    $swapOverrides[$swUnit . '_' . $targetId . '_' . $targetDate] = ['action' => 'released'];
-                }
-                if ($reqId) {
-                    $swapOverrides[$swUnit . '_' . $reqId . '_' . $targetDate] = [
-                        'action' => 'assigned',
-                        'start_time' => '06:30:00',
-                        'picket_area_name' => 'Tukar Piket',
-                    ];
-                }
-            }
-        }
-
-        return [
-            'schedulesMap' => $schedulesMap,
-            'swapOverrides' => $swapOverrides,
         ];
     }
 }

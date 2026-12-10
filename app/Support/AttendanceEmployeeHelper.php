@@ -13,6 +13,16 @@ use Illuminate\Support\Collection;
 class AttendanceEmployeeHelper
 {
     /**
+     * Normalize EmployeeMutation::mutation_date to YYYY-MM-DD in app timezone.
+     */
+    protected static function normalizeMutationDate($mutationDate): string
+    {
+        return $mutationDate instanceof Carbon
+            ? $mutationDate->copy()->timezone(config('app.timezone', 'Asia/Jakarta'))->format('Y-m-d')
+            : substr((string) $mutationDate, 0, 10);
+    }
+
+    /**
      * Resolve historical unit/employee identities from employee_mutations for mid-cutoff continuity.
      */
     public static function resolveMutationLineage(Collection $employees): array
@@ -25,6 +35,7 @@ class AttendanceEmployeeHelper
         $allEmpIds = [];
         $allUnitIds = [];
         $ancestorTargets = [];
+        $targetMinStart = [];
 
         foreach ($employees as $emp) {
             $curUnit = (int) ($emp['unit_id'] ?? 0);
@@ -37,6 +48,13 @@ class AttendanceEmployeeHelper
             $effUid = $emp['effective_uid'] ?? (! empty($emp['zkteco_uid']) ? (string) $emp['zkteco_uid'] : 'APP-' . $curUnit . '-' . $curEmp);
             $allEmpIds[] = $curEmp;
             $allUnitIds[] = $curUnit;
+
+            if ($mutationsByTarget->has($targetKey)) {
+                $latestIncoming = $mutationsByTarget->get($targetKey)->first();
+                if ($latestIncoming && $latestIncoming->mutation_date) {
+                    $targetMinStart[$targetKey] = self::normalizeMutationDate($latestIncoming->mutation_date);
+                }
+            }
 
             $walkUnit = $curUnit;
             $walkEmp = $curEmp;
@@ -57,9 +75,18 @@ class AttendanceEmployeeHelper
                 }
                 $visited[$srcKey] = true;
 
-                $prevDay = Carbon::parse($mut->mutation_date)->subDay()->toDateString();
+                $mutDate = self::normalizeMutationDate($mut->mutation_date);
+                $prevDay = Carbon::parse($mutDate, config('app.timezone', 'Asia/Jakarta'))->subDay()->toDateString();
                 $effectiveMax = $capMaxDate ? min($capMaxDate, $prevDay) : $prevDay;
                 $capMaxDate = $effectiveMax;
+
+                $srcMinStart = null;
+                if ($mutationsByTarget->has($srcKey)) {
+                    $srcIncoming = $mutationsByTarget->get($srcKey)->first();
+                    if ($srcIncoming && $srcIncoming->mutation_date) {
+                        $srcMinStart = self::normalizeMutationDate($srcIncoming->mutation_date);
+                    }
+                }
 
                 $allEmpIds[] = $srcEmp;
                 $allUnitIds[] = $srcUnit;
@@ -68,6 +95,7 @@ class AttendanceEmployeeHelper
                     'target_uid' => $effUid,
                     'source_unit_id' => $srcUnit,
                     'source_emp_id' => $srcEmp,
+                    'min_start_date' => $srcMinStart,
                     'max_end_date' => $effectiveMax,
                 ];
 
@@ -80,6 +108,7 @@ class AttendanceEmployeeHelper
             'allEmpIds' => array_values(array_unique($allEmpIds)),
             'allUnitIds' => array_values(array_unique($allUnitIds)),
             'ancestorTargets' => $ancestorTargets,
+            'targetMinStart' => $targetMinStart,
         ];
     }
 
@@ -685,5 +714,207 @@ class AttendanceEmployeeHelper
             'bonus_nominal' => $bestTier ? (int) $bestTier->nominal : 0,
             'tier_level' => $bestTier?->tier_level,
         ];
+    }
+
+    /**
+     * Index picket schedules & approved swaps across units respecting TMT mutation_date:
+     * - Destination unit picket duties cannot apply before the employee's TMT mutation_date.
+     * - Pre-mutation picket duties from origin units are bridged up to H-1 of mutation_date.
+     */
+    public static function indexPicketDataForEmployees(Collection $employees, array $rawPicketData): array
+    {
+        $lineage = self::resolveMutationLineage($employees);
+        $targetMinStart = $lineage['targetMinStart'] ?? [];
+        $ancestorTargets = $lineage['ancestorTargets'] ?? [];
+
+        $schedulesMap = [];
+        foreach ($rawPicketData['schedules'] ?? [] as $ps) {
+            $rawUnit = (int) ($ps['school_unit_id'] ?? 0);
+            $rawEmp = (int) ($ps['employee_id'] ?? 0);
+            $dow = (string) ($ps['day_of_week'] ?? '');
+            if (! $rawUnit || ! $rawEmp || $dow === '') {
+                continue;
+            }
+
+            $rawKey = $rawUnit . '_' . $rawEmp;
+            $origStart = ! empty($ps['start_date']) ? substr((string) $ps['start_date'], 0, 10) : null;
+            $origEnd = ! empty($ps['end_date']) ? substr((string) $ps['end_date'], 0, 10) : null;
+
+            $directStart = $origStart;
+            if (isset($targetMinStart[$rawKey])) {
+                $directStart = $directStart ? max($directStart, $targetMinStart[$rawKey]) : $targetMinStart[$rawKey];
+            }
+
+            if (! $directStart || ! $origEnd || $directStart <= $origEnd) {
+                $directEntry = $ps;
+                $directEntry['start_date'] = $directStart;
+                $directEntry['end_date'] = $origEnd;
+                $directEntry['_picket_unit_id'] = $rawUnit;
+                $schedulesMap[$rawKey . '_' . $dow][] = $directEntry;
+            }
+
+            if (isset($ancestorTargets[$rawKey])) {
+                foreach ($ancestorTargets[$rawKey] as $anc) {
+                    $bridgedStart = $origStart;
+                    if (! empty($anc['min_start_date'])) {
+                        $bridgedStart = $bridgedStart ? max($bridgedStart, $anc['min_start_date']) : $anc['min_start_date'];
+                    }
+                    $bridgedEnd = $origEnd ? min($origEnd, $anc['max_end_date']) : $anc['max_end_date'];
+
+                    if ($bridgedStart && $bridgedStart > $bridgedEnd) {
+                        continue;
+                    }
+
+                    $cloned = $ps;
+                    $cloned['start_date'] = $bridgedStart;
+                    $cloned['end_date'] = $bridgedEnd;
+                    $cloned['_picket_unit_id'] = $rawUnit;
+                    $schedulesMap[$anc['target_key'] . '_' . $dow][] = $cloned;
+                }
+            }
+        }
+
+        $swapOverrides = [];
+        $recordSwap = function (string $empKey, string $dateStr, array $override) use (&$swapOverrides, $targetMinStart, $ancestorTargets) {
+            if (! isset($targetMinStart[$empKey]) || $dateStr >= $targetMinStart[$empKey]) {
+                $swapOverrides[$empKey . '_' . $dateStr] = $override;
+            }
+
+            if (isset($ancestorTargets[$empKey])) {
+                foreach ($ancestorTargets[$empKey] as $anc) {
+                    if ($dateStr > $anc['max_end_date']) {
+                        continue;
+                    }
+                    if (! empty($anc['min_start_date']) && $dateStr < $anc['min_start_date']) {
+                        continue;
+                    }
+                    $swapOverrides[$anc['target_key'] . '_' . $dateStr] = $override;
+                }
+            }
+        };
+
+        foreach ($rawPicketData['swaps'] ?? [] as $sw) {
+            $swUnit = (int) ($sw['school_unit_id'] ?? 0);
+            if (! $swUnit) {
+                continue;
+            }
+
+            $reqId = $sw['requester_id'] ?? null;
+            $targetId = $sw['target_employee_id'] ?? null;
+            $reqDate = ! empty($sw['requested_date']) ? substr((string) $sw['requested_date'], 0, 10) : null;
+            $targetDate = ! empty($sw['target_date']) ? substr((string) $sw['target_date'], 0, 10) : null;
+
+            $assignedPayload = [
+                'action' => 'assigned',
+                'start_time' => '06:30:00',
+                'picket_area_name' => 'Tukar Piket',
+                '_picket_unit_id' => $swUnit,
+            ];
+            $releasedPayload = [
+                'action' => 'released',
+                '_picket_unit_id' => $swUnit,
+            ];
+
+            if ($reqDate) {
+                if ($reqId) {
+                    $recordSwap($swUnit . '_' . $reqId, $reqDate, $releasedPayload);
+                }
+                if ($targetId) {
+                    $recordSwap($swUnit . '_' . $targetId, $reqDate, $assignedPayload);
+                }
+            }
+
+            if ($targetDate) {
+                if ($targetId) {
+                    $recordSwap($swUnit . '_' . $targetId, $targetDate, $releasedPayload);
+                }
+                if ($reqId) {
+                    $recordSwap($swUnit . '_' . $reqId, $targetDate, $assignedPayload);
+                }
+            }
+        }
+
+        return [
+            'schedulesMap' => $schedulesMap,
+            'swapOverrides' => $swapOverrides,
+        ];
+    }
+
+    /**
+     * Resolve whether an employee has picket duty on a given date across routine schedules & swaps.
+     *
+     * @return array{is_picket: bool, picket_area_name: ?string, picket_start_time: string}
+     */
+    public static function resolvePicketForEmployeeDate(
+        $unit,
+        $empId,
+        string $dateStr,
+        int $dayOfWeek,
+        array $picketData,
+        array $unitPicketEffectiveDates,
+        string $globalPicketEffectiveDate,
+        ?string $mutatedOutDate = null
+    ): array {
+        $empty = [
+            'is_picket' => false,
+            'picket_area_name' => null,
+            'picket_start_time' => '06:30:00',
+        ];
+
+        if (empty($unit) || empty($empId) || ($mutatedOutDate && $dateStr >= $mutatedOutDate)) {
+            return $empty;
+        }
+
+        $empUnitKey = $unit . '_' . $empId;
+        $swapKey = $empUnitKey . '_' . $dateStr;
+        $swapOverrides = $picketData['swapOverrides'] ?? [];
+
+        if (isset($swapOverrides[$swapKey])) {
+            $ov = $swapOverrides[$swapKey];
+            $effectiveUnit = $ov['_picket_unit_id'] ?? $unit;
+            $unitEffectiveDate = $unitPicketEffectiveDates[$effectiveUnit] ?? $globalPicketEffectiveDate;
+
+            if ($dateStr >= $unitEffectiveDate) {
+                if (($ov['action'] ?? null) === 'assigned') {
+                    return [
+                        'is_picket' => true,
+                        'picket_area_name' => $ov['picket_area_name'] ?? 'Tukar Piket',
+                        'picket_start_time' => $ov['start_time'] ?? '06:30:00',
+                    ];
+                }
+
+                if (($ov['action'] ?? null) === 'released') {
+                    return $empty;
+                }
+            }
+        }
+
+        $routineKey = $empUnitKey . '_' . $dayOfWeek;
+        $schedulesMap = $picketData['schedulesMap'] ?? [];
+        if (isset($schedulesMap[$routineKey])) {
+            $schedList = isset($schedulesMap[$routineKey]['day_of_week'])
+                ? [$schedulesMap[$routineKey]]
+                : $schedulesMap[$routineKey];
+
+            foreach ($schedList as $sched) {
+                $effectiveUnit = $sched['_picket_unit_id'] ?? $unit;
+                $unitEffectiveDate = $unitPicketEffectiveDates[$effectiveUnit] ?? $globalPicketEffectiveDate;
+                if ($dateStr < $unitEffectiveDate) {
+                    continue;
+                }
+
+                $schedStart = ! empty($sched['start_date']) ? substr((string) $sched['start_date'], 0, 10) : null;
+                $schedEnd = ! empty($sched['end_date']) ? substr((string) $sched['end_date'], 0, 10) : null;
+                if ((! $schedStart || $dateStr >= $schedStart) && (! $schedEnd || $dateStr <= $schedEnd)) {
+                    return [
+                        'is_picket' => true,
+                        'picket_area_name' => $sched['picket_area_name'] ?? 'Area Piket',
+                        'picket_start_time' => $sched['start_time'] ?? '06:30:00',
+                    ];
+                }
+            }
+        }
+
+        return $empty;
     }
 }
