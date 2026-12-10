@@ -14,7 +14,7 @@
 @endphp
 
 <x-mobile-layout :title="'Uang Kehadiran'" :subtitle="$start->format('d M') . ' – ' . $end->format('d M Y')">
-    <div class="p-4 space-y-3.5" x-data="mobileBonusViewer()">
+    <div class="p-4 space-y-3.5" data-ajax-scope x-data="mobileBonusViewer()">
 
         <!-- SEGMENTED SWITCH: DATA KEHADIRAN | UANG KEHADIRAN -->
         <div class="grid grid-cols-2 p-1 rounded-2xl bg-slate-200/70 dark:bg-zinc-800/80 text-xs font-extrabold">
@@ -23,7 +23,7 @@
         </div>
 
         <!-- HERO TOTAL BONUS CARD -->
-        <section class="rounded-3xl bg-gradient-to-br from-[#009846] to-emerald-700 text-white p-4 shadow-lg shadow-[#009846]/20 flex items-center justify-between gap-3">
+        <section data-ajax-sync="hero" class="rounded-3xl bg-gradient-to-br from-[#009846] to-emerald-700 text-white p-4 shadow-lg shadow-[#009846]/20 flex items-center justify-between gap-3">
             <div>
                 <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-100">Total Uang Kehadiran</span>
                 <div class="text-xl font-extrabold font-mono mt-0.5">Rp {{ number_format($totalSemuaBonus ?? 0, 0, ',', '.') }}</div>
@@ -34,20 +34,38 @@
             </div>
         </section>
 
-        <!-- MONTH + SEARCH -->
+        <!-- MONTH STEPPER + SEARCH -->
+        @php
+            \Carbon\Carbon::setLocale('id');
+            $bonDate = \Carbon\Carbon::parse($month . '-01');
+            $bonPrev = $bonDate->copy()->subMonthNoOverflow()->format('Y-m');
+            $bonNext = $bonDate->copy()->addMonthNoOverflow()->format('Y-m');
+            $bonQuery = array_filter(['unit_id' => request('unit_id'), 'search' => request('search')], fn ($v) => $v !== null && $v !== '');
+        @endphp
+        <div data-ajax-sync="stepper">
+        @include('mobile.partials.period-stepper', [
+            'label' => $bonDate->translatedFormat('F Y'),
+            'subtitle' => 'Siklus ' . $start->translatedFormat('d M') . ' – ' . $end->translatedFormat('d M Y'),
+            'prevUrl' => route('bonus-reports.index', array_merge($bonQuery, ['month' => $bonPrev])),
+            'nextUrl' => route('bonus-reports.index', array_merge($bonQuery, ['month' => $bonNext])),
+        ])
+        </div>
+
         <form method="GET" action="{{ route('bonus-reports.index') }}" class="flex items-center gap-2">
-            @if(request('unit_id')) <input type="hidden" name="unit_id" value="{{ request('unit_id') }}"> @endif
-            <input type="month" name="month" value="{{ $month }}" onchange="this.form.submit()"
-                   class="h-11 px-3 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-bold shrink-0">
-            <div class="relative flex-1">
-                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama pegawai..."
-                       class="w-full h-11 pl-10 pr-3 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs">
+            <span data-ajax-sync="search-hidden">
+                <input type="hidden" name="month" value="{{ $month }}">
+                @if(request('unit_id')) <input type="hidden" name="unit_id" value="{{ request('unit_id') }}"> @endif
+            </span>
+            <div class="relative flex-1 min-w-0">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input type="search" name="search" value="{{ request('search') }}" placeholder="Cari nama pegawai..."
+                       class="w-full h-11 pl-10 pr-3.5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-medium text-slate-800 dark:text-white focus:outline-none focus:border-[#009846] focus:ring-2 focus:ring-[#009846]/15">
             </div>
+            <button type="submit" class="h-11 px-4 rounded-2xl bg-[#009846] hover:bg-emerald-700 text-white text-xs font-extrabold shrink-0 active:scale-95 transition">Cari</button>
         </form>
 
         <!-- UNIT HORIZONTAL CHIPS -->
-        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+        <div data-ajax-links data-ajax-sync="unit-chips" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
             <a href="{{ route('bonus-reports.index', ['month' => $month, 'search' => request('search')]) }}"
                class="px-3.5 h-8 rounded-full flex items-center text-[11px] font-extrabold whitespace-nowrap {{ !request('unit_id') ? 'bg-[#009846] text-white' : 'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300' }}">
                 Semua Unit
@@ -61,6 +79,7 @@
         </div>
 
         <!-- SUMMARY CARDS FEED -->
+        <div data-ajax-results class="space-y-2.5">
         <div class="space-y-2.5">
             @forelse($paginatedReports as $report)
                 @php
@@ -100,6 +119,7 @@
                 <a href="{{ $paginatedReports->appends(request()->query())->nextPageUrl() ?: '#' }}" class="h-10 px-4 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-bold flex items-center {{ !$paginatedReports->hasMorePages() ? 'opacity-40 pointer-events-none' : '' }}">Berikutnya</a>
             </div>
         @endif
+        </div>
 
         <!-- BOTTOM SHEET KALENDER UANG KEHADIRAN -->
         <div x-show="selectedReport" x-cloak class="fixed inset-0 z-[70] flex items-end justify-center">

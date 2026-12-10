@@ -1,8 +1,8 @@
 <x-mobile-layout :title="'Jadwal Pegawai'" :subtitle="'Batch Shift & Roster'" :backUrl="route('mobile.menu')">
-    <div class="p-4 space-y-3.5" x-data="{ showNeglected: false }">
+    <div class="p-4 space-y-3.5" data-ajax-scope x-data="{ showNeglected: false }">
         <!-- SEGMENTED BAR + SYNC -->
         <div class="flex items-center justify-between gap-2">
-            <div class="grid grid-cols-3 p-1 rounded-2xl bg-slate-200/70 dark:bg-zinc-800/80 text-[11px] font-extrabold flex-1">
+            <div data-ajax-links data-ajax-sync="mode-tabs" class="grid grid-cols-3 p-1 rounded-2xl bg-slate-200/70 dark:bg-zinc-800/80 text-[11px] font-extrabold flex-1">
                 <a href="{{ route('employee-working-shifts.index', array_filter(['tab' => 'roster', 'unit_id' => $selectedUnitId])) }}"
                    @click="showNeglected = false"
                    class="h-9 rounded-xl flex items-center justify-center transition-colors {{ ($activeTab ?? 'roster') === 'roster' ? 'bg-white dark:bg-zinc-900 text-[#009846] shadow-2xs' : 'text-slate-600 dark:text-zinc-300' }}"
@@ -30,7 +30,7 @@
         </div>
 
         <!-- UNIT FILTER CHIPS -->
-        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+        <div data-ajax-links data-ajax-sync="unit-chips" class="flex items-center gap-2 overflow-x-auto no-scrollbar">
             <a href="{{ route('employee-working-shifts.index', ['tab' => $activeTab ?? 'roster']) }}"
                class="px-3.5 h-8 rounded-full flex items-center text-[11px] font-extrabold shrink-0 {{ !$selectedUnitId ? 'bg-[#009846] text-white' : 'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300' }}">
                 Semua
@@ -44,6 +44,7 @@
         </div>
 
         <!-- BATCHES / ROSTER LIST -->
+        <div data-ajax-results class="space-y-3">
         <div x-show="!showNeglected" class="space-y-2.5">
             @forelse($batches as $b)
                 @php
@@ -123,6 +124,7 @@
                     Semua pegawai sudah memiliki jadwal.
                 </div>
             @endforelse
+        </div>
         </div>
     </div>
 </x-mobile-layout>

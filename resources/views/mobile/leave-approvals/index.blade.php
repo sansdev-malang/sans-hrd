@@ -1,5 +1,5 @@
 <x-mobile-layout :title="'Persetujuan Izin'" :subtitle="'Menunggu: ' . $pendingCount . ' • Rasio ' . $approvalRate . '%'">
-    <div class="p-4 space-y-3.5" x-data="{
+    <div class="p-4 space-y-3.5" data-ajax-scope x-data="{
         detailLeave: null,
         rejectTarget: null,
         editLeave: null,
@@ -7,7 +7,7 @@
     }">
         <!-- KPI SUMMARY PILLS + SYNC -->
         <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+            <div data-ajax-sync="kpi-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar">
                 <span class="px-3 py-1.5 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-900/50 text-[11px] font-extrabold text-amber-700 dark:text-amber-300 shrink-0">
                     Pending: {{ $pendingCount }}
                 </span>
@@ -26,22 +26,25 @@
 
         <!-- STICKY SEARCH & FILTER BAR -->
         <form method="GET" action="{{ route('leave-approvals.index') }}" class="flex items-center gap-2">
-            <div class="relative flex-1">
-                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama pegawai..."
-                       class="w-full h-11 pl-10 pr-3 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-medium">
+            <span data-ajax-sync="search-hidden">
+                @if(request('status')) <input type="hidden" name="status" value="{{ request('status') }}"> @endif
+                @if(request('unit_id')) <input type="hidden" name="unit_id" value="{{ request('unit_id') }}"> @endif
+                @if(request('type')) <input type="hidden" name="type" value="{{ request('type') }}"> @endif
+            </span>
+            <div class="relative flex-1 min-w-0">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input type="search" name="search" value="{{ request('search') }}" placeholder="Cari nama pegawai..."
+                       class="w-full h-11 pl-10 pr-3.5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-medium text-slate-800 dark:text-white focus:outline-none focus:border-[#009846] focus:ring-2 focus:ring-[#009846]/15">
             </div>
-            @if(request('status')) <input type="hidden" name="status" value="{{ request('status') }}"> @endif
-            @if(request('unit_id')) <input type="hidden" name="unit_id" value="{{ request('unit_id') }}"> @endif
+            <button type="submit" class="h-11 px-4 rounded-2xl bg-[#009846] hover:bg-emerald-700 text-white text-xs font-extrabold shrink-0 active:scale-95 transition">Cari</button>
             <button type="button" @click="showFilterSheet = true"
                     class="h-11 px-3.5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-slate-200 flex items-center gap-1.5 shrink-0">
                 <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
-                <span class="text-xs font-bold">Filter</span>
             </button>
         </form>
 
         <!-- STATUS HORIZONTAL CHIPS -->
-        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+        <div data-ajax-links data-ajax-sync="status-chips" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
             @foreach(['' => 'Semua', 'Pending' => 'Pending', 'Approved' => 'Disetujui', 'Rejected' => 'Ditolak'] as $stVal => $stLbl)
                 @php $active = (string) request('status') === (string) $stVal; @endphp
                 <a href="{{ route('leave-approvals.index', array_merge(request()->except('page'), ['status' => $stVal ?: null])) }}"
@@ -52,6 +55,7 @@
         </div>
 
         <!-- ACTIONABLE APPROVAL CARDS -->
+        <div data-ajax-results class="space-y-3">
         <div class="space-y-3">
             @forelse($paginatedLeaves as $leave)
                 @php
@@ -168,6 +172,7 @@
                 </a>
             </div>
         @endif
+        </div>
 
         <!-- BOTTOM SHEET FILTER -->
         <div x-show="showFilterSheet" x-cloak class="fixed inset-0 z-[70] flex items-end justify-center">
@@ -175,8 +180,11 @@
             <div class="relative w-full max-w-xl bg-white dark:bg-zinc-900 rounded-t-3xl p-5 pb-8 border-t border-slate-200 dark:border-zinc-800 shadow-2xl space-y-4">
                 <div class="w-10 h-1 rounded-full bg-slate-300 dark:bg-zinc-700 mx-auto"></div>
                 <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Filter Pengajuan Izin</h3>
-                <form method="GET" action="{{ route('leave-approvals.index') }}" class="space-y-3">
-                    <input type="hidden" name="search" value="{{ request('search') }}">
+                <form method="GET" action="{{ route('leave-approvals.index') }}" @submit="showFilterSheet = false" class="space-y-3">
+                    <span data-ajax-sync="filter-hidden">
+                        @if(request('search')) <input type="hidden" name="search" value="{{ request('search') }}"> @endif
+                        @if(request('status')) <input type="hidden" name="status" value="{{ request('status') }}"> @endif
+                    </span>
                     <div>
                         <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Unit Sekolah</label>
                         <select name="unit_id" class="w-full h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
@@ -196,7 +204,7 @@
                         </select>
                     </div>
                     <div class="grid grid-cols-2 gap-2.5 pt-2">
-                        <a href="{{ route('leave-approvals.index') }}" class="h-11 rounded-2xl border border-slate-200 dark:border-zinc-700 font-bold text-xs flex items-center justify-center">Reset</a>
+                        <a href="{{ route('leave-approvals.index') }}" data-ajax-link @click="showFilterSheet = false" class="h-11 rounded-2xl border border-slate-200 dark:border-zinc-700 font-bold text-xs flex items-center justify-center">Reset</a>
                         <button type="submit" class="h-11 rounded-2xl bg-[#009846] text-white font-extrabold text-xs">Terapkan</button>
                     </div>
                 </form>

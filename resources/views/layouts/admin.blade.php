@@ -895,5 +895,6 @@
             }
         </script>
         @include('partials.searchable-select')
+        @include('partials.photo-popup')
     </body>
 </html>

@@ -1,5 +1,5 @@
 <x-mobile-layout :title="'Jadwal Piket Unit'" :subtitle="$stats['total_teachers'] . ' Guru • ' . $stats['total_areas'] . ' Area'" :backUrl="route('mobile.menu')">
-    <div class="p-4 space-y-3.5" x-data="{ tab: '{{ $activeTab ?? 'schedules' }}', q: '{{ request('search', '') }}' }">
+    <div class="p-4 space-y-3.5" data-ajax-scope x-data="{ tab: '{{ $activeTab ?? 'schedules' }}', q: '{{ request('search', '') }}' }">
 
         <!-- KPI & SYNC -->
         <div class="flex items-center justify-between gap-2">
@@ -16,19 +16,20 @@
         </div>
 
         <!-- TABS + SEARCH -->
-        <div class="grid grid-cols-2 p-1 rounded-2xl bg-slate-200/70 dark:bg-zinc-800/80 text-xs font-extrabold">
+        <div data-ajax-links data-ajax-sync="mode-tabs" class="grid grid-cols-2 p-1 rounded-2xl bg-slate-200/70 dark:bg-zinc-800/80 text-xs font-extrabold">
             <a href="{{ route('picket-schedules.index', ['tab' => 'schedules', 'unit_id' => $unitId]) }}" class="h-9 rounded-xl flex items-center justify-center {{ ($activeTab ?? 'schedules') === 'schedules' ? 'bg-white dark:bg-zinc-900 text-[#009846]' : 'text-slate-600' }}">Jadwal Piket</a>
             <a href="{{ route('picket-schedules.index', ['tab' => 'swaps', 'unit_id' => $unitId]) }}" class="h-9 rounded-xl flex items-center justify-center {{ ($activeTab ?? '') === 'swaps' ? 'bg-white dark:bg-zinc-900 text-[#009846]' : 'text-slate-600' }}">Tukar ({{ $swaps->count() }})</a>
         </div>
 
         <!-- UNIT CHIPS -->
-        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+        <div data-ajax-links data-ajax-sync="unit-chips" class="flex items-center gap-2 overflow-x-auto no-scrollbar">
             <a href="{{ route('picket-schedules.index', ['tab' => $activeTab]) }}" class="px-3.5 h-8 rounded-full flex items-center text-[11px] font-extrabold shrink-0 {{ !$unitId ? 'bg-[#009846] text-white' : 'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600' }}">Semua</a>
             @foreach($activeUnits as $u)
                 <a href="{{ route('picket-schedules.index', ['tab' => $activeTab, 'unit_id' => $u->id]) }}" class="px-3.5 h-8 rounded-full flex items-center text-[11px] font-extrabold shrink-0 {{ (string) $unitId === (string) $u->id ? 'bg-[#009846] text-white' : 'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600' }}">{{ $u->name }}</a>
             @endforeach
         </div>
 
+        <div data-ajax-results class="space-y-3">
         @if(($activeTab ?? 'schedules') === 'swaps')
             <div class="space-y-2.5">
                 @forelse($swaps as $sw)
@@ -82,5 +83,6 @@
                 @endforelse
             </div>
         @endif
+        </div>
     </div>
 </x-mobile-layout>

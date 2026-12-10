@@ -1,12 +1,12 @@
 <x-mobile-layout :title="'Log Sistem'" :subtitle="$selectedFileName ?? 'laravel.log'" :backUrl="route('mobile.menu')">
-    <div class="p-4 space-y-3.5" x-data="{ showClear: false }">
+    <div class="p-4 space-y-3.5" data-ajax-scope x-data="{ showClear: false }">
         @php
             $errorCount = ($levelStats['error'] ?? 0) + ($levelStats['critical'] ?? 0) + ($levelStats['emergency'] ?? 0) + ($levelStats['alert'] ?? 0);
             $infoCount = ($levelStats['info'] ?? 0) + ($levelStats['debug'] ?? 0) + ($levelStats['notice'] ?? 0);
         @endphp
 
         <!-- STATS STRIP -->
-        <div class="grid grid-cols-3 gap-2 text-center">
+        <div data-ajax-sync="stats" class="grid grid-cols-3 gap-2 text-center">
             <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3">
                 <p class="text-[10px] font-bold text-slate-400 uppercase">Total</p>
                 <p class="text-base font-extrabold font-mono text-slate-900 dark:text-white">{{ number_format($levelStats['total'] ?? 0, 0, ',', '.') }}</p>
@@ -25,14 +25,14 @@
         <div class="flex items-center gap-2">
             @if(count($files ?? []) > 1)
                 <form method="GET" action="{{ route('system-logs.index') }}" class="flex-1">
-                    <select name="file" onchange="this.form.submit()" class="w-full h-10 px-3 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-mono">
+                    <select name="file" onchange="this.form.submit()" class="w-full h-10 px-3 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-mono">
                         @foreach($files as $f)
                             <option value="{{ $f['name'] }}" {{ $selectedFileName === $f['name'] ? 'selected' : '' }}>{{ $f['name'] }} ({{ $f['size'] }})</option>
                         @endforeach
                     </select>
                 </form>
             @else
-                <div class="flex-1 h-10 px-3 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-mono flex items-center text-slate-600 truncate">
+                <div class="flex-1 h-10 px-3 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-mono flex items-center text-slate-600 truncate">
                     {{ $selectedFileName }} ({{ $selectedFile['size'] ?? '0 B' }})
                 </div>
             @endif
@@ -50,7 +50,7 @@
         </div>
 
         <!-- LEVEL PILLS -->
-        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <div data-ajax-links data-ajax-sync="level-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             @foreach(['all' => 'Semua', 'error_critical' => 'Error', 'warning' => 'Warning', 'info' => 'Info', 'debug' => 'Debug'] as $lvlKey => $lvlLabel)
                 <a href="{{ route('system-logs.index', array_merge(request()->except('level', 'page'), ['level' => $lvlKey])) }}"
                    class="px-3.5 h-8 rounded-full flex items-center text-[11px] font-extrabold shrink-0 {{ ($filterLevel ?? 'all') === $lvlKey ? 'bg-[#009846] text-white' : 'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300' }}">
@@ -60,6 +60,7 @@
         </div>
 
         <!-- LOG ENTRIES -->
+        <div data-ajax-results class="space-y-2.5">
         <div class="space-y-2.5">
             @forelse($paginatedEntries as $entry)
                 @php
@@ -92,6 +93,7 @@
         @if(method_exists($paginatedEntries, 'hasPages') && $paginatedEntries->hasPages())
             <div>{{ $paginatedEntries->appends(request()->query())->links() }}</div>
         @endif
+        </div>
 
         <!-- CLEAR MODAL -->
         <template x-teleport="body">

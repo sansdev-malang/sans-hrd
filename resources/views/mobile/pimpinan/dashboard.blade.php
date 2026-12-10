@@ -53,7 +53,11 @@
                 <div class="flex items-center gap-3 min-w-0">
                     <div class="w-12 h-12 rounded-2xl overflow-hidden bg-white/15 ring-2 ring-white/25 flex items-center justify-center shrink-0">
                         @if($empPhotoUrl)
-                            <img src="{{ $empPhotoUrl }}" alt="{{ $displayName }}" class="w-full h-full object-cover">
+                            <img src="{{ $empPhotoUrl }}" alt="{{ $displayName }}"
+                                 data-photo-popup data-photo-name="{{ $displayName }}" data-photo-meta="{{ $positionLabel }}"
+                                 onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');"
+                                 class="w-full h-full object-cover cursor-pointer">
+                            <span class="hidden text-sm font-extrabold text-white tracking-wide">{{ $initials }}</span>
                         @else
                             <span class="text-sm font-extrabold text-white tracking-wide">{{ $initials }}</span>
                         @endif

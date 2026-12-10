@@ -31,12 +31,16 @@ class ProfileController extends Controller
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
         $user = $request->user();
-        $validated = $request->validated();
+        abort_unless($user && $user->canEditAccountEmail(), 403, 'Hanya Super Admin atau HRD yang dapat mengubah informasi akun.');
 
-        $user->fill([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-        ]);
+        $validated = $request->validated();
+        $payload = ['email' => $validated['email']];
+
+        if (! $user->central_employee_id && array_key_exists('name', $validated)) {
+            $payload['name'] = $validated['name'];
+        }
+
+        $user->fill($payload);
 
         if ($user->isDirty('email')) {
             $user->email_verified_at = null;
@@ -44,7 +48,9 @@ class ProfileController extends Controller
 
         $user->save();
 
-        return Redirect::route('profile.edit')->with('success', 'Informasi profil akun berhasil diperbarui.');
+        return Redirect::route('profile.edit')
+            ->with('status', 'profile-updated')
+            ->with('success', 'Informasi profil akun berhasil diperbarui.');
     }
 
     /**

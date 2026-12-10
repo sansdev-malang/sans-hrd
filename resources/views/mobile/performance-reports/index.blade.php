@@ -1,21 +1,25 @@
 <x-mobile-layout :title="'Rapor Kinerja'" :subtitle="'Evaluasi Pegawai (PKG)'" :backUrl="route('mobile.menu')">
-    <div class="p-4 space-y-3.5">
+    <div class="p-4 space-y-3.5" data-ajax-scope>
         <form method="GET" action="{{ route('performance-reports.index') }}" class="flex items-center gap-2">
-            <div class="relative flex-1">
-                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama pegawai..."
-                       class="w-full h-11 pl-10 pr-3 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs">
+            <span data-ajax-sync="search-hidden">
+                @if(request('unit_id')) <input type="hidden" name="unit_id" value="{{ request('unit_id') }}"> @endif
+            </span>
+            <div class="relative flex-1 min-w-0">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input type="search" name="search" value="{{ request('search') }}" placeholder="Cari nama pegawai..."
+                       class="w-full h-11 pl-10 pr-3.5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-medium text-slate-800 dark:text-white focus:outline-none focus:border-[#009846] focus:ring-2 focus:ring-[#009846]/15">
             </div>
-            <button type="submit" class="h-11 px-4 rounded-2xl bg-[#009846] text-white text-xs font-extrabold">Cari</button>
+            <button type="submit" class="h-11 px-4 rounded-2xl bg-[#009846] hover:bg-emerald-700 text-white text-xs font-extrabold shrink-0 active:scale-95 transition">Cari</button>
         </form>
 
-        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
-            <a href="{{ route('performance-reports.index') }}" class="px-3.5 h-8 rounded-full flex items-center text-[11px] font-extrabold shrink-0 {{ !request('unit_id') ? 'bg-[#009846] text-white' : 'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600' }}">Semua</a>
+        <div data-ajax-links data-ajax-sync="unit-chips" class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+            <a href="{{ route('performance-reports.index', array_filter(['search' => request('search')])) }}" class="px-3.5 h-8 rounded-full flex items-center text-[11px] font-extrabold shrink-0 {{ !request('unit_id') ? 'bg-[#009846] text-white' : 'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600' }}">Semua</a>
             @foreach($schoolUnits as $su)
-                <a href="{{ route('performance-reports.index', ['unit_id' => $su->id]) }}" class="px-3.5 h-8 rounded-full flex items-center text-[11px] font-extrabold shrink-0 {{ (string) request('unit_id') === (string) $su->id ? 'bg-[#009846] text-white' : 'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600' }}">{{ $su->name }}</a>
+                <a href="{{ route('performance-reports.index', array_filter(['unit_id' => $su->id, 'search' => request('search')])) }}" class="px-3.5 h-8 rounded-full flex items-center text-[11px] font-extrabold shrink-0 {{ (string) request('unit_id') === (string) $su->id ? 'bg-[#009846] text-white' : 'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600' }}">{{ $su->name }}</a>
             @endforeach
         </div>
 
+        <div data-ajax-results class="space-y-3">
         <div class="space-y-2.5">
             @forelse($reports as $report)
                 @php $emp = $employeesMap[$report->unit_id . '_' . $report->employee_id] ?? null; @endphp
@@ -47,5 +51,6 @@
                 <a href="{{ $reports->nextPageUrl() ?: '#' }}" class="h-10 px-4 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-bold flex items-center {{ !$reports->hasMorePages() ? 'opacity-40 pointer-events-none' : '' }}">Berikutnya</a>
             </div>
         @endif
+        </div>
     </div>
 </x-mobile-layout>

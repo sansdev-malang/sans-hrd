@@ -1,5 +1,5 @@
 <x-mobile-layout :title="'Log Absensi'" :subtitle="'Data ZKTeco & Portal'" :backUrl="route('mobile.menu')">
-    <div class="p-4 space-y-3.5" x-data="mobileRawAttendanceLogs()">
+    <div class="p-4 space-y-3.5" data-ajax-scope x-data="mobileRawAttendanceLogs()">
         @if($errors->any())
             <div class="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs">
                 <ul class="list-disc list-inside space-y-0.5 font-semibold">
@@ -12,37 +12,49 @@
 
         <!-- SEARCH & FILTER -->
         <form method="GET" action="{{ route('raw-attendance-logs.index') }}" class="space-y-2">
-            <div class="flex gap-2">
-                <input type="text" name="search" value="{{ $search }}" placeholder="Cari nama atau UID..."
-                       class="flex-1 h-11 px-3.5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs">
-                <button type="submit" class="h-11 px-4 rounded-2xl bg-[#009846] text-white text-xs font-extrabold">Cari</button>
+            <div class="flex items-center gap-2">
+                <div class="relative flex-1 min-w-0">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <input type="search" name="search" value="{{ $search }}" placeholder="Cari nama atau UID..."
+                           class="w-full h-11 pl-10 pr-3.5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-medium text-slate-800 dark:text-white focus:outline-none focus:border-[#009846] focus:ring-2 focus:ring-[#009846]/15">
+                </div>
+                <button type="submit" class="h-11 px-4 rounded-2xl bg-[#009846] hover:bg-emerald-700 text-white text-xs font-extrabold shrink-0 active:scale-95 transition">Cari</button>
             </div>
             <div class="grid grid-cols-2 gap-2">
                 <select name="unit_id" x-model="filterUnitId" @change="filterPosition = ''"
-                        class="h-10 px-3 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-bold">
+                        class="h-11 px-3 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-bold">
                     <option value="">Semua Unit</option>
                     @foreach($schoolUnits as $unit)
                         <option value="{{ $unit->id }}">{{ $unit->name }}</option>
                     @endforeach
                 </select>
                 <select name="position" x-model="filterPosition"
-                        class="h-10 px-3 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-bold">
+                        class="h-11 px-3 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-bold">
                     <option value="">Semua Jabatan</option>
                     <template x-for="pos in filterPositionsList" :key="pos">
                         <option :value="pos" x-text="pos" :selected="filterPosition === pos"></option>
                     </template>
                 </select>
             </div>
-            <div class="grid grid-cols-2 gap-2">
-                <input type="date" name="start_date" value="{{ $startDate }}" class="h-10 px-3 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs">
-                <input type="date" name="end_date" value="{{ $endDate }}" class="h-10 px-3 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs">
+            <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                    <label for="raw-start-date" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-1">Dari Tanggal</label>
+                    <input id="raw-start-date" type="date" name="start_date" value="{{ $startDate }}"
+                           class="w-full h-11 px-3 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-bold text-slate-800 dark:text-zinc-100 focus:outline-none focus:border-[#009846]">
+                </div>
+                <div>
+                    <label for="raw-end-date" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-1">Sampai Tanggal</label>
+                    <input id="raw-end-date" type="date" name="end_date" value="{{ $endDate }}"
+                           class="w-full h-11 px-3 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-bold text-slate-800 dark:text-zinc-100 focus:outline-none focus:border-[#009846]">
+                </div>
             </div>
             <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
                 <button type="submit" class="px-3.5 h-9 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[11px] font-extrabold shrink-0">
                     Terapkan Filter
                 </button>
+                <span data-ajax-sync="export-reset" class="contents">
                 @if($search || $unitId || $position || $startDate || $endDate)
-                    <a href="{{ route('raw-attendance-logs.index') }}"
+                    <a href="{{ route('raw-attendance-logs.index') }}" data-ajax-link
                        class="px-3 h-9 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 text-[11px] font-bold flex items-center shrink-0">
                         Reset
                     </a>
@@ -51,6 +63,7 @@
                    class="px-3.5 h-9 rounded-full bg-teal-600 text-white text-[11px] font-extrabold flex items-center gap-1 shrink-0">
                     <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Ekspor
                 </a>
+                </span>
                 <button type="button" @click="showImport = true"
                         class="px-3.5 h-9 rounded-full bg-blue-600 text-white text-[11px] font-extrabold flex items-center gap-1 shrink-0">
                     <i data-lucide="file-up" class="w-3.5 h-3.5"></i> Import
@@ -63,6 +76,7 @@
         </form>
 
         <!-- LOG LIST -->
+        <div data-ajax-results class="space-y-2.5">
         <div class="space-y-2">
             @forelse($logs as $log)
                 @php
@@ -134,6 +148,7 @@
         @if($logs->hasPages())
             <div>{{ $logs->appends(request()->query())->links() }}</div>
         @endif
+        </div>
 
         <!-- ADD MANUAL LOG SHEET -->
         <template x-teleport="body">
@@ -378,10 +393,25 @@
                     <form method="POST" action="{{ route('raw-attendance-logs.import') }}" enctype="multipart/form-data" class="space-y-3 text-xs">
                         @csrf
                         <div>
-                            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">File Excel (.xlsx, .xls) *</label>
-                            <input type="file" name="file" accept=".xlsx,.xls" required class="w-full text-xs">
+                            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 mb-1.5">File Excel (.xlsx, .xls) <span class="text-rose-500">*</span></label>
+                            <label for="rawLogImportFile"
+                                   :class="importFileName ? 'border-[#009846]/50 bg-[#009846]/5 dark:bg-emerald-950/20' : 'border-slate-300 dark:border-zinc-700 bg-slate-50/80 dark:bg-zinc-950/60'"
+                                   class="flex items-center gap-3 p-3.5 rounded-2xl border-2 border-dashed cursor-pointer active:scale-[0.99] transition">
+                                <span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                                      :class="importFileName ? 'bg-[#009846] text-white' : 'bg-blue-500/12 text-blue-600 dark:text-blue-400'">
+                                    <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+                                </span>
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate" x-text="importFileName || 'Ketuk untuk pilih file Excel'"></p>
+                                    <p class="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5 truncate" x-text="importFileSize ? ('Ukuran: ' + importFileSize + ' • Siap diimport') : 'Format .xlsx atau .xls sesuai template'"></p>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-xl bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-[10px] font-bold text-slate-600 dark:text-zinc-300 shrink-0" x-text="importFileName ? 'Ganti' : 'Pilih'"></span>
+                            </label>
+                            <input id="rawLogImportFile" type="file" name="file" accept=".xlsx,.xls" required
+                                   @change="const f = $event.target.files?.[0]; importFileName = f ? f.name : ''; importFileSize = f ? (f.size < 1048576 ? Math.max(1, Math.round(f.size / 1024)) + ' KB' : (f.size / 1048576).toFixed(2) + ' MB') : '';"
+                                   class="sr-only">
                         </div>
-                        <button type="submit" class="w-full h-11 rounded-2xl bg-blue-600 text-white text-xs font-extrabold">Import Data</button>
+                        <button type="submit" class="w-full h-11 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition">Import Data</button>
                     </form>
                 </div>
             </div>
@@ -421,6 +451,8 @@
                 showAdd: false,
                 showEdit: false,
                 showImport: false,
+                importFileName: '',
+                importFileSize: '',
                 showDelete: false,
                 deleteTarget: null,
                 employees: @json($employees),

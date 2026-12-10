@@ -9,6 +9,11 @@ use Illuminate\Validation\Rule;
 
 class ProfileUpdateRequest extends FormRequest
 {
+    public function authorize(): bool
+    {
+        return (bool) ($this->user()?->canEditAccountEmail());
+    }
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -17,7 +22,9 @@ class ProfileUpdateRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:255'],
+            'name' => $this->user()?->central_employee_id
+                ? ['sometimes', 'string', 'max:255']
+                : ['required', 'string', 'max:255'],
             'email' => [
                 'required',
                 'string',

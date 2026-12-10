@@ -183,12 +183,12 @@
                             <div>
                                 <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Mulai</label>
                                 <input type="date" name="start_date" value="{{ old('start_date', date('Y-m-d')) }}" required
-                                       class="w-full h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
+                                       class="w-full h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs font-bold text-slate-800 dark:text-zinc-100">
                             </div>
                             <div>
                                 <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Selesai</label>
                                 <input type="date" name="end_date" value="{{ old('end_date', date('Y-m-d')) }}" required
-                                       class="w-full h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
+                                       class="w-full h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs font-bold text-slate-800 dark:text-zinc-100">
                             </div>
                         </div>
 

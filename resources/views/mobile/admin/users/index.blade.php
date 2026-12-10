@@ -7,8 +7,11 @@
         editUser: {}
     }">
         <div class="flex items-center gap-2">
-            <input type="search" x-model="q" placeholder="Cari nama atau email..."
-                   class="flex-1 h-11 px-3.5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800">
+            <div class="relative flex-1 min-w-0">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input type="search" x-model="q" placeholder="Cari nama atau email..."
+                       class="w-full h-11 pl-10 pr-3.5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-medium text-slate-800 dark:text-white focus:outline-none focus:border-[#009846] focus:ring-2 focus:ring-[#009846]/15">
+            </div>
             <button type="button" @click="showAdd = true"
                     class="h-11 px-4 rounded-2xl bg-[#009846] text-white text-xs font-extrabold shrink-0">
                 + User

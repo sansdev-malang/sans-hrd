@@ -4,10 +4,10 @@
 @endphp
 
 <x-mobile-layout :title="setting('app_name', 'SAANS HRD')" :subtitle="'Ringkasan • ' . \Carbon\Carbon::parse($date)->translatedFormat('d M Y')">
-    <div class="p-4 space-y-4">
+    <div class="p-4 space-y-4" data-ajax-scope>
 
         <!-- HERO ATTENDANCE SUMMARY CARD -->
-        <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#009846] via-emerald-600 to-teal-700 text-white p-5 shadow-lg shadow-[#009846]/20">
+        <section data-ajax-sync="hero" class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#009846] via-emerald-600 to-teal-700 text-white p-5 shadow-lg shadow-[#009846]/20">
             <div class="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-white/10"></div>
             <div class="flex items-start justify-between gap-3 relative">
                 <div>
@@ -17,10 +17,12 @@
                         <span class="text-xs font-semibold text-emerald-100">{{ $hadir }} / {{ $employeesCount }} Pegawai</span>
                     </div>
                 </div>
-                <form method="GET" action="{{ route('dashboard') }}" class="shrink-0">
-                    <input type="date" name="date" value="{{ $date }}" onchange="this.form.submit()"
-                           class="h-9 px-2.5 rounded-xl bg-white/15 border border-white/25 text-white text-xs font-bold backdrop-blur-xs">
-                </form>
+                @include('mobile.partials.date-stepper', [
+                    'action' => route('dashboard'),
+                    'name' => 'date',
+                    'value' => $date,
+                    'variant' => 'hero',
+                ])
             </div>
 
             <div class="relative w-full h-2 rounded-full bg-white/20 mt-3 overflow-hidden">
@@ -111,7 +113,7 @@
         </section>
 
         <!-- STATISTIK PER UNIT (GRID 2 KOLOM) -->
-        <section class="space-y-2">
+        <section data-ajax-results class="space-y-2">
             <h2 class="px-1 text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Kehadiran Per Unit</h2>
             <div class="grid grid-cols-2 gap-2.5">
                 @foreach($unitStats as $unitName => $st)

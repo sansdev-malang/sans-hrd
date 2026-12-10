@@ -67,4 +67,12 @@ class User extends Authenticatable
     {
         return $this->role === 'pimpinan';
     }
+
+    /**
+     * Only Super Admin and HRD Admin may update account email credentials.
+     */
+    public function canEditAccountEmail(): bool
+    {
+        return in_array($this->role, ['super_admin', 'superadmin', 'hrd'], true);
+    }
 }

@@ -6,7 +6,7 @@
 @endphp
 
 <x-mobile-layout :title="'Data Pegawai'" :subtitle="($isMutTab ? 'Riwayat Mutasi (' . ($mutationCount ?? 0) . ')' : ($employees->total() . ' Pegawai'))">
-    <div class="p-4 space-y-3.5" x-data="{
+    <div class="p-4 space-y-3.5" data-ajax-scope x-data="{
         detailEmp: null,
         previewPhoto: null,
         showMutateSheet: false,
@@ -42,12 +42,12 @@
     }">
 
         <!-- SEGMENTED TOP TABS -->
-        <div class="grid grid-cols-3 p-1 rounded-2xl bg-slate-200/70 dark:bg-zinc-800/80 text-xs font-extrabold">
-            <a href="{{ route('employees.index') }}"
+        <div data-ajax-sync="top-tabs" class="grid grid-cols-3 p-1 rounded-2xl bg-slate-200/70 dark:bg-zinc-800/80 text-xs font-extrabold">
+            <a href="{{ route('employees.index') }}" data-ajax-link
                class="h-9 rounded-xl flex items-center justify-center {{ !$isMutTab ? 'bg-white dark:bg-zinc-900 text-[#009846] dark:text-emerald-400 shadow-2xs' : 'text-slate-600 dark:text-zinc-300' }}">
                 Pegawai
             </a>
-            <a href="{{ route('employees.index', ['tab' => 'mutations']) }}"
+            <a href="{{ route('employees.index', ['tab' => 'mutations']) }}" data-ajax-link
                class="h-9 rounded-xl flex items-center justify-center gap-1 {{ $isMutTab ? 'bg-white dark:bg-zinc-900 text-[#009846] dark:text-emerald-400 shadow-2xs' : 'text-slate-600 dark:text-zinc-300' }}">
                 <span>Mutasi</span>
                 @if(($mutationCount ?? 0) > 0)
@@ -60,16 +60,17 @@
             </a>
         </div>
 
+        <div data-ajax-results class="space-y-3.5">
         @if($isMutTab)
             <!-- MUTATION HISTORY TAB -->
             <form method="GET" action="{{ route('employees.index') }}" class="flex items-center gap-2">
                 <input type="hidden" name="tab" value="mutations">
-                <div class="relative flex-1">
-                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari pegawai atau No SK..."
-                           class="w-full h-11 pl-10 pr-3 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs">
+                <div class="relative flex-1 min-w-0">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <input type="search" name="search" value="{{ request('search') }}" placeholder="Cari pegawai atau No SK..."
+                           class="w-full h-11 pl-10 pr-3.5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-medium text-slate-800 dark:text-white focus:outline-none focus:border-[#009846] focus:ring-2 focus:ring-[#009846]/15">
                 </div>
-                <button type="submit" class="h-11 px-4 rounded-2xl bg-[#009846] text-white text-xs font-extrabold">Cari</button>
+                <button type="submit" class="h-11 px-4 rounded-2xl bg-[#009846] hover:bg-emerald-700 text-white text-xs font-extrabold shrink-0 active:scale-95 transition">Cari</button>
             </form>
 
             <div class="space-y-3">
@@ -121,13 +122,14 @@
         @else
             <!-- EMPLOYEES LIST TAB -->
             <form method="GET" action="{{ route('employees.index') }}" class="flex items-center gap-2">
-                <div class="relative flex-1">
-                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama, NIY, email..."
-                           class="w-full h-11 pl-10 pr-3 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs">
+                <div class="relative flex-1 min-w-0">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <input type="search" name="search" value="{{ request('search') }}" placeholder="Cari nama, NIY, email..."
+                           class="w-full h-11 pl-10 pr-3.5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-medium text-slate-800 dark:text-white focus:outline-none focus:border-[#009846] focus:ring-2 focus:ring-[#009846]/15">
                 </div>
                 @if($currUnit) <input type="hidden" name="unit" value="{{ $currUnit }}"> @endif
                 @if($currStatus) <input type="hidden" name="status" value="{{ $currStatus }}"> @endif
+                <button type="submit" class="h-11 px-4 rounded-2xl bg-[#009846] hover:bg-emerald-700 text-white text-xs font-extrabold shrink-0 active:scale-95 transition">Cari</button>
                 <button type="button" @click="showExportSheet = true"
                         class="h-11 px-3.5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-200 flex items-center justify-center shrink-0"
                         title="Ekspor">
@@ -136,7 +138,7 @@
             </form>
 
             <!-- UNIT HORIZONTAL CHIPS -->
-            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+            <div data-ajax-links class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
                 <a href="{{ route('employees.index', array_filter(['search' => request('search'), 'status' => $currStatus])) }}"
                    class="px-3.5 h-8 rounded-full flex items-center gap-1.5 text-[11px] font-extrabold whitespace-nowrap {{ !$currUnit ? 'bg-[#009846] text-white' : 'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300' }}">
                     <span>Semua</span>
@@ -152,7 +154,7 @@
             </div>
 
             <!-- STATUS CHIPS -->
-            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <div data-ajax-links class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                 @foreach(['' => 'Semua Status', 'active' => 'Aktif', 'leave' => 'Cuti', 'inactive' => 'Nonaktif'] as $sv => $sl)
                     <a href="{{ route('employees.index', array_filter(['unit' => $currUnit, 'search' => request('search'), 'status' => $sv ?: null])) }}"
                        class="px-3 h-7 rounded-full flex items-center text-[10px] font-bold whitespace-nowrap {{ (string) $currStatus === (string) $sv ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900' : 'bg-slate-200/60 dark:bg-zinc-800/70 text-slate-600 dark:text-zinc-300' }}">
@@ -240,6 +242,7 @@
                 </div>
             @endif
         @endif
+        </div>
 
         <!-- BOTTOM SHEET: DETAIL PEGAWAI & AKSI -->
         <div x-show="detailEmp" x-cloak class="fixed inset-0 z-[70] flex items-end justify-center">

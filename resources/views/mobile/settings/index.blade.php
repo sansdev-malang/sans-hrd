@@ -22,10 +22,10 @@
                 <div class="pt-2 space-y-2.5 border-t border-slate-100 dark:border-zinc-800">
                     <span class="block text-[11px] font-bold text-slate-500">Tanggal Berlaku Piket per Unit</span>
                     @foreach($schoolUnits as $unit)
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-xs font-extrabold text-slate-800 dark:text-white">{{ $unit->name }}</span>
+                        <div class="flex items-center justify-between gap-2.5">
+                            <span class="text-xs font-extrabold text-slate-800 dark:text-white truncate">{{ $unit->name }}</span>
                             <input type="date" name="unit_picket_effective_dates[{{ $unit->id }}]" value="{{ old('unit_picket_effective_dates.' . $unit->id, $unit->picket_effective_date) }}"
-                                   class="h-10 px-3 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs font-mono">
+                                   class="h-11 px-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs font-mono shrink-0">
                         </div>
                     @endforeach
                 </div>

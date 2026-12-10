@@ -24,7 +24,11 @@
                 @endphp
                 <div class="w-16 h-16 rounded-2xl bg-white dark:bg-zinc-900 border-4 border-white dark:border-zinc-900 shadow-md overflow-hidden flex items-center justify-center font-extrabold text-lg text-[#009846]">
                     @if($empPhotoUrl)
-                        <img src="{{ $empPhotoUrl }}" alt="{{ $emp['name'] ?? $user->name }}" class="w-full h-full object-cover">
+                        <img src="{{ $empPhotoUrl }}" alt="{{ $emp['name'] ?? $user->name }}"
+                             data-photo-popup data-photo-name="{{ $emp['name'] ?? $user->name }}" data-photo-meta="{{ $emp['position'] ?? 'Pimpinan' }}"
+                             onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');"
+                             class="w-full h-full object-cover cursor-pointer">
+                        <span class="hidden">{{ strtoupper(substr($emp['name'] ?? $user->name, 0, 2)) }}</span>
                     @else
                         {{ strtoupper(substr($emp['name'] ?? $user->name, 0, 2)) }}
                     @endif
