@@ -672,6 +672,11 @@ class AttendanceLogController extends Controller
         $unitId = $request->query('unit_id');
         $position = $request->query('position');
 
+        if ($request->boolean('refresh')) {
+            \Illuminate\Support\Facades\Cache::forget('hrd_employees_all');
+            \Illuminate\Support\Facades\Cache::forget('sd_employees_all');
+        }
+
         // Extract unique positions (jabatan) from raw employee data using the renamed service method, filtered by unit if specified
         $rawEmployeesForPos = $this->service->getAllEmployees(true);
         $filteredEmployeesForPos = collect($rawEmployeesForPos);
@@ -696,9 +701,10 @@ class AttendanceLogController extends Controller
         }
         if (!empty($search)) {
             $rawEmployees = $rawEmployees->filter(function($e) use ($search) {
-                return stripos($e['name'], $search) !== false 
+                return stripos((string) ($e['name'] ?? ''), $search) !== false 
+                    || (isset($e['niy']) && stripos((string)$e['niy'], $search) !== false)
                     || (isset($e['zkteco_uid']) && stripos((string)$e['zkteco_uid'], $search) !== false) 
-                    || (isset($e['nuptk']) && stripos($e['nuptk'], $search) !== false);
+                    || (isset($e['nuptk']) && stripos((string)$e['nuptk'], $search) !== false);
             });
         }
         if (!empty($position)) {
