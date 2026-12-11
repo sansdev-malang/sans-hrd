@@ -74,6 +74,8 @@
             </div>
         </section>
 
+        @include('partials.mobile-pwa-card', ['pwaFallbackName' => 'SANS HRD'])
+
         <!-- QUICK SHORTCUTS (MAX 4, TANPA LIHAT SEMUA) -->
         <section class="space-y-2.5">
             <div class="flex items-center justify-between px-1">

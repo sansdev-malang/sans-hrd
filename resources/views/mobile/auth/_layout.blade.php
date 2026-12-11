@@ -107,8 +107,11 @@
 
     <!-- CONTENT CARD + BOTTOM EMBOSS -->
     <div class="saans-auth-body relative z-10 px-4">
-        <div class="w-full max-w-md mx-auto bg-white dark:bg-zinc-900 rounded-3xl shadow-xl border border-slate-200/70 dark:border-zinc-800 p-4 sm:p-5 space-y-2.5">
-            @yield('content')
+        <div class="w-full max-w-md mx-auto space-y-3">
+            <div class="w-full bg-white dark:bg-zinc-900 rounded-3xl shadow-xl border border-slate-200/70 dark:border-zinc-800 p-4 sm:p-5 space-y-2.5">
+                @yield('content')
+            </div>
+            @yield('after_card')
         </div>
 
         <!-- Emboss Nama Aplikasi -->

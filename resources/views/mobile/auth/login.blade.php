@@ -74,6 +74,10 @@
     </div>
 @endsection
 
+@section('after_card')
+    @include('partials.mobile-pwa-card', ['compact' => true, 'pwaFallbackName' => 'SANS HRD'])
+@endsection
+
 @push('scripts')
 <script>
     function toggleMobilePass(inputId, openId, closedId) {

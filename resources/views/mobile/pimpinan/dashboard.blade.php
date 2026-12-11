@@ -136,6 +136,8 @@
             </div>
         </section>
 
+        @include('partials.mobile-pwa-card', ['pwaFallbackName' => 'SANS HRD'])
+
         @if(!$emp)
             <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-200 text-xs space-y-1">
                 <p class="font-extrabold">Akun Belum Terhubung ke Pegawai</p>

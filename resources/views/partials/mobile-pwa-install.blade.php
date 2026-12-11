@@ -178,7 +178,7 @@
 (function () {
     const INSTALLED_KEY = 'saans_pwa_installed_v1';
     const SNOOZE_KEY = 'saans_pwa_snooze_until_v1';
-    const SNOOZE_MS = 24 * 60 * 60 * 1000;
+    const SNOOZE_MS = 6 * 60 * 60 * 1000;
     const APP_NAME = @json($pwaAppName);
 
     @if(file_exists(public_path('sw.js')))
@@ -205,6 +205,7 @@
     let deferredPrompt = null;
     let currentOpenedManually = false;
     let activeBannerMode = null;
+    let relatedAppsInstalled = false;
 
     function isStandalone() {
         return window.matchMedia('(display-mode: standalone)').matches
@@ -221,7 +222,7 @@
         || (/; wv\)/i.test(ua) && isAndroid);
 
     function syncTriggerVisibility(installedNow) {
-        const hide = installedNow || isStandalone();
+        const hide = Boolean(installedNow || isStandalone() || relatedAppsInstalled);
         document.querySelectorAll('[data-pwa-install-trigger]').forEach(function (el) {
             el.classList.toggle('hidden', hide);
             el.style.display = hide ? 'none' : '';
@@ -481,7 +482,7 @@
             return;
         }
         if (deferredPrompt) {
-            openModalMode('native');
+            triggerNativeInstall();
         } else if (isInAppBrowser) {
             openModalMode('inapp');
         } else if (isIOS) {
@@ -538,6 +539,7 @@
             try {
                 const related = await navigator.getInstalledRelatedApps();
                 if (related && related.length > 0) {
+                    relatedAppsInstalled = true;
                     markInstalled();
                     return;
                 }
@@ -546,10 +548,20 @@
 
         syncTriggerVisibility(false);
 
-        if (!isMarkedInstalled() && !isSnoozed() && (isInAppBrowser || isIOS)) {
-            setTimeout(function () {
-                showBanner(isInAppBrowser ? 'inapp' : 'ios');
-            }, 900);
+        if (!isMarkedInstalled() && !isSnoozed()) {
+            if (isInAppBrowser || isIOS) {
+                setTimeout(function () {
+                    if (!isStandalone() && !deferredPrompt) {
+                        showBanner(isInAppBrowser ? 'inapp' : 'ios');
+                    }
+                }, 900);
+            } else if (isAndroid) {
+                setTimeout(function () {
+                    if (!isStandalone() && !isMarkedInstalled() && !isSnoozed() && !deferredPrompt && activeBannerMode === null) {
+                        showBanner('android-help');
+                    }
+                }, 1500);
+            }
         }
     });
 })();
