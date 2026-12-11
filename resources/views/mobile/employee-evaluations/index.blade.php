@@ -45,37 +45,43 @@
          @open-mob-eval-detail.window="openDetail($event.detail.empKey)"
          @open-mob-eval-form.window="openForm($event.detail.empKey, $event.detail.evalItem || $event.detail.evalId || null)">
 
-        <!-- KPI COMPACT STRIP -->
+        <!-- COMPACT KPI BAR -->
         <div class="grid grid-cols-3 gap-2">
-            <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3 text-center shadow-2xs">
+            <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl px-3 py-2.5 text-center shadow-2xs">
                 <span class="block text-[10px] font-bold text-slate-400 uppercase">Pegawai</span>
                 <span class="block text-base font-extrabold text-slate-900 dark:text-white mt-0.5">{{ $stats['total_employees'] }}</span>
             </div>
-            <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3 text-center shadow-2xs">
-                <span class="block text-[10px] font-bold text-emerald-600 uppercase">Dibina</span>
+            <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl px-3 py-2.5 text-center shadow-2xs">
+                <span class="block text-[10px] font-bold text-[#009846] uppercase">Dibina</span>
                 <span class="block text-base font-extrabold text-[#009846] mt-0.5">{{ $stats['evaluated_employees'] }}</span>
             </div>
-            <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3 text-center shadow-2xs">
+            <a href="{{ route('employee-evaluations.index', array_filter(['unit' => request('unit'), 'eval_status' => request('eval_status') === 'unacknowledged' ? null : 'unacknowledged'])) }}"
+               data-ajax-link
+               class="bg-white dark:bg-zinc-900 border {{ request('eval_status') === 'unacknowledged' ? 'border-rose-400 ring-2 ring-rose-500/15' : 'border-slate-200/80 dark:border-zinc-800' }} rounded-2xl px-3 py-2.5 text-center shadow-2xs active:scale-[0.98] transition">
                 <span class="block text-[10px] font-bold text-rose-600 uppercase">Konfirmasi</span>
                 <span class="block text-base font-extrabold text-rose-600 mt-0.5">{{ $stats['unacknowledged_notes'] }}</span>
-            </div>
+            </a>
         </div>
 
         <!-- SEARCH -->
-        <form method="GET" action="{{ route('employee-evaluations.index') }}" class="flex items-center gap-2">
+        <form x-data="{ mobSearch: @js((string) request('search', '')) }" method="GET" action="{{ route('employee-evaluations.index') }}" class="flex items-center gap-2">
             <span data-ajax-sync="search-hidden">
                 @if(request('unit')) <input type="hidden" name="unit" value="{{ request('unit') }}"> @endif
                 @if(request('eval_status')) <input type="hidden" name="eval_status" value="{{ request('eval_status') }}"> @endif
             </span>
             <div class="relative flex-1 min-w-0">
                 <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                <input type="search" name="search" value="{{ request('search') }}" placeholder="Cari nama, NIY, atau kasus..."
-                       class="w-full h-11 pl-10 pr-3.5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-medium text-slate-800 dark:text-white focus:outline-none focus:border-[#009846] focus:ring-2 focus:ring-[#009846]/15">
+                <input type="text" name="search" x-model="mobSearch" placeholder="Cari nama, NIY, atau kasus..."
+                       class="w-full h-11 pl-10 pr-9 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-medium text-slate-800 dark:text-white focus:outline-none focus:border-[#009846] focus:ring-2 focus:ring-[#009846]/15">
+                <button type="button" x-show="mobSearch.trim() !== ''" x-cloak
+                        @click="mobSearch = ''; $nextTick(() => $el.closest('form').requestSubmit ? $el.closest('form').requestSubmit() : $el.closest('form').submit())"
+                        class="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-500 flex items-center justify-center text-xs font-bold"
+                        aria-label="Hapus pencarian">&times;</button>
             </div>
             <button type="submit" class="h-11 px-4 rounded-2xl bg-[#009846] hover:bg-emerald-700 text-white text-xs font-extrabold shrink-0 active:scale-95 transition">Cari</button>
         </form>
 
-        <!-- UNIT CHIPS -->
+        <!-- UNIT HORIZONTAL CHIPS -->
         <div data-ajax-links data-ajax-sync="unit-chips" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
             <a href="{{ route('employee-evaluations.index', array_filter(['search' => request('search'), 'eval_status' => request('eval_status')])) }}"
                class="px-3.5 h-8 rounded-full flex items-center text-[11px] font-extrabold whitespace-nowrap shrink-0 {{ !request('unit') ? 'bg-[#009846] text-white' : 'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300' }}">Semua Unit</a>
@@ -100,13 +106,13 @@
             @endphp
             @foreach($statusPills as $sKey => $sLabel)
                 <a href="{{ route('employee-evaluations.index', array_filter(['unit' => request('unit'), 'search' => request('search'), 'eval_status' => $sKey ?: null])) }}"
-                   class="px-3 h-7 rounded-full flex items-center text-[10px] font-extrabold whitespace-nowrap shrink-0 {{ (string) request('eval_status', '') === $sKey ? 'bg-slate-900 dark:bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300' }}">
+                   class="px-3 h-7 rounded-full flex items-center text-[10px] font-extrabold whitespace-nowrap shrink-0 {{ (string) request('eval_status', '') === $sKey ? 'bg-slate-900 dark:bg-emerald-600 text-white' : 'bg-slate-200/60 dark:bg-zinc-800/80 text-slate-600 dark:text-zinc-300' }}">
                     {{ $sLabel }}
                 </a>
             @endforeach
         </div>
 
-        <!-- EMPLOYEE CARDS LIST (AJAX RESULTS) -->
+        <!-- EMPLOYEE CARDS LIST (COMFORTABLE NATIVE LIST, TAP CARD TO OPEN TIMELINE SHEET) -->
         <div data-ajax-results class="space-y-3">
             <script type="application/json" id="mob-eval-page-data">@json($evalJsPayload)</script>
 
@@ -119,24 +125,30 @@
                         $unackCount = $emp['unacknowledged_count'] ?? 0;
                         $photoUrl = $emp['photo_url_resolved'] ?? '';
                     @endphp
-                    <div x-data="{ open: false }" class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-4 shadow-2xs space-y-3">
-                        <div class="flex items-start justify-between gap-2.5">
+                    <div @click="window.dispatchEvent(new CustomEvent('{{ $latest ? 'open-mob-eval-detail' : 'open-mob-eval-form' }}', { detail: { empKey: @js($empKey) } }))"
+                         class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-4 shadow-2xs space-y-2.5 active:scale-[0.99] transition cursor-pointer">
+                        <div class="flex items-center justify-between gap-2.5">
                             <div class="flex items-center gap-3 min-w-0">
                                 @if(!empty($photoUrl))
                                     <img src="{{ $photoUrl }}"
                                          alt="Foto {{ $emp['name'] }}"
                                          data-photo-popup
-                                         onclick="event.stopPropagation(); window.openSaansPhotoPopup?.(@js($photoUrl), @js($emp['name'] ?? 'Pegawai'), @js(strtoupper($emp['unit_name'] ?? '-') . ' • ' . ($emp['position'] ?? '-')))"
-                                         class="w-10 h-10 rounded-full object-cover shrink-0 border border-slate-200 dark:border-zinc-700 cursor-zoom-in">
+                                         @click.stop="window.openSaansPhotoPopup?.(@js($photoUrl), @js($emp['name'] ?? 'Pegawai'), @js(strtoupper($emp['unit_name'] ?? '-') . ' • ' . ($emp['position'] ?? '-')))"
+                                         class="w-11 h-11 rounded-2xl object-cover shrink-0 border border-slate-200 dark:border-zinc-700 cursor-zoom-in">
                                 @else
-                                    <div class="w-10 h-10 rounded-full bg-[#009846]/12 text-[#009846] dark:text-emerald-400 font-extrabold text-xs flex items-center justify-center shrink-0">
+                                    <div class="w-11 h-11 rounded-2xl bg-[#009846]/12 text-[#009846] dark:text-emerald-400 font-extrabold text-xs flex items-center justify-center shrink-0">
                                         {{ strtoupper(substr($emp['raw_name'] ?? $emp['name'], 0, 2)) }}
                                     </div>
                                 @endif
                                 <div class="min-w-0">
-                                    <span class="inline-block px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-[#009846] dark:text-emerald-400 text-[9px] font-extrabold uppercase">
-                                        {{ $emp['unit_name'] }}
-                                    </span>
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-[#009846] dark:text-emerald-400 text-[9px] font-extrabold uppercase">
+                                            {{ $emp['unit_name'] }}
+                                        </span>
+                                        @if($evalCount > 0)
+                                            <span class="text-[10px] font-bold text-slate-400">{{ $evalCount }} riwayat</span>
+                                        @endif
+                                    </div>
                                     <h3 class="text-sm font-extrabold text-slate-900 dark:text-white mt-0.5 truncate">{{ $emp['name'] }}</h3>
                                     <p class="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
                                         {{ !empty($emp['niy']) ? 'NIY: ' . $emp['niy'] . ' • ' : '' }}{{ $emp['position'] ?? ($emp['employee_type']['name'] ?? '-') }}
@@ -144,109 +156,61 @@
                                 </div>
                             </div>
                             <button type="button"
+                                    @click.stop
                                     onclick="window.dispatchEvent(new CustomEvent('open-mob-eval-form', { detail: { empKey: @js($empKey) } }))"
-                                    class="h-8 px-3 rounded-xl bg-[#009846] text-white text-[11px] font-extrabold shrink-0 active:scale-95 transition">
+                                    class="h-8 px-3 rounded-xl {{ $evalCount > 0 ? 'bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200' : 'bg-[#009846] text-white' }} text-[11px] font-extrabold shrink-0 active:scale-95 transition">
                                 {{ $evalCount > 0 ? '+ Tambah' : '+ Catat' }}
                             </button>
                         </div>
 
-                        @php
-                            $mobEvals = collect($emp['evaluations'] ?? [])->values();
-                        @endphp
                         @if($latest)
-                            <button type="button"
-                                    @click="open = !open"
-                                    class="w-full text-left pt-2.5 border-t border-slate-100 dark:border-zinc-800 space-y-1 active:opacity-80 transition block">
-                                <div class="flex items-center justify-between gap-2 flex-wrap">
-                                    @php
-                                        $latestIsUnackMob = ($latest->requires_acknowledgement ?? true) && is_null($latest->acknowledged_at);
-                                        $otherUnackMob = max(0, $unackCount - ($latestIsUnackMob ? 1 : 0));
-                                    @endphp
-                                    <div class="flex items-center gap-1.5 flex-wrap">
+                            @php
+                                $latestIsUnackMob = ($latest->requires_acknowledgement ?? true) && is_null($latest->acknowledged_at);
+                                $otherUnackMob = max(0, $unackCount - ($latestIsUnackMob ? 1 : 0));
+                            @endphp
+                            <div class="pt-2.5 border-t border-slate-100 dark:border-zinc-800 space-y-1">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="flex items-center gap-1.5 min-w-0">
                                         @if(!($latest->requires_acknowledgement ?? true))
-                                            <span class="inline-flex items-center gap-1.5 text-[10.5px] font-medium text-slate-500 dark:text-zinc-400">
+                                            <span class="inline-flex items-center gap-1 text-[10.5px] font-medium text-slate-500 dark:text-zinc-400">
                                                 <span class="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0"></span>
                                                 Arsip (Tanpa Popup)
                                             </span>
                                         @elseif($latest->acknowledged_at)
-                                            <span class="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-[#009846] dark:text-emerald-400">
+                                            <span class="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#009846] dark:text-emerald-400">
                                                 <span class="w-1.5 h-1.5 rounded-full bg-[#009846] shrink-0"></span>
                                                 Terkonfirmasi
                                             </span>
                                         @else
-                                            <span class="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-rose-600 dark:text-rose-400">
+                                            <span class="inline-flex items-center gap-1 text-[10.5px] font-semibold text-rose-600 dark:text-rose-400">
                                                 <span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
                                                 Menunggu konfirmasi pegawai
                                             </span>
                                         @endif
-                                        <span class="text-[10px] font-bold text-[#009846] dark:text-emerald-400">
-                                            &bull; {{ $evalCount }} pembinaan
-                                        </span>
                                     </div>
-                                    <div class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-400">
-                                        <span>{{ $latest->evaluation_date?->translatedFormat('d M Y') ?? '-' }}</span>
-                                        <svg :class="open ? 'rotate-180 text-[#009846]' : ''" class="w-3.5 h-3.5 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-                                    </div>
+                                    <span class="text-[10px] font-semibold text-slate-400 shrink-0">
+                                        {{ $latest->evaluation_date?->translatedFormat('d M Y') ?? '-' }}
+                                    </span>
                                 </div>
+
                                 @if($otherUnackMob > 0)
                                     <p class="text-[10px] font-semibold text-rose-600 dark:text-rose-400">
                                         + {{ $otherUnackMob }} catatan lama menunggu konfirmasi
                                     </p>
                                 @endif
-                                <p class="text-xs font-bold text-slate-800 dark:text-zinc-100 line-clamp-1">{{ $latest->case_title }}</p>
-                                <p class="text-[10.5px] font-semibold {{ $latest->status === \App\Models\EmployeeEvaluation::STATUS_RESOLVED ? 'text-[#009846] dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }}">
-                                    {{ \App\Models\EmployeeEvaluation::STATUSES[$latest->status] ?? $latest->status }}
-                                    <span class="font-normal text-slate-500 dark:text-zinc-400">&bull; {{ \Illuminate\Support\Str::limit($latest->follow_up, 55) }}</span>
-                                </p>
-                            </button>
 
-                            <div x-show="open" x-cloak class="pt-2.5 border-t border-slate-100 dark:border-zinc-800 space-y-2.5">
                                 <div class="flex items-center justify-between gap-2">
-                                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Riwayat ({{ $evalCount }} catatan)</span>
-                                    <a href="{{ route('employee-evaluations.pdf', [$emp['effective_unit_id'], $emp['effective_employee_id']]) }}" target="_blank"
-                                       class="text-[10.5px] font-bold text-[#009846] dark:text-emerald-400">Cetak PDF</a>
-                                </div>
-                                <div class="divide-y divide-slate-100 dark:divide-zinc-800 border-t border-slate-100 dark:border-zinc-800">
-                                    @foreach($mobEvals as $mIdx => $mEv)
-                                        <div class="py-2.5 space-y-1">
-                                            <div class="flex items-center justify-between gap-2">
-                                                <div class="flex items-center gap-1.5 flex-wrap">
-                                                    <span class="text-[10px] font-mono font-bold text-slate-400">#{{ $evalCount - $mIdx }}</span>
-                                                    <span class="text-[10.5px] font-bold text-slate-700 dark:text-zinc-200">{{ $mEv->evaluation_date?->translatedFormat('d M Y') ?? '-' }}</span>
-                                                    @if(!($mEv->requires_acknowledgement ?? true))
-                                                        <span class="inline-flex items-center gap-1 text-[10px] font-medium text-slate-500">
-                                                            <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Arsip (Tanpa Popup)
-                                                        </span>
-                                                    @elseif($mEv->acknowledged_at)
-                                                        <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-[#009846]">
-                                                            <span class="w-1.5 h-1.5 rounded-full bg-[#009846]"></span>Terkonfirmasi
-                                                        </span>
-                                                    @else
-                                                        <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-rose-600">
-                                                            <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Menunggu konfirmasi pegawai
-                                                        </span>
-                                                    @endif
-                                                </div>
-                                                <button type="button"
-                                                        onclick="window.dispatchEvent(new CustomEvent('open-mob-eval-form', { detail: { empKey: @js($empKey), evalId: {{ (int) $mEv->id }} } }))"
-                                                        class="text-[10px] font-bold text-[#009846] shrink-0">Edit</button>
-                                            </div>
-                                            <p class="text-xs font-bold text-slate-900 dark:text-zinc-100">{{ $mEv->case_title }}</p>
-                                            <p class="text-[11px] text-slate-600 dark:text-zinc-300 leading-relaxed">{{ $mEv->evaluation_result }}</p>
-                                            <p class="text-[10.5px] font-semibold {{ $mEv->status === \App\Models\EmployeeEvaluation::STATUS_RESOLVED ? 'text-[#009846]' : 'text-amber-600' }}">
-                                                {{ \App\Models\EmployeeEvaluation::STATUSES[$mEv->status] ?? $mEv->status }}:
-                                                <span class="font-normal text-slate-500 dark:text-zinc-400">{{ $mEv->follow_up }}</span>
-                                            </p>
-                                        </div>
-                                    @endforeach
+                                    <p class="text-xs font-bold text-slate-800 dark:text-zinc-100 truncate">{{ $latest->case_title }}</p>
+                                    <span class="text-[10px] font-bold shrink-0 {{ $latest->status === \App\Models\EmployeeEvaluation::STATUS_RESOLVED ? 'text-[#009846]' : 'text-amber-600' }}">
+                                        {{ \App\Models\EmployeeEvaluation::STATUSES[$latest->status] ?? $latest->status }}
+                                    </span>
                                 </div>
                             </div>
                         @else
-                            <button type="button"
-                                    onclick="window.dispatchEvent(new CustomEvent('open-mob-eval-form', { detail: { empKey: @js($empKey) } }))"
-                                    class="w-full pt-2.5 border-t border-slate-100 dark:border-zinc-800 text-left text-[11px] font-medium text-slate-400 active:opacity-80 transition">
-                                Belum ada catatan pembinaan — ketuk untuk isi
-                            </button>
+                            <div class="pt-2 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between text-[11px] text-slate-400">
+                                <span>Belum ada catatan pembinaan</span>
+                                <span class="font-bold text-[#009846]">Isi catatan &rarr;</span>
+                            </div>
                         @endif
                     </div>
                 @empty
@@ -265,36 +229,58 @@
             @endif
         </div>
 
-        <!-- BOTTOM SHEET 1: INFORMASI CATATAN & HASIL EVALUASI (CLEAN DOCUMENT LEDGER, NO NESTED CARDS) -->
+        <!-- BOTTOM SHEET 1: TIMELINE PEMBINAAN (PROFILE HEADER WITH PHOTO) -->
         <template x-teleport="body">
             <div x-show="showDetailSheet" x-cloak style="z-index: 9998;" class="fixed inset-0 z-[70] flex items-end justify-center">
                 <div @click="showDetailSheet = false" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"></div>
-                <div class="relative w-full max-w-xl bg-white dark:bg-zinc-900 rounded-t-3xl border-t border-slate-200 dark:border-zinc-800 shadow-2xl max-h-[88vh] flex flex-col overflow-hidden">
-                    <!-- STICKY HEADER -->
-                    <div class="shrink-0 px-5 pt-3 pb-4 bg-slate-900 dark:bg-zinc-950 text-white space-y-3">
-                        <div class="w-10 h-1 rounded-full bg-white/25 mx-auto"></div>
-                        <div class="flex items-start justify-between gap-2">
+                <div class="relative w-full max-w-xl bg-white dark:bg-zinc-900 rounded-t-3xl border-t border-slate-200 dark:border-zinc-800 shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
+                    <!-- CLEAN PROFILE HEADER WITH PHOTO -->
+                    <div class="shrink-0 px-5 pt-3 pb-4 bg-white dark:bg-zinc-900 border-b border-slate-100 dark:border-zinc-800 space-y-3">
+                        <div class="w-10 h-1 rounded-full bg-slate-300 dark:bg-zinc-700 mx-auto"></div>
+                        <div class="flex items-start justify-between gap-3">
                             <div class="flex items-center gap-3 min-w-0">
                                 <template x-if="selectedEmp.photo_url">
-                                    <img :src="selectedEmp.photo_url" :alt="'Foto ' + (selectedEmp.name || '')"
-                                         @click.stop="window.openSaansPhotoPopup?.(selectedEmp.photo_url, selectedEmp.name || 'Pegawai', (selectedEmp.unit_name || '-') + ' • ' + (selectedEmp.position || '-'))"
-                                         class="w-10 h-10 rounded-full object-cover border border-white/20 shrink-0 cursor-zoom-in">
+                                    <button type="button"
+                                            @click.stop="window.openSaansPhotoPopup?.(selectedEmp.photo_url, selectedEmp.name || 'Pegawai', (selectedEmp.unit_name || '-') + ' • ' + (selectedEmp.position || '-'))"
+                                            class="shrink-0 rounded-2xl overflow-hidden border border-slate-200 dark:border-zinc-700">
+                                        <img :src="selectedEmp.photo_url" :alt="'Foto ' + (selectedEmp.name || '')" class="w-12 h-12 object-cover">
+                                    </button>
+                                </template>
+                                <template x-if="!selectedEmp.photo_url">
+                                    <div class="w-12 h-12 rounded-2xl bg-[#009846]/12 text-[#009846] dark:text-emerald-400 font-extrabold text-sm flex items-center justify-center shrink-0"
+                                         x-text="(selectedEmp.name || 'P').substring(0, 2).toUpperCase()"></div>
                                 </template>
                                 <div class="min-w-0">
-                                    <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400 block">Riwayat Pembinaan HRD</span>
-                                    <h3 class="text-sm font-bold text-white truncate" x-text="selectedEmp.name || '-'"></h3>
-                                    <p class="text-[11px] text-slate-300 truncate" x-text="(selectedEmp.unit_name || '-') + ' • ' + (selectedEmp.position || '-')"></p>
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-[#009846] dark:text-emerald-400 text-[9.5px] font-extrabold uppercase"
+                                              x-text="selectedEmp.unit_name || '-'"></span>
+                                        <span class="text-[10px] font-bold text-slate-400">Timeline Pembinaan</span>
+                                    </div>
+                                    <h3 class="text-sm font-extrabold text-slate-900 dark:text-white truncate mt-0.5" x-text="selectedEmp.name || '-'"></h3>
+                                    <p class="text-[11px] text-slate-500 dark:text-zinc-400 truncate"
+                                       x-text="(selectedEmp.niy && selectedEmp.niy !== '-' ? ('NIY: ' + selectedEmp.niy + ' • ') : '') + (selectedEmp.position || '-')"></p>
                                 </div>
                             </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <template x-if="(selectedEmp.evaluations || []).length > 0">
-                                    <a :href="selectedEmp.pdf_url" target="_blank" class="h-8 px-2.5 rounded-lg bg-white/10 text-white text-[11px] font-bold flex items-center">PDF</a>
-                                </template>
-                                <button type="button" @click="switchDetailToForm()" class="h-8 px-2.5 rounded-lg bg-[#009846] text-white text-[11px] font-bold flex items-center">+ Tambah</button>
-                                <button type="button" @click="showDetailSheet = false" class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-slate-300" aria-label="Tutup">
-                                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-                                </button>
-                            </div>
+                            <button type="button" @click="showDetailSheet = false"
+                                    class="w-8 h-8 rounded-full bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-slate-500 dark:text-zinc-300 shrink-0"
+                                    aria-label="Tutup">
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                            </button>
+                        </div>
+
+                        <div class="flex items-center gap-2 pt-0.5">
+                            <template x-if="(selectedEmp.evaluations || []).length > 0">
+                                <a :href="selectedEmp.pdf_url" target="_blank"
+                                   class="flex-1 h-9 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800/70 text-slate-700 dark:text-zinc-200 text-xs font-bold flex items-center justify-center gap-1.5">
+                                    <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                                    <span>Cetak PDF</span>
+                                </a>
+                            </template>
+                            <button type="button" @click="switchDetailToForm()"
+                                    class="flex-1 h-9 rounded-xl bg-[#009846] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                                <span>Tambah Pembinaan</span>
+                            </button>
                         </div>
                     </div>
 
@@ -363,20 +349,39 @@
             </div>
         </template>
 
-        <!-- BOTTOM SHEET 2: FORM TAMBAH / EDIT PEMBINAAN -->
+        <!-- BOTTOM SHEET 2: FORM TAMBAH / EDIT PEMBINAAN (PROFILE HEADER WITH PHOTO) -->
         <template x-teleport="body">
             <div x-show="showFormSheet" x-cloak style="z-index: 9999;" class="fixed inset-0 z-[75] flex items-end justify-center">
                 <div @click="showFormSheet = false" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"></div>
-                <div class="relative w-full max-w-xl bg-white dark:bg-zinc-900 rounded-t-3xl border-t border-slate-200 dark:border-zinc-800 shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
-                    <div class="shrink-0 px-5 pt-3 pb-4 bg-slate-900 dark:bg-zinc-950 text-white space-y-2.5">
-                        <div class="w-10 h-1 rounded-full bg-white/25 mx-auto"></div>
-                        <div class="flex items-start justify-between gap-2">
-                            <div class="min-w-0">
-                                <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400 block" x-text="editingId ? 'Edit Catatan Pembinaan' : 'Input Pembinaan Mandiri'"></span>
-                                <h3 class="text-sm font-bold text-white truncate" x-text="selectedEmp.name || '-'"></h3>
-                                <p class="text-[11px] text-slate-300 truncate" x-text="(selectedEmp.unit_name || '-') + ' • ' + (selectedEmp.position || '-')"></p>
+                <div class="relative w-full max-w-xl bg-white dark:bg-zinc-900 rounded-t-3xl border-t border-slate-200 dark:border-zinc-800 shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+                    <!-- CLEAN PROFILE HEADER WITH PHOTO -->
+                    <div class="shrink-0 px-5 pt-3 pb-3.5 bg-white dark:bg-zinc-900 border-b border-slate-100 dark:border-zinc-800 space-y-2.5">
+                        <div class="w-10 h-1 rounded-full bg-slate-300 dark:bg-zinc-700 mx-auto"></div>
+                        <div class="flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <template x-if="selectedEmp.photo_url">
+                                    <button type="button"
+                                            @click.stop="window.openSaansPhotoPopup?.(selectedEmp.photo_url, selectedEmp.name || 'Pegawai', (selectedEmp.unit_name || '-') + ' • ' + (selectedEmp.position || '-'))"
+                                            class="shrink-0 rounded-2xl overflow-hidden border border-slate-200 dark:border-zinc-700">
+                                        <img :src="selectedEmp.photo_url" :alt="'Foto ' + (selectedEmp.name || '')" class="w-12 h-12 object-cover">
+                                    </button>
+                                </template>
+                                <template x-if="!selectedEmp.photo_url">
+                                    <div class="w-12 h-12 rounded-2xl bg-[#009846]/12 text-[#009846] dark:text-emerald-400 font-extrabold text-sm flex items-center justify-center shrink-0"
+                                         x-text="(selectedEmp.name || 'P').substring(0, 2).toUpperCase()"></div>
+                                </template>
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-[#009846] dark:text-emerald-400 text-[9.5px] font-extrabold uppercase"
+                                              x-text="editingId ? 'Edit Pembinaan' : 'Input Pembinaan'"></span>
+                                        <span class="text-[10px] font-bold uppercase text-slate-400" x-text="selectedEmp.unit_name || '-'"></span>
+                                    </div>
+                                    <h3 class="text-sm font-extrabold text-slate-900 dark:text-white truncate mt-0.5" x-text="selectedEmp.name || '-'"></h3>
+                                    <p class="text-[11px] text-slate-500 dark:text-zinc-400 truncate"
+                                       x-text="(selectedEmp.niy && selectedEmp.niy !== '-' ? ('NIY: ' + selectedEmp.niy + ' • ') : '') + (selectedEmp.position || '-')"></p>
+                                </div>
                             </div>
-                            <button type="button" @click="showFormSheet = false" class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-slate-300 shrink-0" aria-label="Tutup">
+                            <button type="button" @click="showFormSheet = false" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-slate-500 shrink-0" aria-label="Tutup">
                                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
                             </button>
                         </div>

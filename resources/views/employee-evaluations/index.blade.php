@@ -100,31 +100,33 @@
 
             <!-- FILTERS & SEARCH -->
             <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm w-full text-left">
-                <form id="eval-filter-form" data-no-loader="true" method="GET" action="{{ route('employee-evaluations.index') }}" class="flex flex-col lg:flex-row gap-2.5 items-stretch lg:items-center">
-                    <div x-data="{ searchVal: @js((string) request('search', '')) }" class="flex items-center flex-1 min-w-[220px] search-container bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden shadow-inner">
-                        <input type="text" name="search" x-model="searchVal" placeholder="Cari nama pegawai, NIY, jabatan, atau kasus..."
-                               style="border: none !important; outline: none !important; box-shadow: none !important;"
-                               class="w-full h-9 px-3 text-xs bg-transparent text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:ring-0">
-                        <button type="button" x-show="searchVal.trim() !== ''" @click="searchVal = ''; $nextTick(() => triggerEvalFilter($el));"
-                                class="h-9 px-2.5 text-slate-400 hover:text-slate-600 cursor-pointer bg-transparent border-0 flex items-center justify-center" title="Bersihkan pencarian">
-                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                        </button>
-                        <button type="submit"
-                                :class="searchVal.trim() !== '' ? 'bg-indigo-600 text-white' : 'bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300'"
-                                class="h-9 px-4 font-bold text-xs transition-all cursor-pointer whitespace-nowrap flex items-center justify-center border-l border-slate-200 dark:border-slate-800">
-                            Cari
-                        </button>
-                    </div>
+                <form id="eval-filter-form" data-no-loader="true" method="GET" action="{{ route('employee-evaluations.index') }}" class="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+                    <div class="flex flex-wrap items-center gap-2 flex-1">
+                        <div x-data="{ searchVal: @js((string) request('search', '')) }" class="flex items-center flex-1 min-w-[220px] search-container bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden shadow-inner focus-within:border-slate-300 dark:focus-within:border-slate-700">
+                            <input type="text" name="search" x-model="searchVal" placeholder="Cari nama pegawai, NIY, jabatan, atau kasus..."
+                                   style="border: none !important; outline: none !important; box-shadow: none !important;"
+                                   class="w-full h-9 px-3 text-xs bg-transparent text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:ring-0">
+                            <button type="button" x-show="searchVal.trim() !== ''" @click="searchVal = ''; $nextTick(() => triggerEvalFilter($el));"
+                                    class="h-9 px-2.5 text-slate-400 hover:text-slate-600 cursor-pointer bg-transparent border-0 flex items-center justify-center" title="Bersihkan pencarian">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button type="submit"
+                                    :class="searchVal.trim() !== '' ? 'bg-indigo-600 text-white dark:bg-indigo-500' : 'bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300'"
+                                    class="h-9 px-4 font-bold text-xs transition-all cursor-pointer whitespace-nowrap flex items-center justify-center border-l border-slate-200 dark:border-slate-800">
+                                Cari
+                            </button>
+                        </div>
 
-                    <div class="flex flex-wrap items-center gap-2 shrink-0">
-                        <select name="unit" onchange="triggerEvalFilter(this)" class="h-9 pl-3 pr-7 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-700 dark:text-slate-300 cursor-pointer">
+                        <select name="unit" onchange="triggerEvalFilter(this)"
+                                class="h-9 pl-3 pr-8 flex-1 sm:flex-initial sm:w-40 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer text-ellipsis overflow-hidden whitespace-nowrap">
                             <option value="">Semua Unit</option>
                             @foreach($schoolUnits as $unit)
                                 <option value="{{ $unit->id }}" {{ (string) request('unit') === (string) $unit->id ? 'selected' : '' }}>Unit {{ $unit->name }}</option>
                             @endforeach
                         </select>
 
-                        <select name="eval_status" onchange="triggerEvalFilter(this)" class="h-9 pl-3 pr-7 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-700 dark:text-slate-300 cursor-pointer">
+                        <select name="eval_status" onchange="triggerEvalFilter(this)"
+                                class="h-9 pl-3 pr-8 flex-1 sm:flex-initial sm:w-52 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer text-ellipsis overflow-hidden whitespace-nowrap">
                             <option value="">Semua Status</option>
                             <option value="unacknowledged" {{ request('eval_status') === 'unacknowledged' ? 'selected' : '' }}>Menunggu Konfirmasi Pegawai</option>
                             <option value="acknowledged" {{ request('eval_status') === 'acknowledged' ? 'selected' : '' }}>Terkonfirmasi</option>
@@ -134,19 +136,22 @@
                             <option value="none" {{ request('eval_status') === 'none' ? 'selected' : '' }}>Belum Ada Catatan</option>
                         </select>
 
-                        <select name="per_page" onchange="triggerEvalFilter(this)" class="h-9 pl-3 pr-7 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-700 dark:text-slate-300 cursor-pointer">
-                            @foreach([25, 50, 100] as $pp)
-                                <option value="{{ $pp }}" {{ (int) request('per_page', 50) === $pp ? 'selected' : '' }}>{{ $pp }} / hal</option>
-                            @endforeach
-                            <option value="all" {{ request('per_page') === 'all' ? 'selected' : '' }}>Semua</option>
-                        </select>
-
-                        @if(request()->anyFilled(['search', 'unit', 'eval_status']))
+                        @if(request()->anyFilled(['search', 'unit', 'eval_status']) || (request()->filled('per_page') && request('per_page') != 50))
                             <a href="{{ route('employee-evaluations.index') }}" data-no-loader="true"
-                               class="h-9 px-3 inline-flex items-center justify-center bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 rounded-lg reset-filter-btn" title="Reset Filter">
+                               class="h-9 px-3 inline-flex items-center justify-center gap-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 rounded-lg reset-filter-btn transition-colors" title="Reset Filter">
                                 <i data-lucide="x" class="w-4 h-4"></i>
                             </a>
                         @endif
+                    </div>
+
+                    <div class="flex items-center justify-end shrink-0">
+                        <select name="per_page" onchange="triggerEvalFilter(this)"
+                                class="h-9 pl-3 pr-8 w-full md:w-28 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer text-ellipsis overflow-hidden whitespace-nowrap">
+                            @foreach([25, 50, 100] as $pp)
+                                <option value="{{ $pp }}" {{ (int) request('per_page', 50) === $pp ? 'selected' : '' }}>{{ $pp }} baris</option>
+                            @endforeach
+                            <option value="all" {{ request('per_page') === 'all' ? 'selected' : '' }}>Semua</option>
+                        </select>
                     </div>
                 </form>
             </section>
@@ -506,26 +511,28 @@
                 <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs" @click="showDetailModal = false"></div>
                 <div class="flex min-h-full items-center justify-center p-4">
                     <div @click.stop class="relative w-full max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden text-left">
-                        <!-- FORMAL DOSSIER HEADER -->
-                        <div class="px-6 py-4 bg-slate-900 dark:bg-slate-950 text-white border-b border-slate-800 flex items-center justify-between gap-3">
+                        <!-- PROFILE HEADER WITH PHOTO -->
+                        <div class="px-6 py-4 bg-slate-50/90 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
                             <div class="flex items-center gap-3.5 min-w-0">
                                 <template x-if="selectedEmp.photo_url">
                                     <img :src="selectedEmp.photo_url" :alt="'Foto ' + (selectedEmp.name || '')"
                                          @click.stop="window.openSaansPhotoPopup?.(selectedEmp.photo_url, selectedEmp.name || 'Pegawai', (selectedEmp.unit_name || '-') + ' • ' + (selectedEmp.position || '-'))"
-                                         class="w-11 h-11 rounded-full object-cover border border-white/20 shrink-0 cursor-zoom-in">
+                                         class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl object-cover border border-slate-200 dark:border-slate-700 shadow-2xs shrink-0 cursor-zoom-in">
                                 </template>
                                 <template x-if="!selectedEmp.photo_url">
-                                    <div class="w-11 h-11 rounded-full bg-indigo-500 text-white font-bold text-sm flex items-center justify-center shrink-0"
+                                    <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60 font-extrabold text-base flex items-center justify-center shrink-0"
                                          x-text="(selectedEmp.name || 'P').substring(0, 2).toUpperCase()"></div>
                                 </template>
                                 <div class="min-w-0">
-                                    <span class="text-[10px] font-bold uppercase tracking-widest text-emerald-400 block">Timeline Pembinaan &amp; Evaluasi Pegawai</span>
-                                    <h3 class="text-sm sm:text-base font-bold text-white truncate" x-text="selectedEmp.name || '-'"></h3>
-                                    <p class="text-[11px] text-slate-300 truncate">
-                                        <span class="font-semibold text-white uppercase" x-text="selectedEmp.unit_name || '-'"></span>
-                                        <span class="mx-1.5 text-slate-500">&bull;</span>
-                                        <span>NIY: <span class="font-mono" x-text="selectedEmp.niy || '-'"></span></span>
-                                        <span class="mx-1.5 text-slate-500">&bull;</span>
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Timeline Pembinaan</span>
+                                        <span class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-[9.5px] font-bold uppercase text-slate-700 dark:text-slate-300"
+                                              x-text="selectedEmp.unit_name || '-'"></span>
+                                    </div>
+                                    <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate mt-0.5" x-text="selectedEmp.name || '-'"></h3>
+                                    <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                        <span>NIY: <span class="font-mono text-slate-700 dark:text-slate-300" x-text="selectedEmp.niy || '-'"></span></span>
+                                        <span class="mx-1.5 text-slate-300 dark:text-slate-600">&bull;</span>
                                         <span x-text="selectedEmp.position || '-'"></span>
                                     </p>
                                 </div>
@@ -533,19 +540,19 @@
                             <div class="flex items-center gap-2 shrink-0">
                                 <template x-if="(selectedEmp.evaluations || []).length > 0">
                                     <a :href="selectedEmp.pdf_url" target="_blank"
-                                       class="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors">
+                                       class="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors">
                                         <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
                                         <span>Cetak PDF</span>
                                     </a>
                                 </template>
                                 <button type="button"
                                         @click="switchDetailToForm()"
-                                        class="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer transition-colors">
+                                        class="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer transition-colors">
                                     <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                                     <span>Tambah Pembinaan</span>
                                 </button>
                                 <button type="button" @click="showDetailModal = false"
-                                        class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer transition-colors"
+                                        class="w-8 h-8 rounded-full bg-slate-200/70 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-300 cursor-pointer transition-colors"
                                         aria-label="Tutup">
                                     <i data-lucide="x" class="w-4 h-4"></i>
                                 </button>
@@ -683,16 +690,35 @@
                 <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs" @click="showFormModal = false"></div>
                 <div class="flex min-h-full items-center justify-center p-4">
                     <div @click.stop class="relative w-full max-w-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden text-left">
-                        <div class="px-6 py-4 bg-slate-900 dark:bg-slate-950 text-white border-b border-slate-800 flex items-center justify-between gap-3">
-                            <div class="min-w-0">
-                                <span class="text-[10px] font-bold uppercase tracking-widest text-emerald-400 block"
-                                      x-text="editingId ? 'Perbarui Catatan Pembinaan' : 'Input Pembinaan Mandiri'"></span>
-                                <h3 class="text-sm sm:text-base font-bold text-white truncate" x-text="selectedEmp.name || '-'"></h3>
-                                <p class="text-[11px] text-slate-300 truncate"
-                                   x-text="(selectedEmp.unit_name || '-') + ' • ' + (selectedEmp.position || '-')"></p>
+                        <!-- PROFILE HEADER WITH PHOTO -->
+                        <div class="px-6 py-4 bg-slate-50/90 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-3.5 min-w-0">
+                                <template x-if="selectedEmp.photo_url">
+                                    <img :src="selectedEmp.photo_url" :alt="'Foto ' + (selectedEmp.name || '')"
+                                         @click.stop="window.openSaansPhotoPopup?.(selectedEmp.photo_url, selectedEmp.name || 'Pegawai', (selectedEmp.unit_name || '-') + ' • ' + (selectedEmp.position || '-'))"
+                                         class="w-12 h-12 rounded-2xl object-cover border border-slate-200 dark:border-slate-700 shadow-2xs shrink-0 cursor-zoom-in">
+                                </template>
+                                <template x-if="!selectedEmp.photo_url">
+                                    <div class="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60 font-extrabold text-sm flex items-center justify-center shrink-0"
+                                         x-text="(selectedEmp.name || 'P').substring(0, 2).toUpperCase()"></div>
+                                </template>
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400"
+                                              x-text="editingId ? 'Edit Catatan Pembinaan' : 'Input Pembinaan Mandiri'"></span>
+                                        <span class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-[9.5px] font-bold uppercase text-slate-700 dark:text-slate-300"
+                                              x-text="selectedEmp.unit_name || '-'"></span>
+                                    </div>
+                                    <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate mt-0.5" x-text="selectedEmp.name || '-'"></h3>
+                                    <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                        <span>NIY: <span class="font-mono text-slate-700 dark:text-slate-300" x-text="selectedEmp.niy || '-'"></span></span>
+                                        <span class="mx-1.5 text-slate-300 dark:text-slate-600">&bull;</span>
+                                        <span x-text="selectedEmp.position || '-'"></span>
+                                    </p>
+                                </div>
                             </div>
                             <button type="button" @click="showFormModal = false"
-                                    class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer shrink-0 transition-colors"
+                                    class="w-8 h-8 rounded-full bg-slate-200/70 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-300 cursor-pointer shrink-0 transition-colors"
                                     aria-label="Tutup">
                                 <i data-lucide="x" class="w-4 h-4"></i>
                             </button>
