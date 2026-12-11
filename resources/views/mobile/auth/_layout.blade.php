@@ -39,24 +39,32 @@
         html, body {
             font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
             overscroll-behavior-y: none;
+            height: 100%;
+            overflow: hidden;
         }
         .saans-auth-shell {
-            min-height: 100vh;
-            min-height: 100dvh;
+            height: 100vh;
+            height: 100dvh;
+            max-height: 100dvh;
             display: flex;
             flex-direction: column;
+            overflow: hidden;
         }
         .saans-auth-hero {
-            padding-top: max(1.15rem, env(safe-area-inset-top));
-            padding-bottom: 2.35rem;
+            flex-shrink: 0;
+            padding-top: max(0.85rem, env(safe-area-inset-top));
+            padding-bottom: 1.85rem;
         }
         .saans-auth-body {
             flex: 1 1 auto;
+            min-height: 0;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            margin-top: -1.5rem;
-            padding-bottom: max(1.15rem, env(safe-area-inset-bottom));
+            overflow-y: auto;
+            overscroll-behavior-y: contain;
+            margin-top: -1.15rem;
+            padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
         }
         .saans-footer-emboss {
             font-family: 'Nasalization Rg', 'Plus Jakarta Sans', system-ui, sans-serif;
@@ -83,29 +91,29 @@
         <div class="absolute -left-10 bottom-0 w-32 h-32 rounded-full bg-black/10 blur-xl"></div>
 
         <div class="relative max-w-md mx-auto flex flex-col items-center text-center">
-            <div class="w-14 h-14 rounded-2xl bg-white shadow-lg p-1.5 flex items-center justify-center mb-2.5">
+            <div class="w-12 h-12 rounded-2xl bg-white shadow-lg p-1.5 flex items-center justify-center mb-1.5">
                 @if(setting('app_logo'))
                     <img src="/storage/{{ ltrim(setting('app_logo'), '/') }}" alt="Logo {{ $authAppName }}" class="w-full h-full object-contain">
                 @else
-                    <div class="w-full h-full rounded-xl bg-[#009846] text-white font-black text-xl flex items-center justify-center">
+                    <div class="w-full h-full rounded-xl bg-[#009846] text-white font-black text-lg flex items-center justify-center">
                         {{ substr($authAppName, 0, 1) }}
                     </div>
                 @endif
             </div>
-            <h1 class="text-lg font-extrabold tracking-tight leading-tight">{{ $authAppName }}</h1>
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight">{{ $authAppName }}</h1>
             <p class="text-[11px] text-emerald-100/90 mt-0.5 font-medium">{{ $authUnitName }}</p>
         </div>
     </div>
 
     <!-- CONTENT CARD + BOTTOM EMBOSS -->
     <div class="saans-auth-body relative z-10 px-4">
-        <div class="w-full max-w-md mx-auto bg-white dark:bg-zinc-900 rounded-3xl shadow-xl border border-slate-200/70 dark:border-zinc-800 p-5 space-y-3.5">
+        <div class="w-full max-w-md mx-auto bg-white dark:bg-zinc-900 rounded-3xl shadow-xl border border-slate-200/70 dark:border-zinc-800 p-4 sm:p-5 space-y-2.5">
             @yield('content')
         </div>
 
         <!-- Emboss Nama Aplikasi -->
-        <div aria-hidden="true" class="pt-3 pb-1 flex flex-col items-center justify-center text-center select-none pointer-events-none">
-            <span class="saans-footer-emboss text-base sm:text-lg font-black leading-none">{{ strtoupper($authAppName) }}</span>
+        <div aria-hidden="true" class="pt-2 pb-0.5 shrink-0 flex flex-col items-center justify-center text-center select-none pointer-events-none">
+            <span class="saans-footer-emboss text-sm sm:text-base font-black leading-none">{{ strtoupper($authAppName) }}</span>
         </div>
     </div>
 

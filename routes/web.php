@@ -174,6 +174,13 @@ Route::middleware(['auth', 'role:hrd'])->group(function () {
     Route::get('performance-reports', [\App\Http\Controllers\PerformanceReportController::class, 'index'])->name('performance-reports.index');
     Route::get('performance-reports/{id}', [\App\Http\Controllers\PerformanceReportController::class, 'show'])->name('performance-reports.show');
 
+    // Employee Evaluations (HRD Coaching & Mentoring Notes)
+    Route::get('employee-evaluations', [\App\Http\Controllers\EmployeeEvaluationController::class, 'index'])->name('employee-evaluations.index');
+    Route::post('employee-evaluations', [\App\Http\Controllers\EmployeeEvaluationController::class, 'store'])->name('employee-evaluations.store');
+    Route::put('employee-evaluations/{evaluation}', [\App\Http\Controllers\EmployeeEvaluationController::class, 'update'])->name('employee-evaluations.update');
+    Route::delete('employee-evaluations/{evaluation}', [\App\Http\Controllers\EmployeeEvaluationController::class, 'destroy'])->name('employee-evaluations.destroy');
+    Route::get('employee-evaluations/{unitId}/{employeeId}/pdf', [\App\Http\Controllers\EmployeeEvaluationController::class, 'exportPdf'])->name('employee-evaluations.pdf');
+
     // Layanan SDM (Mockup / Tahap Pengembangan)
     Route::get('layanan-sdm', [\App\Http\Controllers\LayananSdmController::class, 'index'])->name('layanan-sdm.index');
 });

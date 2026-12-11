@@ -15,6 +15,7 @@
                     'employees.diplomas' => 'Arsip Ijazah Pegawai',
                     'performance-reports.index' => 'Rapor Kinerja',
                     'performance-reports.show' => 'Detail Rapor Kinerja',
+                    'employee-evaluations.index' => 'Evaluasi Pegawai',
                     'attendance-logs.index' => 'Data Kehadiran',
                     'attendance-history.index' => 'Riwayat Kehadiran',
                     'attendance-percentage-reports.index' => 'Persentase Kehadiran',

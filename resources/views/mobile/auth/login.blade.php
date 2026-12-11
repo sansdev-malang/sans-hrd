@@ -12,7 +12,7 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('login') }}" class="space-y-3" onsubmit="handleMobileLogin(this)">
+    <form method="POST" action="{{ route('login') }}" class="space-y-2.5" onsubmit="handleMobileLogin(this)">
         @csrf
 
         <div class="space-y-1">
@@ -23,7 +23,7 @@
                 </span>
                 <input id="mobile_email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username"
                        placeholder="email@sekolahanaksaleh.sch.id"
-                       class="w-full h-11 pl-10 pr-4 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 focus:border-[#009846] focus:ring-2 focus:ring-[#009846]/15 outline-none text-slate-900 dark:text-white @error('email') border-rose-500 @enderror">
+                       class="w-full h-10 pl-10 pr-4 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 focus:border-[#009846] focus:ring-2 focus:ring-[#009846]/15 outline-none text-slate-900 dark:text-white @error('email') border-rose-500 @enderror">
             </div>
             @error('email')
                 <p class="text-[11px] font-bold text-rose-500">{{ $message }}</p>
@@ -43,7 +43,7 @@
                 </span>
                 <input id="mobile_password" type="password" name="password" required autocomplete="current-password"
                        placeholder="Masukkan password"
-                       class="w-full h-11 pl-10 pr-12 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 focus:border-[#009846] focus:ring-2 focus:ring-[#009846]/15 outline-none text-slate-900 dark:text-white @error('password') border-rose-500 @enderror">
+                       class="w-full h-10 pl-10 pr-12 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 focus:border-[#009846] focus:ring-2 focus:ring-[#009846]/15 outline-none text-slate-900 dark:text-white @error('password') border-rose-500 @enderror">
                 <button type="button" onclick="toggleMobilePass('mobile_password', 'm-eye-open', 'm-eye-closed')" class="absolute inset-y-0 right-0 px-3.5 flex items-center text-slate-400">
                     <i id="m-eye-open" data-lucide="eye" class="w-4 h-4"></i>
                     <i id="m-eye-closed" data-lucide="eye-off" class="w-4 h-4 hidden"></i>
@@ -60,13 +60,13 @@
         </label>
 
         <button type="submit" id="m-login-btn"
-                class="w-full h-11 rounded-2xl bg-[#009846] hover:bg-[#007d3a] active:scale-[0.98] text-white font-extrabold text-sm shadow-lg shadow-[#009846]/25 transition-all flex items-center justify-center gap-2">
+                class="w-full h-10 rounded-2xl bg-[#009846] hover:bg-[#007d3a] active:scale-[0.98] text-white font-extrabold text-sm shadow-lg shadow-[#009846]/25 transition-all flex items-center justify-center gap-2">
             <span id="m-login-spin" class="hidden w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
             <span id="m-login-label">Masuk Sekarang</span>
         </button>
     </form>
 
-    <div class="pt-2.5 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2 text-[11px] text-slate-400">
+    <div class="pt-2 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2 text-[11px] text-slate-400">
         <span>SAANS Mobile HRIS</span>
         <a href="{{ route('ui-mode.switch', 'desktop') }}" class="font-bold text-slate-600 dark:text-zinc-300 underline">
             Mode Desktop

@@ -8,6 +8,7 @@
             ['route' => 'employees.index', 'params' => ['tab' => 'mutations'], 'icon' => 'arrow-left-right', 'label' => 'Mutasi Unit', 'color' => 'bg-sky-50 dark:bg-sky-950/50 text-sky-600'],
             ['route' => 'employees.documents.index', 'icon' => 'folder-open', 'label' => 'Dokumen Pegawai', 'color' => 'bg-purple-50 dark:bg-purple-950/50 text-purple-600'],
             ['route' => 'performance-reports.index', 'icon' => 'bar-chart-2', 'label' => 'Rapor Kinerja', 'color' => 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600'],
+            ['route' => 'employee-evaluations.index', 'icon' => 'clipboard-list', 'label' => 'Evaluasi Pegawai', 'color' => 'bg-emerald-50 dark:bg-emerald-950/50 text-[#009846]'],
         ];
 
         $groups['Presensi & Jadwal'] = [
