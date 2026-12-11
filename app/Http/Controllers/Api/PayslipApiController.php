@@ -51,9 +51,22 @@ class PayslipApiController extends Controller
 
         $month = $request->query('month', $defaultPeriod);
 
+        $mutatedOutIdsForMonth = EmployeeMutation::where('from_school_unit_id', $unit->id)
+            ->get(['from_employee_id', 'mutation_date'])
+            ->filter(function ($m) use ($month) {
+                if (!$m->mutation_date) {
+                    return true;
+                }
+                return $month >= $m->mutation_date->format('Y-m');
+            })
+            ->pluck('from_employee_id')
+            ->map(fn ($id) => (int) $id)
+            ->flip();
+
         $payslips = Payslip::where('school_unit_id', $unit->id)
             ->where('period', $month)
-            ->get();
+            ->get()
+            ->reject(fn ($p) => $mutatedOutIdsForMonth->has((int) $p->employee_id));
 
         $formatted = $payslips->map(fn ($p) => $this->formatPayslip($p, $p->employee_id))->keyBy('employee_id');
 

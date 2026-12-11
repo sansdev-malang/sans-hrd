@@ -40,9 +40,24 @@ class PayslipController extends Controller
         $search = $request->query('search');
 
         // Fetch all active employees from units for payslips
-        $allEmployees = $this->schoolUnitService->getAllEmployees(true); 
-        
-        $employeesCollection = collect($allEmployees);
+        $allEmployees = $this->schoolUnitService->getAllEmployees(true);
+        $mutatedOutCutoffs = AttendanceEmployeeHelper::resolveMutationOutCutoffs();
+
+        $employeesCollection = collect($allEmployees)->filter(function ($emp) use ($mutatedOutCutoffs, $month) {
+            if (str_starts_with(trim((string) ($emp['notes'] ?? '')), '[Mutasi] Dipindahkan')) {
+                return false;
+            }
+            $uId = (int) ($emp['unit_id'] ?? 0);
+            $eId = (int) ($emp['id'] ?? 0);
+            $key = $uId . '_' . $eId;
+            if ($uId && $eId && isset($mutatedOutCutoffs[$key])) {
+                $mutMonth = substr((string) $mutatedOutCutoffs[$key], 0, 7);
+                if ($month >= $mutMonth) {
+                    return false;
+                }
+            }
+            return true;
+        });
 
         if ($unitId) {
             $employeesCollection = $employeesCollection->filter(function ($emp) use ($unitId) {
