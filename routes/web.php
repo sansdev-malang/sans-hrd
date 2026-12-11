@@ -178,6 +178,7 @@ Route::middleware(['auth', 'role:hrd'])->group(function () {
     Route::get('employee-evaluations', [\App\Http\Controllers\EmployeeEvaluationController::class, 'index'])->name('employee-evaluations.index');
     Route::post('employee-evaluations', [\App\Http\Controllers\EmployeeEvaluationController::class, 'store'])->name('employee-evaluations.store');
     Route::put('employee-evaluations/{evaluation}', [\App\Http\Controllers\EmployeeEvaluationController::class, 'update'])->name('employee-evaluations.update');
+    Route::patch('employee-evaluations/{evaluation}/archive', [\App\Http\Controllers\EmployeeEvaluationController::class, 'archive'])->name('employee-evaluations.archive');
     Route::delete('employee-evaluations/{evaluation}', [\App\Http\Controllers\EmployeeEvaluationController::class, 'destroy'])->name('employee-evaluations.destroy');
     Route::get('employee-evaluations/{unitId}/{employeeId}/pdf', [\App\Http\Controllers\EmployeeEvaluationController::class, 'exportPdf'])->name('employee-evaluations.pdf');
 
@@ -206,6 +207,10 @@ Route::middleware(['throttle:60,1', 'verify_school_unit_token'])->prefix('api')-
     Route::post('sync/clear-employee-cache', [\App\Http\Controllers\Api\EmployeeSyncApiController::class, 'clearCache']);
     Route::post('sync/employee-document', [\App\Http\Controllers\Api\DocumentSyncApiController::class, 'storeOrUpdate']);
     Route::post('sync/employee-document/delete', [\App\Http\Controllers\Api\DocumentSyncApiController::class, 'destroy']);
+
+    // Employee Evaluations Sync & Acknowledgement Endpoints (from units)
+    Route::get('employee-evaluations', [\App\Http\Controllers\Api\EvaluationSyncApiController::class, 'index']);
+    Route::post('employee-evaluations/acknowledge', [\App\Http\Controllers\Api\EvaluationSyncApiController::class, 'acknowledge']);
 });
 
 // PKG Integration API - PROTECTED with PKG Token

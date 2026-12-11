@@ -25,9 +25,14 @@
                     'follow_up' => $ev->follow_up,
                     'status' => $ev->status,
                     'status_label' => \App\Models\EmployeeEvaluation::STATUSES[$ev->status] ?? $ev->status,
+                    'requires_acknowledgement' => (bool) ($ev->requires_acknowledgement ?? true),
+                    'is_acknowledged' => ! is_null($ev->acknowledged_at),
+                    'acknowledged_at_label' => $ev->acknowledged_at ? $ev->acknowledged_at->timezone('Asia/Jakarta')->translatedFormat('d M Y, H:i') : null,
+                    'acknowledged_by_name' => $ev->acknowledged_by_name,
                     'creator_name' => $ev->creator->name ?? 'HRD',
                     'updated_at_label' => $ev->updated_at ? $ev->updated_at->format('d/m/Y H:i') : '-',
                     'update_url' => route('employee-evaluations.update', $ev->id),
+                    'archive_url' => route('employee-evaluations.archive', $ev->id),
                     'delete_url' => route('employee-evaluations.destroy', $ev->id),
                 ];
             })->values()->all(),
@@ -39,7 +44,7 @@
     <div class="p-3.5 sm:p-5 lg:p-6 space-y-4 sm:space-y-5 text-left"
          x-data="employeeEvaluationApp()"
          @open-eval-detail.window="openDetail($event.detail.empKey)"
-         @open-eval-form.window="openForm($event.detail.empKey, $event.detail.evalItem || null)">
+         @open-eval-form.window="openForm($event.detail.empKey, $event.detail.evalItem || $event.detail.evalId || null)">
 
         @if($errors->any())
             <div class="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-medium space-y-1">
@@ -56,9 +61,9 @@
             <section class="flex flex-col md:flex-row justify-between items-start md:items-center gap-2 sm:gap-3 w-full text-left">
                 <div class="flex flex-col gap-0.5">
                     <h2 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50">Evaluasi &amp; Pembinaan Pegawai</h2>
-                    <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">Daftar seluruh pegawai lintas unit untuk mencatat hasil pembinaan mandiri, tanggal, kasus, dan tindak lanjut.</p>
+                    <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">Kelola catatan pembinaan mandiri pegawai lintas unit dan pantau status konfirmasi dari portal unit.</p>
                 </div>
-                <a href="{{ route('employees.index') }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-2xs shrink-0">
+                <a href="{{ route('employees.index') }}" class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-2xs shrink-0">
                     <i data-lucide="users-2" class="w-3.5 h-3.5"></i>
                     <span>Data Pegawai</span>
                 </a>
@@ -66,63 +71,70 @@
 
             <!-- KPI SUMMARY STRIP -->
             <section class="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full text-xs">
-                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/60 dark:border-indigo-900/40 text-indigo-800 dark:text-indigo-300 shadow-2xs">
-                    <i data-lucide="users" class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0"></i>
-                    <span class="font-medium text-[11px] text-slate-600 dark:text-slate-400">Total Pegawai:</span>
-                    <span class="font-bold text-xs font-mono text-indigo-700 dark:text-indigo-300">{{ $stats['total_employees'] }}</span>
+                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 shadow-2xs">
+                    <i data-lucide="users" class="w-3.5 h-3.5 text-slate-500 shrink-0"></i>
+                    <span class="font-medium text-[11px] text-slate-500 dark:text-slate-400">Total Pegawai:</span>
+                    <span class="font-bold text-xs font-mono text-slate-900 dark:text-slate-100">{{ $stats['total_employees'] }}</span>
                 </div>
                 <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-900/40 text-emerald-800 dark:text-emerald-300 shadow-2xs">
                     <i data-lucide="clipboard-check" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"></i>
                     <span class="font-medium text-[11px] text-slate-600 dark:text-slate-400">Sudah Dibina:</span>
                     <span class="font-bold text-xs font-mono text-emerald-700 dark:text-emerald-300">{{ $stats['evaluated_employees'] }}</span>
                 </div>
+                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-900/40 text-rose-800 dark:text-rose-300 shadow-2xs">
+                    <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0"></i>
+                    <span class="font-medium text-[11px] text-slate-600 dark:text-slate-400">Menunggu Konfirmasi:</span>
+                    <span class="font-bold text-xs font-mono text-rose-700 dark:text-rose-300">{{ $stats['unacknowledged_notes'] }}</span>
+                </div>
                 <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-900/40 text-amber-800 dark:text-amber-300 shadow-2xs">
                     <i data-lucide="clock-3" class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0"></i>
                     <span class="font-medium text-[11px] text-slate-600 dark:text-slate-400">Dalam Pemantauan:</span>
                     <span class="font-bold text-xs font-mono text-amber-700 dark:text-amber-300">{{ $stats['monitoring_employees'] }}</span>
                 </div>
-                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 shadow-2xs">
-                    <i data-lucide="file-text" class="w-3.5 h-3.5 text-slate-500 shrink-0"></i>
-                    <span class="font-medium text-[11px] text-slate-500 dark:text-slate-400">Total Catatan:</span>
-                    <span class="font-bold text-xs font-mono text-slate-800 dark:text-slate-200">{{ $stats['total_notes'] }}</span>
+                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/60 dark:border-indigo-900/40 text-indigo-800 dark:text-indigo-300 shadow-2xs">
+                    <i data-lucide="file-text" class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0"></i>
+                    <span class="font-medium text-[11px] text-slate-600 dark:text-slate-400">Total Catatan:</span>
+                    <span class="font-bold text-xs font-mono text-indigo-700 dark:text-indigo-300">{{ $stats['total_notes'] }}</span>
                 </div>
             </section>
 
             <!-- FILTERS & SEARCH -->
             <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm w-full text-left">
-                <form id="eval-filter-form" data-no-loader="true" method="GET" action="{{ route('employee-evaluations.index') }}" class="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-                    <div class="flex flex-wrap items-center gap-2 flex-1">
-                        <div x-data="{ searchVal: @js((string) request('search', '')) }" class="flex items-center flex-1 min-w-[220px] search-container bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden shadow-inner">
-                            <input type="text" name="search" x-model="searchVal" placeholder="Cari nama pegawai, NIY, jabatan, atau kasus..."
-                                   style="border: none !important; outline: none !important; box-shadow: none !important;"
-                                   class="w-full h-9 px-3 text-xs bg-transparent text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:ring-0">
-                            <button type="button" x-show="searchVal.trim() !== ''" @click="searchVal = ''; $nextTick(() => triggerEvalFilter($el));"
-                                    class="h-9 px-2.5 text-slate-400 hover:text-slate-600 cursor-pointer bg-transparent border-0 flex items-center justify-center" title="Bersihkan pencarian">
-                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                            </button>
-                            <button type="submit"
-                                    :class="searchVal.trim() !== '' ? 'bg-indigo-600 text-white' : 'bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300'"
-                                    class="h-9 px-4 font-bold text-xs transition-all cursor-pointer whitespace-nowrap flex items-center justify-center border-l border-slate-200 dark:border-slate-800">
-                                Cari
-                            </button>
-                        </div>
+                <form id="eval-filter-form" data-no-loader="true" method="GET" action="{{ route('employee-evaluations.index') }}" class="flex flex-col lg:flex-row gap-2.5 items-stretch lg:items-center">
+                    <div x-data="{ searchVal: @js((string) request('search', '')) }" class="flex items-center flex-1 min-w-[220px] search-container bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden shadow-inner">
+                        <input type="text" name="search" x-model="searchVal" placeholder="Cari nama pegawai, NIY, jabatan, atau kasus..."
+                               style="border: none !important; outline: none !important; box-shadow: none !important;"
+                               class="w-full h-9 px-3 text-xs bg-transparent text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:ring-0">
+                        <button type="button" x-show="searchVal.trim() !== ''" @click="searchVal = ''; $nextTick(() => triggerEvalFilter($el));"
+                                class="h-9 px-2.5 text-slate-400 hover:text-slate-600 cursor-pointer bg-transparent border-0 flex items-center justify-center" title="Bersihkan pencarian">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button type="submit"
+                                :class="searchVal.trim() !== '' ? 'bg-indigo-600 text-white' : 'bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300'"
+                                class="h-9 px-4 font-bold text-xs transition-all cursor-pointer whitespace-nowrap flex items-center justify-center border-l border-slate-200 dark:border-slate-800">
+                            Cari
+                        </button>
+                    </div>
 
-                        <select name="unit" onchange="triggerEvalFilter(this)" class="h-9 px-3 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-700 dark:text-slate-300 cursor-pointer">
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <select name="unit" onchange="triggerEvalFilter(this)" class="h-9 pl-3 pr-7 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-700 dark:text-slate-300 cursor-pointer">
                             <option value="">Semua Unit</option>
                             @foreach($schoolUnits as $unit)
                                 <option value="{{ $unit->id }}" {{ (string) request('unit') === (string) $unit->id ? 'selected' : '' }}>Unit {{ $unit->name }}</option>
                             @endforeach
                         </select>
 
-                        <select name="eval_status" onchange="triggerEvalFilter(this)" class="h-9 px-3 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-700 dark:text-slate-300 cursor-pointer">
-                            <option value="">Semua Status Evaluasi</option>
+                        <select name="eval_status" onchange="triggerEvalFilter(this)" class="h-9 pl-3 pr-7 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-700 dark:text-slate-300 cursor-pointer">
+                            <option value="">Semua Status</option>
+                            <option value="unacknowledged" {{ request('eval_status') === 'unacknowledged' ? 'selected' : '' }}>Menunggu Konfirmasi Pegawai</option>
+                            <option value="acknowledged" {{ request('eval_status') === 'acknowledged' ? 'selected' : '' }}>Terkonfirmasi</option>
                             <option value="has_notes" {{ request('eval_status') === 'has_notes' ? 'selected' : '' }}>Sudah Ada Pembinaan</option>
                             <option value="monitoring" {{ request('eval_status') === 'monitoring' ? 'selected' : '' }}>Dalam Pemantauan</option>
-                            <option value="resolved" {{ request('eval_status') === 'resolved' ? 'selected' : '' }}>Selesai Dibina</option>
+                            <option value="resolved" {{ request('eval_status') === 'resolved' ? 'selected' : '' }}>Pembinaan Selesai</option>
                             <option value="none" {{ request('eval_status') === 'none' ? 'selected' : '' }}>Belum Ada Catatan</option>
                         </select>
 
-                        <select name="per_page" onchange="triggerEvalFilter(this)" class="h-9 px-3 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-700 dark:text-slate-300 cursor-pointer">
+                        <select name="per_page" onchange="triggerEvalFilter(this)" class="h-9 pl-3 pr-7 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-700 dark:text-slate-300 cursor-pointer">
                             @foreach([25, 50, 100] as $pp)
                                 <option value="{{ $pp }}" {{ (int) request('per_page', 50) === $pp ? 'selected' : '' }}>{{ $pp }} / hal</option>
                             @endforeach
@@ -145,31 +157,45 @@
                     <table class="w-full text-left border-collapse text-xs">
                         <thead>
                             <tr class="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase text-[10px] font-bold">
-                                <th class="px-4 py-3 w-12">No</th>
-                                <th class="px-4 py-3 min-w-[230px]">Pegawai</th>
-                                <th class="px-4 py-3 w-28">Unit</th>
-                                <th class="px-4 py-3 min-w-[290px]">Hasil Evaluasi</th>
-                                <th class="px-4 py-3 min-w-[210px]">Tanggal &amp; Tindak Lanjut</th>
-                                <th class="px-4 py-3 text-right w-44">Aksi</th>
+                                <th class="px-4 py-3 w-11 text-center">No</th>
+                                <th class="px-4 py-3 min-w-[200px]">Pegawai</th>
+                                <th class="px-4 py-3 w-20">Unit</th>
+                                <th class="px-4 py-3 w-28 whitespace-nowrap">Tanggal</th>
+                                <th class="px-4 py-3 min-w-[240px]">Hasil Evaluasi</th>
+                                <th class="px-4 py-3 min-w-[190px]">Tindak Lanjut</th>
+                                <th class="px-4 py-3 min-w-[195px]">Status</th>
+                                <th class="px-4 py-3 text-right w-32">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-100 dark:divide-slate-800/70">
+                        @php
+                            $colors = ['#6366f1', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#14b8a6', '#f43f5e', '#0ea5e9', '#d946ef'];
+                        @endphp
+                        @forelse($employees as $idx => $emp)
                             @php
-                                $colors = ['#6366f1', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#14b8a6', '#f43f5e', '#0ea5e9', '#d946ef'];
+                                $empKey = (string) ($emp['effective_unit_id'] . '-' . $emp['effective_employee_id']);
+                                $evals = collect($emp['evaluations'] ?? [])->values();
+                                $latest = $emp['latest_evaluation'];
+                                $evalCount = $evals->count();
+                                $unackCount = $emp['unacknowledged_count'] ?? 0;
+                                $rowNum = ($employees->firstItem() ?? 1) + $idx;
+                                $photoUrl = $emp['photo_url_resolved'] ?? '';
+                                $unitLower = strtolower((string) ($emp['unit_name'] ?? ''));
+                                $avatarColor = $colors[$idx % count($colors)];
                             @endphp
-                            @forelse($employees as $idx => $emp)
-                                @php
-                                    $empKey = (string) ($emp['effective_unit_id'] . '-' . $emp['effective_employee_id']);
-                                    $latest = $emp['latest_evaluation'];
-                                    $evalCount = $emp['evaluation_count'];
-                                    $rowNum = ($employees->firstItem() ?? 1) + $idx;
-                                    $photoUrl = $emp['photo_url_resolved'] ?? '';
-                                    $unitLower = strtolower((string) ($emp['unit_name'] ?? ''));
-                                    $avatarColor = $colors[$idx % count($colors)];
-                                @endphp
-                                <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/35 transition-colors align-top">
-                                    <td class="px-4 py-3.5 text-slate-500 dark:text-slate-400 font-medium">
-                                        {{ $rowNum }}
+                            <tbody x-data="{ open: false }" class="border-b border-slate-200 dark:border-slate-800">
+                                <tr @if($evalCount > 0) @click="open = !open" :class="open ? 'bg-slate-50/90 dark:bg-slate-800/45' : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/35'" @else class="hover:bg-slate-50/50 dark:hover:bg-slate-800/25" @endif
+                                    class="transition-colors align-top {{ $evalCount > 0 ? 'cursor-pointer' : '' }}">
+                                    <td class="px-4 py-3.5 text-center text-slate-500 dark:text-slate-400 font-medium">
+                                        <div class="inline-flex items-center gap-1.5">
+                                            @if($evalCount > 0)
+                                                <svg :class="open ? 'rotate-90 text-indigo-600 dark:text-indigo-400' : 'text-slate-400'"
+                                                     class="w-3.5 h-3.5 transition-transform duration-150 shrink-0"
+                                                     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                                    <path d="m9 18 6-6-6-6"/>
+                                                </svg>
+                                            @endif
+                                            <span>{{ $rowNum }}</span>
+                                        </div>
                                     </td>
                                     <td class="px-4 py-3.5">
                                         <div class="flex items-center gap-3">
@@ -186,11 +212,9 @@
                                                 </div>
                                             @endif
                                             <div class="min-w-0">
-                                                <button type="button"
-                                                        onclick="window.dispatchEvent(new CustomEvent('{{ $latest ? 'open-eval-detail' : 'open-eval-form' }}', { detail: { empKey: @js($empKey) } }))"
-                                                        class="text-left font-bold text-slate-900 dark:text-slate-100 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer">
+                                                <div class="font-bold text-slate-900 dark:text-slate-100">
                                                     {{ $emp['name'] }}
-                                                </button>
+                                                </div>
                                                 <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-1.5">
                                                     @if(!empty($emp['niy']))
                                                         <span class="font-mono text-slate-600 dark:text-slate-300">NIY: {{ $emp['niy'] }}</span>
@@ -212,62 +236,89 @@
                                             <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/40 uppercase">{{ $emp['unit_name'] }}</span>
                                         @endif
                                     </td>
-                                    <td class="px-4 py-3.5">
+                                    <td class="px-4 py-3.5 whitespace-nowrap">
                                         @if($latest)
-                                            <button type="button"
-                                                    onclick="window.dispatchEvent(new CustomEvent('open-eval-detail', { detail: { empKey: @js($empKey) } }))"
-                                                    title="Klik untuk melihat detail catatan &amp; hasil evaluasi"
-                                                    class="w-full text-left group rounded-lg p-2 -m-2 hover:bg-indigo-50/70 dark:hover:bg-indigo-950/30 transition-colors cursor-pointer">
-                                                <div class="flex flex-wrap items-center gap-1.5 mb-1">
-                                                    @if($latest->status === \App\Models\EmployeeEvaluation::STATUS_RESOLVED)
-                                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60">
-                                                            Selesai
-                                                        </span>
-                                                    @else
-                                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60">
-                                                            Dalam Pemantauan
-                                                        </span>
-                                                    @endif
-                                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 group-hover:bg-indigo-100 group-hover:text-indigo-700 dark:group-hover:bg-indigo-900/50 dark:group-hover:text-indigo-300 transition-colors">
-                                                        <i data-lucide="eye" class="w-2.5 h-2.5"></i>
-                                                        {{ $evalCount }} catatan
-                                                    </span>
-                                                </div>
-                                                <div class="font-semibold text-slate-800 dark:text-slate-100 line-clamp-1 group-hover:text-indigo-700 dark:group-hover:text-indigo-300">
-                                                    Kasus: {{ \Illuminate\Support\Str::limit($latest->case_title, 70) }}
-                                                </div>
-                                                <div class="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2 mt-0.5">
-                                                    {{ \Illuminate\Support\Str::limit($latest->evaluation_result, 110) }}
-                                                </div>
-                                            </button>
-                                        @else
-                                            <button type="button"
-                                                    onclick="window.dispatchEvent(new CustomEvent('open-eval-form', { detail: { empKey: @js($empKey) } }))"
-                                                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 text-[11px] font-medium text-slate-400 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer">
-                                                <i data-lucide="edit-3" class="w-3 h-3"></i>
-                                                <span>Belum ada hasil evaluasi — klik untuk isi</span>
-                                            </button>
-                                        @endif
-                                    </td>
-                                    <td class="px-4 py-3.5">
-                                        @if($latest)
-                                            <div class="inline-flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                                                <i data-lucide="calendar" class="w-3 h-3 text-slate-400"></i>
-                                                <span>{{ $latest->evaluation_date?->translatedFormat('d M Y') ?? '-' }}</span>
+                                            <div class="font-semibold text-slate-800 dark:text-slate-100">
+                                                {{ $latest->evaluation_date?->translatedFormat('d M Y') ?? '-' }}
                                             </div>
-                                            <div class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 mt-0.5">
-                                                {{ \Illuminate\Support\Str::limit($latest->follow_up, 85) }}
+                                            <div class="text-[10.5px] text-indigo-600 dark:text-indigo-400 font-semibold mt-0.5">
+                                                {{ $evalCount }} pembinaan
                                             </div>
                                         @else
                                             <span class="text-slate-400">-</span>
                                         @endif
                                     </td>
-                                    <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                                    <td class="px-4 py-3.5">
+                                        @if($latest)
+                                            <div class="font-semibold text-slate-900 dark:text-slate-100 line-clamp-1">
+                                                {{ $latest->case_title }}
+                                            </div>
+                                            <p class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5 leading-relaxed">
+                                                {{ $latest->evaluation_result }}
+                                            </p>
+                                        @else
+                                            <button type="button"
+                                                    @click.stop
+                                                    onclick="window.dispatchEvent(new CustomEvent('open-eval-form', { detail: { empKey: @js($empKey) } }))"
+                                                    class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer">
+                                                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                                                <span>Belum ada catatan — klik untuk isi</span>
+                                            </button>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-3.5">
+                                        @if($latest)
+                                            <div class="text-[11px] font-bold {{ $latest->status === \App\Models\EmployeeEvaluation::STATUS_RESOLVED ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }}">
+                                                {{ \App\Models\EmployeeEvaluation::STATUSES[$latest->status] ?? $latest->status }}
+                                            </div>
+                                            <p class="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-1 mt-0.5 leading-relaxed">
+                                                {{ $latest->follow_up }}
+                                            </p>
+                                        @else
+                                            <span class="text-slate-400">-</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-3.5 whitespace-nowrap">
+                                        @if($latest)
+                                            @php
+                                                $latestIsUnack = ($latest->requires_acknowledgement ?? true) && is_null($latest->acknowledged_at);
+                                                $otherUnackCount = max(0, $unackCount - ($latestIsUnack ? 1 : 0));
+                                            @endphp
+                                            @if(!($latest->requires_acknowledgement ?? true))
+                                                <div class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0"></span>
+                                                    <span>Arsip (Tanpa Popup)</span>
+                                                </div>
+                                            @elseif($latest->acknowledged_at)
+                                                <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                                                    <span>Terkonfirmasi</span>
+                                                </div>
+                                                <div class="text-[10px] text-slate-400 font-mono mt-0.5 pl-3">
+                                                    {{ $latest->acknowledged_at->timezone('Asia/Jakarta')->translatedFormat('d M Y, H:i') }}
+                                                </div>
+                                            @else
+                                                <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
+                                                    <span>Menunggu konfirmasi pegawai</span>
+                                                </div>
+                                            @endif
+
+                                            @if($otherUnackCount > 0)
+                                                <div class="text-[10px] font-semibold text-rose-600 dark:text-rose-400 mt-1 pl-3">
+                                                    + {{ $otherUnackCount }} catatan lama menunggu konfirmasi
+                                                </div>
+                                            @endif
+                                        @else
+                                            <span class="text-slate-400">-</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-3.5 text-right whitespace-nowrap" @click.stop>
                                         <div class="inline-flex items-center justify-end gap-1.5">
                                             @if($evalCount > 0)
                                                 <button type="button"
                                                         onclick="window.dispatchEvent(new CustomEvent('open-eval-detail', { detail: { empKey: @js($empKey) } }))"
-                                                        title="Lihat info catatan &amp; hasil evaluasi"
+                                                        title="Lihat popup arsip &amp; cetak PDF"
                                                         class="h-8 px-2.5 inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-semibold transition-colors cursor-pointer">
                                                     <i data-lucide="eye" class="w-3.5 h-3.5"></i>
                                                     <span>Detail</span>
@@ -282,17 +333,141 @@
                                         </div>
                                     </td>
                                 </tr>
-                            @empty
+
+                                @if($evalCount > 0)
+                                    <tr x-show="open" x-cloak>
+                                        <td colspan="8" class="bg-slate-50/80 dark:bg-slate-950/50 px-5 py-4 border-t border-slate-200/70 dark:border-slate-800">
+                                            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                                                <div class="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                                                    Riwayat Pembinaan &mdash; {{ $emp['name'] }} ({{ $evalCount }} catatan)
+                                                </div>
+                                                <div class="flex items-center gap-2">
+                                                    <a href="{{ route('employee-evaluations.pdf', [$emp['effective_unit_id'], $emp['effective_employee_id']]) }}" target="_blank"
+                                                       class="h-7 px-2.5 inline-flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 text-[11px] font-semibold transition-colors">
+                                                        <i data-lucide="file-text" class="w-3 h-3"></i>
+                                                        <span>Cetak PDF</span>
+                                                    </a>
+                                                    <button type="button"
+                                                            onclick="window.dispatchEvent(new CustomEvent('open-eval-form', { detail: { empKey: @js($empKey) } }))"
+                                                            class="h-7 px-2.5 inline-flex items-center gap-1 rounded-md bg-slate-900 dark:bg-indigo-600 text-white hover:bg-slate-800 text-[11px] font-semibold cursor-pointer transition-colors">
+                                                        <i data-lucide="plus" class="w-3 h-3"></i>
+                                                        <span>Tambah Catatan</span>
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            <div class="border border-slate-200/90 dark:border-slate-800 rounded-lg overflow-hidden bg-white dark:bg-slate-900">
+                                                <table class="w-full text-left border-collapse text-xs">
+                                                    <thead>
+                                                        <tr class="bg-slate-100/75 dark:bg-slate-950/70 border-b border-slate-200/80 dark:border-slate-800 text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                                                            <th class="px-3.5 py-2.5 w-12 text-center">#</th>
+                                                            <th class="px-3.5 py-2.5 w-32 whitespace-nowrap">Tanggal</th>
+                                                            <th class="px-3.5 py-2.5 min-w-[230px]">Hasil Evaluasi</th>
+                                                            <th class="px-3.5 py-2.5 min-w-[190px]">Tindak Lanjut</th>
+                                                            <th class="px-3.5 py-2.5 w-48 whitespace-nowrap">Status</th>
+                                                            <th class="px-3.5 py-2.5 w-28 text-right">Aksi</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800/80">
+                                                        @foreach($evals as $i => $ev)
+                                                            <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/25 align-top">
+                                                                <td class="px-3.5 py-3 text-center font-mono text-[11px] font-bold text-slate-400">
+                                                                    #{{ $evalCount - $i }}
+                                                                </td>
+                                                                <td class="px-3.5 py-3 whitespace-nowrap">
+                                                                    <div class="font-semibold text-slate-800 dark:text-slate-100">
+                                                                        {{ $ev->evaluation_date?->translatedFormat('d M Y') ?? '-' }}
+                                                                    </div>
+                                                                    <div class="text-[10.5px] text-slate-400 mt-0.5">
+                                                                        Oleh {{ $ev->creator->name ?? 'HRD' }}
+                                                                    </div>
+                                                                </td>
+                                                                <td class="px-3.5 py-3">
+                                                                    <div class="font-semibold text-slate-900 dark:text-slate-100">
+                                                                        {{ $ev->case_title }}
+                                                                    </div>
+                                                                    <p class="text-[11px] text-slate-600 dark:text-slate-400 whitespace-pre-line leading-relaxed mt-1">
+                                                                        {{ $ev->evaluation_result }}
+                                                                    </p>
+                                                                </td>
+                                                                <td class="px-3.5 py-3">
+                                                                    <div class="text-[11px] font-bold {{ $ev->status === \App\Models\EmployeeEvaluation::STATUS_RESOLVED ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }}">
+                                                                        {{ \App\Models\EmployeeEvaluation::STATUSES[$ev->status] ?? $ev->status }}
+                                                                    </div>
+                                                                    <p class="text-[11px] text-slate-600 dark:text-slate-400 whitespace-pre-line leading-relaxed mt-1">
+                                                                        {{ $ev->follow_up }}
+                                                                    </p>
+                                                                </td>
+                                                                <td class="px-3.5 py-3 whitespace-nowrap">
+                                                                    @if(!($ev->requires_acknowledgement ?? true))
+                                                                        <div class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                                                            <span class="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0"></span>
+                                                                            <span>Arsip (Tanpa Popup)</span>
+                                                                        </div>
+                                                                    @elseif($ev->acknowledged_at)
+                                                                        <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                                                                            <span>Terkonfirmasi</span>
+                                                                        </div>
+                                                                        <div class="text-[10px] text-slate-400 font-mono mt-0.5 pl-3">
+                                                                            {{ $ev->acknowledged_at->timezone('Asia/Jakarta')->translatedFormat('d M Y, H:i') }} WIB
+                                                                        </div>
+                                                                    @else
+                                                                        <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                                                                            <span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
+                                                                            <span>Menunggu konfirmasi pegawai</span>
+                                                                        </div>
+                                                                    @endif
+                                                                </td>
+                                                                <td class="px-3.5 py-3 text-right whitespace-nowrap">
+                                                                    <div class="inline-flex items-center justify-end gap-1.5">
+                                                                        @if(($ev->requires_acknowledgement ?? true) && is_null($ev->acknowledged_at))
+                                                                            <form method="POST" action="{{ route('employee-evaluations.archive', $ev->id) }}" onsubmit="return confirm('Ubah catatan tanggal {{ $ev->evaluation_date?->translatedFormat('d M Y') }} menjadi Arsip (tanpa popup konfirmasi pegawai)?')" class="inline">
+                                                                                @csrf
+                                                                                @method('PATCH')
+                                                                                <button type="submit"
+                                                                                        title="Nonaktifkan popup konfirmasi untuk catatan lama ini"
+                                                                                        class="h-7 px-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 text-slate-600 dark:text-slate-300 text-[11px] font-semibold cursor-pointer">
+                                                                                    Jadikan Arsip
+                                                                                </button>
+                                                                            </form>
+                                                                        @endif
+                                                                        <button type="button"
+                                                                                onclick="window.dispatchEvent(new CustomEvent('open-eval-form', { detail: { empKey: @js($empKey), evalId: {{ (int) $ev->id }} } }))"
+                                                                                class="h-7 px-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-indigo-400 text-slate-700 dark:text-slate-200 hover:text-indigo-600 text-[11px] font-semibold cursor-pointer">
+                                                                            Edit
+                                                                        </button>
+                                                                        <form method="POST" action="{{ route('employee-evaluations.destroy', $ev->id) }}" onsubmit="return confirm('Hapus catatan pembinaan ini?')" class="inline">
+                                                                            @csrf
+                                                                            @method('DELETE')
+                                                                            <button type="submit"
+                                                                                    class="h-7 px-2.5 rounded-md border border-rose-200/70 dark:border-rose-900/50 bg-rose-50/60 dark:bg-rose-950/30 hover:bg-rose-100 text-rose-600 dark:text-rose-400 text-[11px] font-semibold cursor-pointer">
+                                                                                Hapus
+                                                                            </button>
+                                                                        </form>
+                                                                    </div>
+                                                                </td>
+                                                            </tr>
+                                                        @endforeach
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @endif
+                            </tbody>
+                        @empty
+                            <tbody>
                                 <tr>
-                                    <td colspan="6" class="px-6 py-12 text-center text-slate-400">
+                                    <td colspan="8" class="px-6 py-12 text-center text-slate-400">
                                         <div class="flex flex-col items-center justify-center gap-2">
                                             <i data-lucide="clipboard-list" class="w-8 h-8 text-slate-300 dark:text-slate-700"></i>
                                             <p class="text-xs">Tidak ada data pegawai yang sesuai dengan filter saat ini.</p>
                                         </div>
                                     </td>
                                 </tr>
-                            @endforelse
-                        </tbody>
+                            </tbody>
+                        @endforelse
                     </table>
                 </div>
 
@@ -325,34 +500,32 @@
             </section>
         </div>
 
-        <!-- POPUP 1: INFORMASI CATATAN & HASIL EVALUASI PEGAWAI (READ VIEW) -->
+        <!-- POPUP 1: INFORMASI CATATAN & HASIL EVALUASI PEGAWAI (TIMELINE VIEW) -->
         <template x-teleport="body">
             <div x-show="showDetailModal" x-cloak class="fixed inset-0 z-[70] overflow-y-auto" role="dialog" aria-modal="true">
                 <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs" @click="showDetailModal = false"></div>
                 <div class="flex min-h-full items-center justify-center p-4">
                     <div @click.stop class="relative w-full max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden text-left">
-                        <!-- HEADER -->
-                        <div class="px-5 py-4 bg-slate-50 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-                            <div class="flex items-center gap-3 min-w-0">
+                        <!-- FORMAL DOSSIER HEADER -->
+                        <div class="px-6 py-4 bg-slate-900 dark:bg-slate-950 text-white border-b border-slate-800 flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-3.5 min-w-0">
                                 <template x-if="selectedEmp.photo_url">
                                     <img :src="selectedEmp.photo_url" :alt="'Foto ' + (selectedEmp.name || '')"
                                          @click.stop="window.openSaansPhotoPopup?.(selectedEmp.photo_url, selectedEmp.name || 'Pegawai', (selectedEmp.unit_name || '-') + ' • ' + (selectedEmp.position || '-'))"
-                                         class="w-11 h-11 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0 cursor-zoom-in">
+                                         class="w-11 h-11 rounded-full object-cover border border-white/20 shrink-0 cursor-zoom-in">
                                 </template>
                                 <template x-if="!selectedEmp.photo_url">
-                                    <div class="w-11 h-11 rounded-full bg-indigo-600 text-white font-bold text-sm flex items-center justify-center shrink-0"
+                                    <div class="w-11 h-11 rounded-full bg-indigo-500 text-white font-bold text-sm flex items-center justify-center shrink-0"
                                          x-text="(selectedEmp.name || 'P').substring(0, 2).toUpperCase()"></div>
                                 </template>
                                 <div class="min-w-0">
-                                    <div class="flex items-center gap-2">
-                                        <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Informasi Hasil Evaluasi &amp; Pembinaan</span>
-                                    </div>
-                                    <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-50 truncate" x-text="selectedEmp.name || '-'"></h3>
-                                    <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                                        <span class="font-bold text-slate-700 dark:text-slate-300 uppercase" x-text="selectedEmp.unit_name || '-'"></span>
-                                        <span class="mx-1">&bull;</span>
+                                    <span class="text-[10px] font-bold uppercase tracking-widest text-emerald-400 block">Timeline Pembinaan &amp; Evaluasi Pegawai</span>
+                                    <h3 class="text-sm sm:text-base font-bold text-white truncate" x-text="selectedEmp.name || '-'"></h3>
+                                    <p class="text-[11px] text-slate-300 truncate">
+                                        <span class="font-semibold text-white uppercase" x-text="selectedEmp.unit_name || '-'"></span>
+                                        <span class="mx-1.5 text-slate-500">&bull;</span>
                                         <span>NIY: <span class="font-mono" x-text="selectedEmp.niy || '-'"></span></span>
-                                        <span class="mx-1">&bull;</span>
+                                        <span class="mx-1.5 text-slate-500">&bull;</span>
                                         <span x-text="selectedEmp.position || '-'"></span>
                                     </p>
                                 </div>
@@ -360,89 +533,140 @@
                             <div class="flex items-center gap-2 shrink-0">
                                 <template x-if="(selectedEmp.evaluations || []).length > 0">
                                     <a :href="selectedEmp.pdf_url" target="_blank"
-                                       class="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900 text-xs font-semibold hover:bg-rose-100">
+                                       class="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors">
                                         <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
                                         <span>Cetak PDF</span>
                                     </a>
                                 </template>
                                 <button type="button"
                                         @click="switchDetailToForm()"
-                                        class="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer">
+                                        class="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer transition-colors">
                                     <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                                     <span>Tambah Pembinaan</span>
                                 </button>
                                 <button type="button" @click="showDetailModal = false"
-                                        class="w-8 h-8 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                                        class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer transition-colors"
                                         aria-label="Tutup">
                                     <i data-lucide="x" class="w-4 h-4"></i>
                                 </button>
                             </div>
                         </div>
 
-                        <!-- BODY: RIWAYAT CATATAN -->
-                        <div class="p-5 max-h-[75vh] overflow-y-auto space-y-3.5">
+                        <!-- TIMELINE SUMMARY BAR -->
+                        <template x-if="(selectedEmp.evaluations || []).length > 0">
+                            <div class="px-6 py-2.5 bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-x-5 gap-y-1 text-[11px]">
+                                <span class="text-slate-500 dark:text-slate-400">
+                                    Total Riwayat: <strong class="text-slate-900 dark:text-slate-100" x-text="(selectedEmp.evaluations || []).length + ' pembinaan'"></strong>
+                                </span>
+                                <span class="text-emerald-600 dark:text-emerald-400">
+                                    Terkonfirmasi: <strong x-text="(selectedEmp.evaluations || []).filter(e => e.is_acknowledged).length"></strong>
+                                </span>
+                                <span class="text-rose-600 dark:text-rose-400">
+                                    Menunggu Konfirmasi: <strong x-text="(selectedEmp.evaluations || []).filter(e => e.requires_acknowledgement && !e.is_acknowledged).length"></strong>
+                                </span>
+                                <span class="text-amber-600 dark:text-amber-400">
+                                    Dalam Pemantauan: <strong x-text="(selectedEmp.evaluations || []).filter(e => e.status === 'monitoring').length"></strong>
+                                </span>
+                            </div>
+                        </template>
+
+                        <!-- CHRONOLOGICAL VERTICAL TIMELINE -->
+                        <div class="max-h-[68vh] overflow-y-auto px-6 py-5">
                             <template x-if="(selectedEmp.evaluations || []).length === 0">
-                                <div class="p-8 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-center space-y-2">
+                                <div class="py-8 text-center space-y-2.5">
                                     <p class="text-xs text-slate-500 dark:text-slate-400">Belum ada catatan pembinaan untuk pegawai ini.</p>
                                     <button type="button" @click="switchDetailToForm()"
-                                            class="h-8 px-4 rounded-lg bg-indigo-600 text-white text-xs font-semibold cursor-pointer">
+                                            class="h-8 px-4 rounded-lg bg-slate-900 dark:bg-indigo-600 text-white text-xs font-semibold cursor-pointer">
                                         + Tambah Pembinaan Sekarang
                                     </button>
                                 </div>
                             </template>
 
-                            <template x-for="(ev, idx) in (selectedEmp.evaluations || [])" :key="ev.id">
-                                <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 p-4 space-y-3">
-                                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-slate-800 pb-2.5">
-                                        <div class="flex flex-wrap items-center gap-2">
-                                            <span class="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-600 dark:text-slate-300"
-                                                  x-text="'#' + ((selectedEmp.evaluations || []).length - idx)"></span>
-                                            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-100">
-                                                <i data-lucide="calendar" class="w-3.5 h-3.5 text-indigo-500"></i>
-                                                <span x-text="ev.evaluation_date_label"></span>
-                                            </span>
-                                            <span :class="ev.status === 'resolved' ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200/70 dark:border-emerald-800/60' : 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200/70 dark:border-amber-800/60'"
-                                                  class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border"
-                                                  x-text="ev.status_label"></span>
-                                            <span class="text-[11px] text-slate-400">
-                                                Dicatat oleh <span class="font-semibold text-slate-600 dark:text-slate-300" x-text="ev.creator_name"></span>
-                                            </span>
-                                        </div>
-                                        <div class="flex items-center gap-1.5">
-                                            <button type="button" @click="switchDetailToForm(ev)"
-                                                    class="h-7 px-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-slate-700 dark:text-slate-200 hover:text-indigo-600 text-[11px] font-semibold cursor-pointer">
-                                                Edit
-                                            </button>
-                                            <form method="POST" :action="ev.delete_url" onsubmit="return confirm('Hapus catatan pembinaan ini?')" class="inline">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit"
-                                                        class="h-7 px-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 text-rose-600 dark:text-rose-400 text-[11px] font-semibold cursor-pointer">
-                                                    Hapus
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </div>
+                            <div class="relative space-y-6" x-show="(selectedEmp.evaluations || []).length > 0">
+                                <!-- VERTICAL TIMELINE RAIL -->
+                                <div class="absolute left-[11px] top-2 bottom-2 w-0.5 bg-slate-200 dark:bg-slate-800 pointer-events-none"></div>
 
-                                    <div class="grid grid-cols-1 gap-3 text-xs">
-                                        <div class="rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 p-3">
-                                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Kasus / Pokok Permasalahan</span>
-                                            <p class="text-slate-900 dark:text-slate-100 font-semibold whitespace-pre-line" x-text="ev.case_title"></p>
+                                <template x-for="(ev, idx) in (selectedEmp.evaluations || [])" :key="ev.id">
+                                    <article class="relative pl-9">
+                                        <!-- TIMELINE NODE ICON -->
+                                        <div class="absolute left-0 top-0.5 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-white dark:ring-slate-900 shadow-xs"
+                                             :class="!ev.requires_acknowledgement ? 'bg-slate-400 text-white' : (ev.is_acknowledged ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white')">
+                                            <template x-if="ev.is_acknowledged">
+                                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                                            </template>
+                                            <template x-if="ev.requires_acknowledgement && !ev.is_acknowledged">
+                                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+                                            </template>
+                                            <template x-if="!ev.requires_acknowledgement">
+                                                <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>
+                                            </template>
                                         </div>
-                                        <div class="rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 p-3">
-                                            <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-500 block mb-1">Hasil Evaluasi / Pembinaan Mandiri</span>
-                                            <p class="text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed" x-text="ev.evaluation_result"></p>
+
+                                        <!-- TIMELINE HEADER & ACTIONS -->
+                                        <div class="flex flex-wrap items-start justify-between gap-2">
+                                            <div class="space-y-0.5">
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <span class="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100" x-text="ev.evaluation_date_label"></span>
+                                                    <span class="text-[11px] font-mono text-slate-400" x-text="'Catatan #' + ((selectedEmp.evaluations || []).length - idx)"></span>
+                                                    <span class="text-[11px] font-bold"
+                                                          :class="ev.status === 'resolved' ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'"
+                                                          x-text="'• ' + ev.status_label"></span>
+                                                </div>
+                                                <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
+                                                    <span class="font-semibold"
+                                                          :class="!ev.requires_acknowledgement ? 'text-slate-500 dark:text-slate-400' : (ev.is_acknowledged ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')"
+                                                          x-text="!ev.requires_acknowledgement ? 'Arsip (Tanpa Popup)' : (ev.is_acknowledged ? ('Terkonfirmasi pada ' + (ev.acknowledged_at_label || '') + ' WIB') : 'Menunggu konfirmasi pegawai')"></span>
+                                                    <span class="text-slate-300 dark:text-slate-700">&bull;</span>
+                                                    <span class="text-slate-400" x-text="'Oleh ' + ev.creator_name"></span>
+                                                </div>
+                                            </div>
+                                            <div class="flex items-center gap-1.5 shrink-0">
+                                                <template x-if="ev.requires_acknowledgement && !ev.is_acknowledged">
+                                                    <form method="POST" :action="ev.archive_url" onsubmit="return confirm('Ubah catatan ini menjadi Arsip tanpa popup konfirmasi pegawai?')" class="inline">
+                                                        @csrf
+                                                        @method('PATCH')
+                                                        <button type="submit"
+                                                                class="h-7 px-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 text-slate-600 dark:text-slate-300 text-[11px] font-semibold cursor-pointer">
+                                                            Jadikan Arsip
+                                                        </button>
+                                                    </form>
+                                                </template>
+                                                <button type="button" @click="switchDetailToForm(ev)"
+                                                        class="h-7 px-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-indigo-400 text-slate-700 dark:text-slate-200 hover:text-indigo-600 text-[11px] font-semibold cursor-pointer">
+                                                    Edit
+                                                </button>
+                                                <form method="POST" :action="ev.delete_url" onsubmit="return confirm('Hapus catatan pembinaan ini?')" class="inline">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit"
+                                                            class="h-7 px-2.5 rounded-md border border-rose-200/70 dark:border-rose-900/50 bg-rose-50/60 dark:bg-rose-950/30 hover:bg-rose-100 text-rose-600 dark:text-rose-400 text-[11px] font-semibold cursor-pointer">
+                                                        Hapus
+                                                    </button>
+                                                </form>
+                                            </div>
                                         </div>
-                                        <div class="rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 p-3">
-                                            <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 block mb-1">Tindak Lanjut</span>
-                                            <p class="text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed" x-text="ev.follow_up"></p>
+
+                                        <!-- TIMELINE CONTENT BODY (OPEN TYPOGRAPHY, NO NESTED CARD) -->
+                                        <div class="mt-2.5 pb-5 border-b border-slate-100 dark:border-slate-800/80 space-y-2 text-xs">
+                                            <div>
+                                                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Kasus / Permasalahan</span>
+                                                <p class="font-semibold text-slate-900 dark:text-slate-100 whitespace-pre-line leading-relaxed mt-0.5" x-text="ev.case_title"></p>
+                                            </div>
+                                            <div>
+                                                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Hasil Pembinaan Mandiri</span>
+                                                <p class="text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed mt-0.5" x-text="ev.evaluation_result"></p>
+                                            </div>
+                                            <div class="border-l-2 border-slate-300 dark:border-slate-700 pl-3 pt-0.5">
+                                                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Tindak Lanjut</span>
+                                                <p class="text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed mt-0.5" x-text="ev.follow_up"></p>
+                                            </div>
                                         </div>
-                                    </div>
-                                </div>
-                            </template>
+                                    </article>
+                                </template>
+                            </div>
                         </div>
 
-                        <div class="px-5 py-3 bg-slate-50 dark:bg-slate-950/70 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2">
+                        <div class="px-6 py-3 bg-slate-50 dark:bg-slate-950/70 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end">
                             <button type="button" @click="showDetailModal = false"
                                     class="h-8 px-4 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 cursor-pointer">
                                 Tutup
@@ -459,15 +683,16 @@
                 <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs" @click="showFormModal = false"></div>
                 <div class="flex min-h-full items-center justify-center p-4">
                     <div @click.stop class="relative w-full max-w-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden text-left">
-                        <div class="px-5 py-4 bg-slate-50 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                        <div class="px-6 py-4 bg-slate-900 dark:bg-slate-950 text-white border-b border-slate-800 flex items-center justify-between gap-3">
                             <div class="min-w-0">
-                                <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-50"
-                                    x-text="editingId ? 'Edit Catatan Pembinaan Pegawai' : 'Tambah Hasil Pembinaan Mandiri'"></h3>
-                                <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate"
-                                   x-text="(selectedEmp.name || '-') + ' • ' + (selectedEmp.unit_name || '-')"></p>
+                                <span class="text-[10px] font-bold uppercase tracking-widest text-emerald-400 block"
+                                      x-text="editingId ? 'Perbarui Catatan Pembinaan' : 'Input Pembinaan Mandiri'"></span>
+                                <h3 class="text-sm sm:text-base font-bold text-white truncate" x-text="selectedEmp.name || '-'"></h3>
+                                <p class="text-[11px] text-slate-300 truncate"
+                                   x-text="(selectedEmp.unit_name || '-') + ' • ' + (selectedEmp.position || '-')"></p>
                             </div>
                             <button type="button" @click="showFormModal = false"
-                                    class="w-8 h-8 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer shrink-0"
+                                    class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer shrink-0 transition-colors"
                                     aria-label="Tutup">
                                 <i data-lucide="x" class="w-4 h-4"></i>
                             </button>
@@ -476,7 +701,7 @@
                         <form method="POST"
                               :action="editingId ? editingActionUrl : '{{ route('employee-evaluations.store') }}'"
                               @submit="submitting = true"
-                              class="p-5 space-y-3.5 text-xs">
+                              class="p-6 space-y-4 text-xs">
                             @csrf
                             <template x-if="editingId">
                                 <input type="hidden" name="_method" value="PUT">
@@ -488,14 +713,15 @@
                             <input type="hidden" name="employee_niy" :value="selectedEmp.niy !== '-' ? (selectedEmp.niy || '') : ''">
                             <input type="hidden" name="employee_email" :value="selectedEmp.email || ''">
 
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                                 <div>
-                                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Tanggal Evaluasi / Pembinaan <span class="text-rose-500">*</span></label>
+                                    <label class="block text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Tanggal Pembinaan <span class="text-rose-500">*</span></label>
                                     <input type="date" name="evaluation_date" x-model="formDate" required
+                                           @change="if (!editingId && $event.target.value) { formRequiresAck = ($event.target.value >= @js($todayStr)); }"
                                            class="w-full h-9 px-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500">
                                 </div>
                                 <div>
-                                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Status Tindak Lanjut <span class="text-rose-500">*</span></label>
+                                    <label class="block text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Status Tindak Lanjut <span class="text-rose-500">*</span></label>
                                     <input type="hidden" name="status" :value="formStatus">
                                     <div class="grid grid-cols-2 gap-2 h-9">
                                         <button type="button" @click="formStatus = 'monitoring'"
@@ -513,34 +739,65 @@
                             </div>
 
                             <div>
-                                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Kasus / Pokok Permasalahan <span class="text-rose-500">*</span></label>
+                                <label class="block text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Kasus / Pokok Permasalahan <span class="text-rose-500">*</span></label>
                                 <textarea name="case_title" rows="2" x-model="formCase" required
                                           placeholder="Contoh: Keterlambatan hadir berulang / kedisiplinan / evaluasi kinerja mengajar..."
                                           class="w-full p-2.5 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"></textarea>
                             </div>
 
                             <div>
-                                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Hasil Evaluasi / Pembinaan Mandiri <span class="text-rose-500">*</span></label>
+                                <label class="block text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Hasil Evaluasi / Pembinaan Mandiri <span class="text-rose-500">*</span></label>
                                 <textarea name="evaluation_result" rows="3" x-model="formResult" required
                                           placeholder="Ketik hasil pembinaan mandiri, respon pegawai, dan kesepakatan yang dicapai..."
                                           class="w-full p-2.5 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"></textarea>
                             </div>
 
                             <div>
-                                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Tindak Lanjut <span class="text-rose-500">*</span></label>
+                                <label class="block text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Tindak Lanjut <span class="text-rose-500">*</span></label>
                                 <textarea name="follow_up" rows="2" x-model="formFollowUp" required
                                           placeholder="Contoh: Pemantauan kehadiran 2 minggu ke depan &amp; evaluasi ulang bersama Kepala Unit..."
                                           class="w-full p-2.5 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"></textarea>
                             </div>
 
-                            <div class="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
+                            <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+                                <label class="flex items-start gap-2.5 cursor-pointer">
+                                    <input type="checkbox" name="requires_acknowledgement" value="1" x-model="formRequiresAck"
+                                           class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                    <span class="text-[11px] text-slate-700 dark:text-slate-200 leading-snug">
+                                        <strong>Kirim popup konfirmasi ke portal unit pegawai</strong>
+                                        <span class="block text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5">Hapus centang bila hanya menginput arsip pembinaan tanggal lampau tanpa memunculkan popup.</span>
+                                    </span>
+                                </label>
+                                <template x-if="formDate && formDate < @js($todayStr) && !formRequiresAck">
+                                    <div class="border-l-2 border-slate-400 bg-slate-50 dark:bg-slate-800/50 px-3 py-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                                        Tanggal lampau: otomatis disimpan sebagai <strong>Arsip (Tanpa Popup)</strong>. Centang kotak di atas jika tetap ingin mengirim popup konfirmasi.
+                                    </div>
+                                </template>
+                                <template x-if="formDate && formDate < @js($todayStr) && formRequiresAck">
+                                    <div class="border-l-2 border-amber-500 bg-amber-50/70 dark:bg-amber-950/30 px-3 py-1.5 text-[11px] text-amber-800 dark:text-amber-300">
+                                        Tanggal lampau terdeteksi — jika ini arsip lama yang tidak perlu konfirmasi ulang, hapus centang di atas.
+                                    </div>
+                                </template>
+
+                                <template x-if="editingId && editingIsAcknowledged && formRequiresAck">
+                                    <label class="flex items-start gap-2.5 cursor-pointer pt-1">
+                                        <input type="checkbox" name="reset_acknowledgement" value="1" x-model="formResetAck"
+                                               class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                        <span class="text-[11px] text-amber-700 dark:text-amber-300 leading-snug">
+                                            <strong>Kirim ulang popup konfirmasi ke pegawai</strong> — centang bila perubahan catatan perlu dikonfirmasi ulang di portal unit.
+                                        </span>
+                                    </label>
+                                </template>
+                            </div>
+
+                            <div class="pt-3 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
                                 <button type="button" @click="showFormModal = false"
                                         class="h-9 px-4 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 font-semibold hover:bg-slate-50 cursor-pointer">
                                     Batal
                                 </button>
                                 <button type="submit" :disabled="submitting"
                                         class="h-9 px-5 rounded-lg bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white font-semibold cursor-pointer disabled:opacity-60">
-                                    <span x-text="submitting ? 'Menyimpan...' : (editingId ? 'Simpan Perubahan' : 'Simpan Hasil Pembinaan')"></span>
+                                    <span x-text="submitting ? 'Menyimpan...' : (editingId ? 'Simpan Perubahan' : 'Simpan Pembinaan')"></span>
                                 </button>
                             </div>
                         </form>
@@ -569,20 +826,26 @@
                 selectedEmp: {},
                 editingId: null,
                 editingActionUrl: '',
+                editingIsAcknowledged: false,
                 formDate: @js($todayStr),
                 formStatus: 'monitoring',
                 formCase: '',
                 formResult: '',
                 formFollowUp: '',
+                formRequiresAck: true,
+                formResetAck: false,
                 resetForm() {
                     this.editingId = null;
                     this.editingActionUrl = '';
+                    this.editingIsAcknowledged = false;
                     this.submitting = false;
                     this.formDate = @js($todayStr);
                     this.formStatus = 'monitoring';
                     this.formCase = '';
                     this.formResult = '';
                     this.formFollowUp = '';
+                    this.formRequiresAck = true;
+                    this.formResetAck = false;
                 },
                 openDetail(empKey) {
                     const map = readEvalPayload();
@@ -595,20 +858,29 @@
                         if (window.lucide) window.lucide.createIcons();
                     });
                 },
-                openForm(empKey, ev = null) {
+                openForm(empKey, evOrId = null) {
                     const map = readEvalPayload();
                     const emp = map[empKey];
                     if (!emp) return;
+                    let ev = null;
+                    if (evOrId && typeof evOrId === 'object') {
+                        ev = evOrId;
+                    } else if (evOrId) {
+                        ev = (emp.evaluations || []).find((item) => Number(item.id) === Number(evOrId)) || null;
+                    }
                     this.selectedEmp = emp;
                     this.showDetailModal = false;
                     if (ev) {
                         this.editingId = ev.id;
                         this.editingActionUrl = ev.update_url;
+                        this.editingIsAcknowledged = !!ev.is_acknowledged;
                         this.formDate = ev.evaluation_date || @js($todayStr);
                         this.formStatus = ev.status || 'monitoring';
                         this.formCase = ev.case_title || '';
                         this.formResult = ev.evaluation_result || '';
                         this.formFollowUp = ev.follow_up || '';
+                        this.formRequiresAck = ev.requires_acknowledgement !== false;
+                        this.formResetAck = false;
                         this.submitting = false;
                     } else {
                         this.resetForm();

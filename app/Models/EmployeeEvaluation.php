@@ -31,6 +31,10 @@ class EmployeeEvaluation extends Model
         'evaluation_result',
         'follow_up',
         'status',
+        'requires_acknowledgement',
+        'acknowledged_at',
+        'acknowledged_by_name',
+        'synced_to_unit_at',
         'created_by',
         'updated_by',
     ];
@@ -39,7 +43,15 @@ class EmployeeEvaluation extends Model
     {
         return [
             'evaluation_date' => 'date',
+            'requires_acknowledgement' => 'boolean',
+            'acknowledged_at' => 'datetime',
+            'synced_to_unit_at' => 'datetime',
         ];
+    }
+
+    public function isAcknowledged(): bool
+    {
+        return ! is_null($this->acknowledged_at);
     }
 
     public function schoolUnit(): BelongsTo

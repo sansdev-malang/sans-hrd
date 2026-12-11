@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CentralEmployee;
 use App\Models\EmployeeEvaluation;
 use App\Models\EmployeeMutation;
 use App\Models\SchoolUnit;
@@ -9,7 +10,8 @@ use App\Services\SchoolUnitService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class EmployeeEvaluationController extends Controller
 {
@@ -65,6 +67,8 @@ class EmployeeEvaluationController extends Controller
 
             $latestEval = $empEvals->first();
             $monitoringCount = $empEvals->where('status', EmployeeEvaluation::STATUS_MONITORING)->count();
+            $unacknowledgedCount = $empEvals->filter(fn (EmployeeEvaluation $ev) => (bool) ($ev->requires_acknowledgement ?? true) && is_null($ev->acknowledged_at))->count();
+            $acknowledgedCount = $empEvals->whereNotNull('acknowledged_at')->count();
 
             $resolvedPhoto = '';
             if (! empty($emp['photo'])) {
@@ -88,6 +92,8 @@ class EmployeeEvaluationController extends Controller
             $emp['latest_evaluation'] = $latestEval;
             $emp['evaluation_count'] = $empEvals->count();
             $emp['monitoring_count'] = $monitoringCount;
+            $emp['unacknowledged_count'] = $unacknowledgedCount;
+            $emp['acknowledged_count'] = $acknowledgedCount;
 
             return $emp;
         });
@@ -97,6 +103,8 @@ class EmployeeEvaluationController extends Controller
             'total_employees' => $mapped->count(),
             'evaluated_employees' => $mapped->filter(fn ($e) => $e['evaluation_count'] > 0)->count(),
             'monitoring_employees' => $mapped->filter(fn ($e) => $e['monitoring_count'] > 0)->count(),
+            'unacknowledged_employees' => $mapped->filter(fn ($e) => $e['unacknowledged_count'] > 0)->count(),
+            'unacknowledged_notes' => $mapped->sum('unacknowledged_count'),
             'total_notes' => $mapped->sum('evaluation_count'),
         ];
 
@@ -123,6 +131,10 @@ class EmployeeEvaluationController extends Controller
         $evalStatus = (string) $request->query('eval_status', '');
         if ($evalStatus === 'has_notes') {
             $mapped = $mapped->filter(fn ($e) => $e['evaluation_count'] > 0);
+        } elseif ($evalStatus === 'unacknowledged') {
+            $mapped = $mapped->filter(fn ($e) => $e['unacknowledged_count'] > 0);
+        } elseif ($evalStatus === 'acknowledged') {
+            $mapped = $mapped->filter(fn ($e) => $e['acknowledged_count'] > 0 && $e['unacknowledged_count'] === 0);
         } elseif ($evalStatus === 'monitoring') {
             $mapped = $mapped->filter(fn ($e) => $e['monitoring_count'] > 0);
         } elseif ($evalStatus === 'resolved') {
@@ -185,7 +197,9 @@ class EmployeeEvaluationController extends Controller
             'status' => 'nullable|in:monitoring,resolved',
         ]);
 
-        EmployeeEvaluation::create([
+        $requiresAck = $request->boolean('requires_acknowledgement', false);
+
+        $evaluation = EmployeeEvaluation::create([
             'school_unit_id' => (int) $validated['school_unit_id'],
             'employee_id' => (int) $validated['employee_id'],
             'central_employee_id' => ! empty($validated['central_employee_id']) ? (int) $validated['central_employee_id'] : null,
@@ -197,13 +211,25 @@ class EmployeeEvaluationController extends Controller
             'evaluation_result' => trim($validated['evaluation_result']),
             'follow_up' => trim($validated['follow_up']),
             'status' => $validated['status'] ?? EmployeeEvaluation::STATUS_MONITORING,
+            'requires_acknowledgement' => $requiresAck,
+            'acknowledged_at' => null,
+            'acknowledged_by_name' => null,
             'created_by' => auth()->id(),
             'updated_by' => auth()->id(),
         ]);
 
+        if ($requiresAck) {
+            $synced = $this->pushToUnit($evaluation, 'upsert');
+            $msg = $synced
+                ? 'Hasil pembinaan pegawai berhasil disimpan dan dikirim ke portal unit pegawai.'
+                : 'Hasil pembinaan pegawai berhasil disimpan (portal unit akan menyinkronkan otomatis).';
+        } else {
+            $msg = 'Arsip hasil pembinaan tanggal ' . $evaluation->evaluation_date?->translatedFormat('d M Y') . ' berhasil disimpan tanpa popup.';
+        }
+
         return redirect()
             ->back()
-            ->with('success', 'Hasil pembinaan & evaluasi pegawai berhasil disimpan.');
+            ->with('success', $msg);
     }
 
     public function update(Request $request, EmployeeEvaluation $evaluation)
@@ -216,22 +242,54 @@ class EmployeeEvaluationController extends Controller
             'status' => 'required|in:monitoring,resolved',
         ]);
 
-        $evaluation->update([
+        $requiresAck = $request->boolean('requires_acknowledgement', false);
+
+        $payload = [
             'evaluation_date' => $validated['evaluation_date'],
             'case_title' => trim($validated['case_title']),
             'evaluation_result' => trim($validated['evaluation_result']),
             'follow_up' => trim($validated['follow_up']),
             'status' => $validated['status'],
+            'requires_acknowledgement' => $requiresAck,
             'updated_by' => auth()->id(),
-        ]);
+        ];
+
+        if (! $requiresAck) {
+            $payload['acknowledged_at'] = null;
+            $payload['acknowledged_by_name'] = null;
+        } elseif ($request->boolean('reset_acknowledgement')) {
+            $payload['acknowledged_at'] = null;
+            $payload['acknowledged_by_name'] = null;
+        }
+
+        $evaluation->update($payload);
+        $evaluation->load('creator');
+        $this->pushToUnit($evaluation, $requiresAck ? 'upsert' : 'delete');
 
         return redirect()
             ->back()
             ->with('success', 'Catatan evaluasi pegawai berhasil diperbarui.');
     }
 
+    public function archive(EmployeeEvaluation $evaluation)
+    {
+        $evaluation->update([
+            'requires_acknowledgement' => false,
+            'acknowledged_at' => null,
+            'acknowledged_by_name' => null,
+            'updated_by' => auth()->id(),
+        ]);
+
+        $this->pushToUnit($evaluation, 'delete');
+
+        return redirect()
+            ->back()
+            ->with('success', 'Catatan pembinaan diubah menjadi Arsip (tanpa popup).');
+    }
+
     public function destroy(Request $request, EmployeeEvaluation $evaluation)
     {
+        $this->pushToUnit($evaluation, 'delete');
         $evaluation->delete();
 
         return redirect()
@@ -284,6 +342,61 @@ class EmployeeEvaluationController extends Controller
 
         $slug = str()->slug($employeeName);
         return $pdf->stream("evaluasi-pegawai-{$slug}.pdf");
+    }
+
+    protected function pushToUnit(EmployeeEvaluation $evaluation, string $action = 'upsert'): bool
+    {
+        $targetUnitId = (int) $evaluation->school_unit_id;
+        $targetEmployeeId = (int) $evaluation->employee_id;
+
+        $unit = SchoolUnit::find($targetUnitId);
+        if ($unit && ! $unit->isExternal() && $evaluation->central_employee_id) {
+            $central = CentralEmployee::find($evaluation->central_employee_id);
+            if ($central && $central->linked_school_unit_id && $central->linked_employee_id) {
+                $targetUnitId = (int) $central->linked_school_unit_id;
+                $targetEmployeeId = (int) $central->linked_employee_id;
+                $unit = SchoolUnit::find($targetUnitId);
+            }
+        }
+
+        if (! $unit || ! $unit->isExternal() || empty($unit->api_url)) {
+            return false;
+        }
+
+        $evaluation->loadMissing('creator');
+
+        try {
+            $response = Http::timeout(6)->withHeaders([
+                'X-API-TOKEN' => $unit->api_token,
+                'Accept' => 'application/json',
+            ])->post(rtrim($unit->api_url, '/') . '/sync/employee-evaluations', [
+                'action' => $action,
+                'hrd_evaluation_id' => $evaluation->id,
+                'employee_id' => $targetEmployeeId,
+                'employee_email' => $evaluation->employee_email,
+                'evaluation_date' => $evaluation->evaluation_date?->format('Y-m-d'),
+                'case_title' => $evaluation->case_title,
+                'evaluation_result' => $evaluation->evaluation_result,
+                'follow_up' => $evaluation->follow_up,
+                'status' => $evaluation->status,
+                'creator_name' => $evaluation->creator->name ?? 'HRD',
+                'acknowledged_at' => $evaluation->acknowledged_at?->toIso8601String(),
+                'acknowledged_by_name' => $evaluation->acknowledged_by_name,
+            ]);
+
+            if ($response->successful()) {
+                if ($action === 'upsert') {
+                    $evaluation->forceFill(['synced_to_unit_at' => now()])->saveQuietly();
+                }
+                return true;
+            }
+
+            Log::warning("Failed pushing evaluation #{$evaluation->id} ({$action}) to unit {$unit->name}: HTTP " . $response->status());
+        } catch (\Throwable $e) {
+            Log::warning("Error pushing evaluation #{$evaluation->id} ({$action}) to unit {$unit->name}: " . $e->getMessage());
+        }
+
+        return false;
     }
 
     protected function excludeMutatedOut(array $employees): array
