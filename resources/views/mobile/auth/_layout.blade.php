@@ -36,9 +36,11 @@
     <script>
         if (localStorage.getItem('color-theme') === 'dark') {
             document.documentElement.classList.add('dark');
+            document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#064e3b');
         }
     </script>
     <style>
+        html.dark { color-scheme: dark; }
         * { -webkit-tap-highlight-color: transparent; }
         html, body {
             font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
@@ -56,7 +58,7 @@
             background-color: #e7ebe8;
         }
         .dark .saans-auth-shell {
-            background-color: #09090b;
+            background-color: #090d0b;
         }
         .saans-auth-hero {
             position: relative;
@@ -64,6 +66,9 @@
             flex-shrink: 0;
             padding-top: max(0.85rem, env(safe-area-inset-top));
             padding-bottom: 1.85rem;
+        }
+        .dark .saans-auth-hero {
+            background: linear-gradient(135deg, #064e3b 0%, #065f46 55%, #115e59 100%) !important;
         }
         .saans-auth-body {
             flex: 1 1 auto;
@@ -86,10 +91,10 @@
                 0 -1px 1px rgba(15, 23, 42, 0.10);
         }
         .dark .saans-footer-emboss {
-            color: rgba(255, 255, 255, 0.08);
+            color: rgba(226, 232, 240, 0.28);
             text-shadow:
-                0 1px 0 rgba(255, 255, 255, 0.06),
-                0 -1px 1px rgba(0, 0, 0, 0.85);
+                0 1px 0 rgba(255, 255, 255, 0.14),
+                0 -1px 2px rgba(0, 0, 0, 0.95);
         }
         .saans-bg-watermark {
             position: fixed;
@@ -119,15 +124,17 @@
             mask-image: linear-gradient(to bottom, transparent 0%, #000 20%, #000 100%);
         }
         .dark .saans-logo-emboss {
-            filter: grayscale(100%) brightness(1.4) drop-shadow(0 1px 0 rgba(0, 0, 0, 0.9));
-            opacity: 0.09;
+            filter: grayscale(100%) contrast(1.2) brightness(1.65) drop-shadow(0 1px 0 rgba(0, 0, 0, 0.95));
+            opacity: 0.20;
             mix-blend-mode: screen;
         }
         .saans-auth-card {
             background: linear-gradient(180deg, #ffffff 0%, #ffffff 55%, #f1f9f4 100%);
         }
         .dark .saans-auth-card {
-            background: linear-gradient(180deg, #18181b 0%, #18181b 55%, #131c17 100%);
+            background: linear-gradient(180deg, #161b18 0%, #161b18 68%, #101714 100%);
+            border-color: rgba(255, 255, 255, 0.08);
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55);
         }
         .saans-title-gradient {
             background: linear-gradient(120deg, #0f172a 0%, #009846 80%, #0d9488 100%);
@@ -137,7 +144,7 @@
             color: #0f172a;
         }
         .dark .saans-title-gradient {
-            background: linear-gradient(120deg, #f8fafc 0%, #34d399 80%, #2dd4bf 100%);
+            background: linear-gradient(120deg, #f8fafc 0%, #6ee7b7 80%, #5eead4 100%);
             -webkit-background-clip: text;
             background-clip: text;
             -webkit-text-fill-color: transparent;
@@ -148,6 +155,9 @@
             margin-top: 3px;
             border-radius: 9999px;
             background: linear-gradient(90deg, #009846 0%, #0d9488 55%, rgba(13, 148, 136, 0) 100%);
+        }
+        .dark .saans-title-underline {
+            background: linear-gradient(90deg, #10b981 0%, #2dd4bf 55%, rgba(45, 212, 191, 0) 100%);
         }
         .saans-float-group {
             position: relative;
@@ -164,6 +174,9 @@
             transition: color 0.18s ease;
             z-index: 2;
         }
+        .dark .saans-float-icon {
+            color: #7c8b84;
+        }
         .saans-float-input {
             width: 100%;
             height: 3rem;
@@ -177,9 +190,30 @@
             transition: border-color 0.18s ease, box-shadow 0.18s ease;
         }
         .dark .saans-float-input {
-            background-color: #18181b;
-            border-color: #3f3f46;
+            background-color: #161b18;
+            border-color: #2f3b35;
             color: #f8fafc;
+        }
+        .saans-float-input:-webkit-autofill,
+        .saans-float-input:-webkit-autofill:hover,
+        .saans-float-input:-webkit-autofill:focus {
+            -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
+            -webkit-text-fill-color: #0f172a !important;
+            caret-color: #0f172a;
+            transition: background-color 5000s ease-in-out 0s;
+        }
+        .saans-float-input:focus:not([readonly]):-webkit-autofill {
+            -webkit-box-shadow: 0 0 0 1000px #ffffff inset, 0 0 0 1px #009846 !important;
+        }
+        .dark .saans-float-input:-webkit-autofill,
+        .dark .saans-float-input:-webkit-autofill:hover,
+        .dark .saans-float-input:-webkit-autofill:focus {
+            -webkit-box-shadow: 0 0 0 1000px #161b18 inset !important;
+            -webkit-text-fill-color: #f8fafc !important;
+            caret-color: #34d399;
+        }
+        .dark .saans-float-input:focus:not([readonly]):-webkit-autofill {
+            -webkit-box-shadow: 0 0 0 1000px #161b18 inset, 0 0 0 1px #10b981 !important;
         }
         .saans-float-input[readonly] {
             background-color: #f8fafc;
@@ -187,8 +221,9 @@
             cursor: not-allowed;
         }
         .dark .saans-float-input[readonly] {
-            background-color: #111113;
-            color: #a1a1aa;
+            background-color: #121614;
+            border-color: #252e29;
+            color: #94a3b8;
         }
         .saans-float-input.has-error {
             border-color: #f43f5e;
@@ -196,6 +231,10 @@
         .saans-float-input:focus:not([readonly]) {
             border-color: #009846;
             box-shadow: 0 0 0 1px #009846;
+        }
+        .dark .saans-float-input:focus:not([readonly]) {
+            border-color: #10b981;
+            box-shadow: 0 0 0 1px #10b981;
         }
         .saans-float-label {
             position: absolute;
@@ -216,6 +255,9 @@
                         color 0.18s ease;
             z-index: 3;
         }
+        .dark .saans-float-label {
+            color: #7c8b84;
+        }
         .saans-float-input:focus ~ .saans-float-label,
         .saans-float-input:not(:placeholder-shown) ~ .saans-float-label,
         .saans-float-input:-webkit-autofill ~ .saans-float-label {
@@ -228,11 +270,19 @@
             background-color: #ffffff;
             color: #64748b;
         }
+        .saans-float-input[readonly]:not(:placeholder-shown) ~ .saans-float-label,
+        .saans-float-input[readonly]:-webkit-autofill ~ .saans-float-label {
+            background: linear-gradient(180deg, #ffffff 52%, #f8fafc 52%);
+        }
         .dark .saans-float-input:focus ~ .saans-float-label,
         .dark .saans-float-input:not(:placeholder-shown) ~ .saans-float-label,
         .dark .saans-float-input:-webkit-autofill ~ .saans-float-label {
-            background-color: #18181b;
-            color: #a1a1aa;
+            background-color: #161b18;
+            color: #9caea6;
+        }
+        .dark .saans-float-input[readonly]:not(:placeholder-shown) ~ .saans-float-label,
+        .dark .saans-float-input[readonly]:-webkit-autofill ~ .saans-float-label {
+            background: linear-gradient(180deg, #161b18 52%, #121614 52%);
         }
         .saans-float-input:focus:not([readonly]) ~ .saans-float-label {
             color: #009846;
@@ -245,6 +295,22 @@
         }
         .dark .saans-float-group:focus-within .saans-float-icon {
             color: #34d399;
+        }
+        .saans-auth-card input[type="checkbox"] {
+            accent-color: #009846;
+        }
+        .dark .saans-auth-card input[type="checkbox"] {
+            accent-color: #10b981;
+            background-color: #1c2420;
+            border-color: #38463f;
+        }
+        .dark .saans-auth-card input[type="checkbox"]:checked {
+            background-color: #059669;
+            border-color: #059669;
+        }
+        .dark .saans-auth-card button[type="submit"] {
+            background: linear-gradient(135deg, #059669 0%, #047857 55%, #0f766e 100%) !important;
+            box-shadow: 0 8px 22px rgba(5, 150, 105, 0.24);
         }
         input { font-size: 16px !important; }
     </style>
