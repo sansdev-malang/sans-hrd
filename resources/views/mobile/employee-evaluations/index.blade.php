@@ -55,10 +55,11 @@
                 <span class="block text-[10px] font-bold text-[#009846] uppercase">Dibina</span>
                 <span class="block text-base font-extrabold text-[#009846] mt-0.5">{{ $stats['evaluated_employees'] }}</span>
             </div>
-            <a href="{{ route('employee-evaluations.index', array_filter(['unit' => request('unit'), 'eval_status' => request('eval_status') === 'unacknowledged' ? null : 'unacknowledged'])) }}"
+            <a href="{{ route('employee-evaluations.index', array_filter(['unit' => request('unit'), 'position' => $position ?? null, 'eval_status' => request('eval_status') === 'unacknowledged' ? null : 'unacknowledged'])) }}"
                data-ajax-link
+               title="Menunggu konfirmasi pegawai"
                class="bg-white dark:bg-zinc-900 border {{ request('eval_status') === 'unacknowledged' ? 'border-rose-400 ring-2 ring-rose-500/15' : 'border-slate-200/80 dark:border-zinc-800' }} rounded-2xl px-3 py-2.5 text-center shadow-2xs active:scale-[0.98] transition">
-                <span class="block text-[10px] font-bold text-rose-600 uppercase">Konfirmasi</span>
+                <span class="block text-[10px] font-bold text-rose-600 uppercase">Pending</span>
                 <span class="block text-base font-extrabold text-rose-600 mt-0.5">{{ $stats['unacknowledged_notes'] }}</span>
             </a>
         </div>
@@ -67,6 +68,7 @@
         <form x-data="{ mobSearch: @js((string) request('search', '')) }" method="GET" action="{{ route('employee-evaluations.index') }}" class="flex items-center gap-2">
             <span data-ajax-sync="search-hidden">
                 @if(request('unit')) <input type="hidden" name="unit" value="{{ request('unit') }}"> @endif
+                @if($position ?? request('position')) <input type="hidden" name="position" value="{{ $position ?? request('position') }}"> @endif
                 @if(request('eval_status')) <input type="hidden" name="eval_status" value="{{ request('eval_status') }}"> @endif
             </span>
             <div class="relative flex-1 min-w-0">
@@ -91,21 +93,36 @@
             @endforeach
         </div>
 
+        <!-- POSITION & STATUS FILTER ROW -->
+        <form data-ajax-sync="position-filter" method="GET" action="{{ route('employee-evaluations.index') }}" class="flex items-center gap-2">
+            @if(request('unit')) <input type="hidden" name="unit" value="{{ request('unit') }}"> @endif
+            @if(request('search')) <input type="hidden" name="search" value="{{ request('search') }}"> @endif
+            @if(request('eval_status')) <input type="hidden" name="eval_status" value="{{ request('eval_status') }}"> @endif
+            <select name="position" onchange="this.form.submit()"
+                    class="w-full h-9 px-3 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-[11px] font-bold text-slate-700 dark:text-zinc-200 focus:outline-none">
+                <option value="">Semua Jabatan</option>
+                @foreach($positions ?? [] as $pos)
+                    <option value="{{ $pos }}" {{ ($position ?? request('position')) == $pos ? 'selected' : '' }}>{{ $pos }}</option>
+                @endforeach
+            </select>
+        </form>
+
         <!-- STATUS CHIPS -->
         <div data-ajax-links data-ajax-sync="status-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
             @php
                 $statusPills = [
                     '' => 'Semua Status',
-                    'unacknowledged' => 'Menunggu Konfirmasi',
+                    'unacknowledged' => 'Pending',
                     'acknowledged' => 'Terkonfirmasi',
-                    'has_notes' => 'Sudah Dibina',
                     'monitoring' => 'Dalam Pemantauan',
-                    'resolved' => 'Selesai',
+                    'resolved' => 'Pembinaan Selesai',
+                    'has_notes' => 'Sudah Ada Pembinaan',
                     'none' => 'Belum Ada Catatan',
                 ];
             @endphp
             @foreach($statusPills as $sKey => $sLabel)
-                <a href="{{ route('employee-evaluations.index', array_filter(['unit' => request('unit'), 'search' => request('search'), 'eval_status' => $sKey ?: null])) }}"
+                <a href="{{ route('employee-evaluations.index', array_filter(['unit' => request('unit'), 'position' => $position ?? null, 'search' => request('search'), 'eval_status' => $sKey ?: null])) }}"
+                   title="{{ $sKey === 'unacknowledged' ? 'Menunggu konfirmasi pegawai' : $sLabel }}"
                    class="px-3 h-7 rounded-full flex items-center text-[10px] font-extrabold whitespace-nowrap shrink-0 {{ (string) request('eval_status', '') === $sKey ? 'bg-slate-900 dark:bg-emerald-600 text-white' : 'bg-slate-200/60 dark:bg-zinc-800/80 text-slate-600 dark:text-zinc-300' }}">
                     {{ $sLabel }}
                 </a>
@@ -120,10 +137,15 @@
                 @forelse($employees as $idx => $emp)
                     @php
                         $empKey = (string) ($emp['effective_unit_id'] . '-' . $emp['effective_employee_id']);
-                        $latest = $emp['latest_evaluation'];
+                        $latest = $emp['display_evaluation'] ?? $emp['latest_evaluation'];
                         $evalCount = $emp['evaluation_count'];
                         $unackCount = $emp['unacknowledged_count'] ?? 0;
                         $photoUrl = $emp['photo_url_resolved'] ?? '';
+                        $cleanInitName = trim((string) explode(',', (string) ($emp['raw_name'] ?? $emp['name'] ?? ''))[0]);
+                        $initWords = preg_split('/\s+/u', $cleanInitName, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+                        $empInitials = count($initWords) >= 2
+                            ? strtoupper(mb_substr($initWords[0], 0, 1) . mb_substr($initWords[1], 0, 1))
+                            : strtoupper(mb_substr($cleanInitName !== '' ? $cleanInitName : 'PG', 0, 2));
                     @endphp
                     <div @click="window.dispatchEvent(new CustomEvent('{{ $latest ? 'open-mob-eval-detail' : 'open-mob-eval-form' }}', { detail: { empKey: @js($empKey) } }))"
                          class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-4 shadow-2xs space-y-2.5 active:scale-[0.99] transition cursor-pointer">
@@ -137,7 +159,7 @@
                                          class="w-11 h-11 rounded-2xl object-cover shrink-0 border border-slate-200 dark:border-zinc-700 cursor-zoom-in">
                                 @else
                                     <div class="w-11 h-11 rounded-2xl bg-[#009846]/12 text-[#009846] dark:text-emerald-400 font-extrabold text-xs flex items-center justify-center shrink-0">
-                                        {{ strtoupper(substr($emp['raw_name'] ?? $emp['name'], 0, 2)) }}
+                                        {{ $empInitials }}
                                     </div>
                                 @endif
                                 <div class="min-w-0">
@@ -182,9 +204,9 @@
                                                 Terkonfirmasi
                                             </span>
                                         @else
-                                            <span class="inline-flex items-center gap-1 text-[10.5px] font-semibold text-rose-600 dark:text-rose-400">
+                                            <span title="Menunggu konfirmasi pegawai" class="inline-flex items-center gap-1 text-[10.5px] font-semibold text-rose-600 dark:text-rose-400">
                                                 <span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
-                                                Menunggu konfirmasi pegawai
+                                                Pending
                                             </span>
                                         @endif
                                     </div>
@@ -195,7 +217,7 @@
 
                                 @if($otherUnackMob > 0)
                                     <p class="text-[10px] font-semibold text-rose-600 dark:text-rose-400">
-                                        + {{ $otherUnackMob }} catatan lama menunggu konfirmasi
+                                        + {{ $otherUnackMob }} catatan lama pending
                                     </p>
                                 @endif
 
@@ -248,7 +270,7 @@
                                 </template>
                                 <template x-if="!selectedEmp.photo_url">
                                     <div class="w-12 h-12 rounded-2xl bg-[#009846]/12 text-[#009846] dark:text-emerald-400 font-extrabold text-sm flex items-center justify-center shrink-0"
-                                         x-text="(selectedEmp.name || 'P').substring(0, 2).toUpperCase()"></div>
+                                         x-text="getInitials(selectedEmp.name)"></div>
                                 </template>
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-1.5 flex-wrap">
@@ -315,8 +337,9 @@
                                                 <span class="text-[10px] font-bold" :class="ev.status === 'resolved' ? 'text-[#009846]' : 'text-amber-600'" x-text="'• ' + ev.status_label"></span>
                                             </div>
                                             <p class="text-[10.5px] font-semibold"
+                                               :title="!ev.requires_acknowledgement ? 'Arsip historis tanpa popup konfirmasi' : (ev.is_acknowledged ? ('Terkonfirmasi pada ' + (ev.acknowledged_at_label || '')) : 'Menunggu konfirmasi pegawai')"
                                                :class="!ev.requires_acknowledgement ? 'text-slate-500 dark:text-zinc-400' : (ev.is_acknowledged ? 'text-[#009846] dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')"
-                                               x-text="!ev.requires_acknowledgement ? 'Arsip (Tanpa Popup)' : (ev.is_acknowledged ? ('Terkonfirmasi • ' + (ev.acknowledged_at_label || '')) : 'Menunggu konfirmasi pegawai')"></p>
+                                               x-text="!ev.requires_acknowledgement ? 'Arsip (Tanpa Popup)' : (ev.is_acknowledged ? ('Terkonfirmasi • ' + (ev.acknowledged_at_label || '')) : 'Pending')"></p>
                                         </div>
                                         <div class="flex items-center gap-1">
                                             <template x-if="ev.requires_acknowledgement && !ev.is_acknowledged">
@@ -368,7 +391,7 @@
                                 </template>
                                 <template x-if="!selectedEmp.photo_url">
                                     <div class="w-12 h-12 rounded-2xl bg-[#009846]/12 text-[#009846] dark:text-emerald-400 font-extrabold text-sm flex items-center justify-center shrink-0"
-                                         x-text="(selectedEmp.name || 'P').substring(0, 2).toUpperCase()"></div>
+                                         x-text="getInitials(selectedEmp.name)"></div>
                                 </template>
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-1.5 flex-wrap">
@@ -440,33 +463,44 @@
                                       class="w-full p-3 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800"></textarea>
                         </div>
 
-                        <div class="pt-3 border-t border-slate-100 dark:border-zinc-800 space-y-2">
-                            <label class="flex items-start gap-2.5 cursor-pointer">
-                                <input type="checkbox" name="requires_acknowledgement" value="1" x-model="formRequiresAck"
-                                       class="mt-0.5 rounded border-slate-300 text-[#009846]">
-                                <span class="text-[11px] text-slate-700 dark:text-zinc-200 leading-snug">
-                                    <strong>Kirim popup konfirmasi ke unit</strong>
-                                    <span class="block text-[10px] text-slate-500 mt-0.5">Hapus centang untuk arsip pembinaan tanggal lampau agar tidak memunculkan popup.</span>
-                                </span>
-                            </label>
-                            <template x-if="formDate && formDate < @js($todayStr) && !formRequiresAck">
-                                <p class="border-l-2 border-slate-400 bg-slate-50 dark:bg-zinc-800/50 px-2.5 py-1.5 text-[10.5px] text-slate-600 dark:text-zinc-300">
-                                    Tanggal lampau: otomatis disimpan sebagai Arsip (Tanpa Popup). Centang kotak di atas jika tetap butuh konfirmasi pegawai.
-                                </p>
+                        <div class="pt-3 border-t border-slate-100 dark:border-zinc-800 space-y-2.5">
+                            <template x-if="!(editingId && editingIsAcknowledged)">
+                                <div class="space-y-2">
+                                    <label class="flex items-start gap-2.5 cursor-pointer">
+                                        <input type="checkbox" name="requires_acknowledgement" value="1" x-model="formRequiresAck"
+                                               class="mt-0.5 rounded border-slate-300 text-[#009846]">
+                                        <span class="text-[11px] text-slate-700 dark:text-zinc-200 leading-snug">
+                                            <strong>Kirim popup konfirmasi ke unit</strong>
+                                            <span class="block text-[10px] text-slate-500 mt-0.5">Hapus centang untuk arsip pembinaan tanggal lampau agar tidak memunculkan popup.</span>
+                                        </span>
+                                    </label>
+                                    <template x-if="formDate && formDate < @js($todayStr) && !formRequiresAck">
+                                        <p class="border-l-2 border-slate-400 bg-slate-50 dark:bg-zinc-800/50 px-2.5 py-1.5 text-[10.5px] text-slate-600 dark:text-zinc-300">
+                                            Tanggal lampau: otomatis disimpan sebagai Arsip (Tanpa Popup). Centang kotak di atas jika tetap butuh konfirmasi pegawai.
+                                        </p>
+                                    </template>
+                                    <template x-if="formDate && formDate < @js($todayStr) && formRequiresAck">
+                                        <p class="border-l-2 border-amber-500 bg-amber-50/70 dark:bg-amber-950/30 px-2.5 py-1.5 text-[10.5px] text-amber-800 dark:text-amber-300">
+                                            Tanggal lampau terdeteksi — hapus centang di atas jika hanya menginput arsip lama.
+                                        </p>
+                                    </template>
+                                </div>
                             </template>
-                            <template x-if="formDate && formDate < @js($todayStr) && formRequiresAck">
-                                <p class="border-l-2 border-amber-500 bg-amber-50/70 dark:bg-amber-950/30 px-2.5 py-1.5 text-[10.5px] text-amber-800 dark:text-amber-300">
-                                    Tanggal lampau terdeteksi — hapus centang di atas jika hanya menginput arsip lama.
-                                </p>
-                            </template>
-                            <template x-if="editingId && editingIsAcknowledged && formRequiresAck">
-                                <label class="flex items-start gap-2.5 cursor-pointer pt-1">
-                                    <input type="checkbox" name="reset_acknowledgement" value="1" x-model="formResetAck"
-                                           class="mt-0.5 rounded border-slate-300 text-[#009846]">
-                                    <span class="text-[11px] text-amber-700 dark:text-amber-300 leading-snug">
-                                        <strong>Kirim ulang popup konfirmasi ke pegawai</strong> (reset status konfirmasi).
-                                    </span>
-                                </label>
+
+                            <template x-if="editingId && editingIsAcknowledged">
+                                <div class="space-y-2.5">
+                                    <input type="hidden" name="requires_acknowledgement" value="1">
+                                    <p class="border-l-2 border-[#009846] bg-emerald-50/70 dark:bg-emerald-950/30 px-2.5 py-1.5 text-[10.5px] text-emerald-800 dark:text-emerald-300 leading-relaxed">
+                                        Catatan ini sudah <strong>Terkonfirmasi Pegawai</strong>. Mengubah status ke <strong>Selesai</strong> atau menyimpan perubahan tidak akan memunculkan popup lagi.
+                                    </p>
+                                    <label class="flex items-start gap-2.5 cursor-pointer pt-0.5">
+                                        <input type="checkbox" name="reset_acknowledgement" value="1" x-model="formResetAck"
+                                               class="mt-0.5 rounded border-slate-300 text-[#009846]">
+                                        <span class="text-[11px] text-amber-700 dark:text-amber-300 leading-snug">
+                                            <strong>Kirim ulang popup konfirmasi ke pegawai</strong> — centang hanya bila perlu konfirmasi ulang.
+                                        </span>
+                                    </label>
+                                </div>
                             </template>
                         </div>
 
@@ -497,6 +531,14 @@
 
         window.mobileEmployeeEvaluationApp = function () {
             return {
+                getInitials(name) {
+                    const clean = String(name || '').split(',')[0].trim();
+                    const parts = clean.split(/\s+/).filter(Boolean);
+                    if (parts.length >= 2) {
+                        return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
+                    }
+                    return (clean.substring(0, 2) || 'PG').toUpperCase();
+                },
                 showDetailSheet: false,
                 showFormSheet: false,
                 submitting: false,

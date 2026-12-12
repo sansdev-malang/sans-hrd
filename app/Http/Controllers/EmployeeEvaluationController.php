@@ -33,10 +33,36 @@ class EmployeeEvaluationController extends Controller
 
         // Filter unit (avoid duplicate linked rows in Yayasan when viewing all units)
         $unitFilter = $request->query('unit');
+
+        // Extract unique positions (jabatan) filtered by unit if specified (aligned with Data Pegawai)
+        $filteredForPos = $collection;
+        if (! empty($unitFilter)) {
+            $filteredForPos = $filteredForPos->filter(fn ($emp) => (string) ($emp['unit_id'] ?? '') === (string) $unitFilter);
+        }
+        $positions = $filteredForPos
+            ->map(fn ($emp) => $emp['position'] ?? ($emp['subject_position'] ?? null))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
+
         if (! empty($unitFilter)) {
             $collection = $collection->filter(fn ($emp) => (string) ($emp['unit_id'] ?? '') === (string) $unitFilter);
         } else {
             $collection = $collection->filter(fn ($emp) => empty($emp['is_linked_unit_employee']));
+        }
+
+        // Position filter
+        $position = $request->query('position');
+        if (! empty($position)) {
+            if (! $positions->contains($position)) {
+                $position = null;
+            } else {
+                $collection = $collection->filter(function ($emp) use ($position) {
+                    $empPos = $emp['position'] ?? ($emp['subject_position'] ?? '');
+                    return (string) $empPos === (string) $position;
+                });
+            }
         }
 
         // Load all evaluations ordered newest first
@@ -127,7 +153,7 @@ class EmployeeEvaluationController extends Controller
             });
         }
 
-        // Evaluation status filter
+        // Evaluation status filter + smart display_evaluation resolution per active filter
         $evalStatus = (string) $request->query('eval_status', '');
         if ($evalStatus === 'has_notes') {
             $mapped = $mapped->filter(fn ($e) => $e['evaluation_count'] > 0);
@@ -142,6 +168,25 @@ class EmployeeEvaluationController extends Controller
         } elseif ($evalStatus === 'none') {
             $mapped = $mapped->filter(fn ($e) => $e['evaluation_count'] === 0);
         }
+
+        $mapped = $mapped->map(function ($emp) use ($evalStatus) {
+            $evals = $emp['evaluations'];
+            $displayEval = $emp['latest_evaluation'];
+
+            if ($evalStatus === 'unacknowledged') {
+                $displayEval = $evals->first(fn (EmployeeEvaluation $ev) => (bool) ($ev->requires_acknowledgement ?? true) && is_null($ev->acknowledged_at)) ?? $displayEval;
+            } elseif ($evalStatus === 'monitoring') {
+                $displayEval = $evals->first(fn (EmployeeEvaluation $ev) => $ev->status === EmployeeEvaluation::STATUS_MONITORING) ?? $displayEval;
+            } elseif ($evalStatus === 'acknowledged') {
+                $displayEval = $evals->first(fn (EmployeeEvaluation $ev) => ! is_null($ev->acknowledged_at)) ?? $displayEval;
+            } elseif ($evalStatus === 'resolved') {
+                $displayEval = $evals->first(fn (EmployeeEvaluation $ev) => $ev->status === EmployeeEvaluation::STATUS_RESOLVED) ?? $displayEval;
+            }
+
+            $emp['display_evaluation'] = $displayEval;
+
+            return $emp;
+        });
 
         // Sort: unit name then employee name A-Z
         $sorted = $mapped->sort(function ($a, $b) {
@@ -158,7 +203,7 @@ class EmployeeEvaluationController extends Controller
         $total = $sorted->count();
         $perPage = $perPageRaw === 'all'
             ? max($total, 1)
-            : (in_array((int) $perPageRaw, [10, 20, 25, 50, 100], true) ? (int) $perPageRaw : ($isMobile ? 20 : 50));
+            : (in_array((int) $perPageRaw, [10, 20, 25, 50, 100, 500], true) ? (int) $perPageRaw : ($isMobile ? 20 : 50));
         $page = max(1, (int) $request->query('page', 1));
 
         $items = $sorted->slice(($page - 1) * $perPage, $perPage)->values();
@@ -176,6 +221,9 @@ class EmployeeEvaluationController extends Controller
         return mobile_view('employee-evaluations.index', [
             'employees' => $employees,
             'schoolUnits' => $schoolUnits,
+            'positions' => $positions,
+            'position' => $position,
+            'evalStatus' => $evalStatus,
             'stats' => $stats,
             'statuses' => EmployeeEvaluation::STATUSES,
         ]);

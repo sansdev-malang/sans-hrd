@@ -81,9 +81,12 @@
                     <span class="font-medium text-[11px] text-slate-600 dark:text-slate-400">Sudah Dibina:</span>
                     <span class="font-bold text-xs font-mono text-emerald-700 dark:text-emerald-300">{{ $stats['evaluated_employees'] }}</span>
                 </div>
-                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-900/40 text-rose-800 dark:text-rose-300 shadow-2xs">
+                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-900/40 text-rose-800 dark:text-rose-300 shadow-2xs cursor-help"
+                     @mouseenter="showTip($el, 'Menunggu konfirmasi pegawai', 'Jumlah catatan pembinaan yang popup wajibnya belum disetujui di portal unit.')"
+                     @mouseleave="hideTip()"
+                     title="Menunggu konfirmasi pegawai">
                     <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0"></i>
-                    <span class="font-medium text-[11px] text-slate-600 dark:text-slate-400">Menunggu Konfirmasi:</span>
+                    <span class="font-medium text-[11px] text-slate-600 dark:text-slate-400">Pending:</span>
                     <span class="font-bold text-xs font-mono text-rose-700 dark:text-rose-300">{{ $stats['unacknowledged_notes'] }}</span>
                 </div>
                 <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-900/40 text-amber-800 dark:text-amber-300 shadow-2xs">
@@ -98,56 +101,69 @@
                 </div>
             </section>
 
-            <!-- FILTERS & SEARCH -->
+            <!-- FILTERS & SEARCH (ALIGNED WITH DATA PEGAWAI) -->
             <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm w-full text-left">
-                <form id="eval-filter-form" data-no-loader="true" method="GET" action="{{ route('employee-evaluations.index') }}" class="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+                <form id="eval-filter-form" data-no-loader="true" method="GET" action="{{ route('employee-evaluations.index') }}" class="flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
+                    <!-- Left Side: Search & Filters -->
                     <div class="flex flex-wrap items-center gap-2 flex-1">
-                        <div x-data="{ searchVal: @js((string) request('search', '')) }" class="flex items-center flex-1 min-w-[220px] search-container bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden shadow-inner focus-within:border-slate-300 dark:focus-within:border-slate-700">
-                            <input type="text" name="search" x-model="searchVal" placeholder="Cari nama pegawai, NIY, jabatan, atau kasus..."
+                        <div x-data="{ searchVal: @js((string) request('search', '')) }" class="flex items-center flex-1 min-w-[200px] md:max-w-[280px] search-container bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden shadow-inner focus-within:ring-0 focus-within:border-slate-300 dark:focus-within:border-slate-700">
+                            <input type="text" name="search" x-model="searchVal" placeholder="Cari pegawai, NIY, atau kasus..."
                                    style="border: none !important; outline: none !important; box-shadow: none !important;"
                                    class="w-full h-9 px-3 text-xs bg-transparent text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:ring-0">
                             <button type="button" x-show="searchVal.trim() !== ''" @click="searchVal = ''; $nextTick(() => triggerEvalFilter($el));"
-                                    class="h-9 px-2.5 text-slate-400 hover:text-slate-600 cursor-pointer bg-transparent border-0 flex items-center justify-center" title="Bersihkan pencarian">
+                                    class="h-9 px-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer bg-transparent border-0 flex items-center justify-center" title="Bersihkan pencarian">
                                 <i data-lucide="x" class="w-3.5 h-3.5"></i>
                             </button>
                             <button type="submit"
-                                    :class="searchVal.trim() !== '' ? 'bg-indigo-600 text-white dark:bg-indigo-500' : 'bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300'"
-                                    class="h-9 px-4 font-bold text-xs transition-all cursor-pointer whitespace-nowrap flex items-center justify-center border-l border-slate-200 dark:border-slate-800">
+                                    :class="searchVal.trim() !== '' ? 'bg-indigo-600 text-white dark:bg-indigo-500 dark:text-white' : 'bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300'"
+                                    class="h-9 px-4 font-bold text-xs transition-all duration-150 cursor-pointer whitespace-nowrap flex items-center justify-center border-l border-slate-200 dark:border-slate-800">
                                 Cari
                             </button>
                         </div>
 
-                        <select name="unit" onchange="triggerEvalFilter(this)"
-                                class="h-9 pl-3 pr-8 flex-1 sm:flex-initial sm:w-40 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer text-ellipsis overflow-hidden whitespace-nowrap">
+                        <!-- Unit -->
+                        <select name="unit" onchange="const pos = this.form.querySelector('select[name=position]'); if(pos) pos.value = ''; triggerEvalFilter(this)"
+                                class="h-9 pl-2.5 pr-8 flex-1 sm:flex-initial sm:w-44 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer text-ellipsis overflow-hidden whitespace-nowrap">
                             <option value="">Semua Unit</option>
                             @foreach($schoolUnits as $unit)
-                                <option value="{{ $unit->id }}" {{ (string) request('unit') === (string) $unit->id ? 'selected' : '' }}>Unit {{ $unit->name }}</option>
+                                <option value="{{ $unit->id }}" {{ (string) request('unit') === (string) $unit->id ? 'selected' : '' }}>{{ $unit->name }}</option>
                             @endforeach
                         </select>
 
-                        <select name="eval_status" onchange="triggerEvalFilter(this)"
-                                class="h-9 pl-3 pr-8 flex-1 sm:flex-initial sm:w-52 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer text-ellipsis overflow-hidden whitespace-nowrap">
-                            <option value="">Semua Status</option>
-                            <option value="unacknowledged" {{ request('eval_status') === 'unacknowledged' ? 'selected' : '' }}>Menunggu Konfirmasi Pegawai</option>
-                            <option value="acknowledged" {{ request('eval_status') === 'acknowledged' ? 'selected' : '' }}>Terkonfirmasi</option>
-                            <option value="has_notes" {{ request('eval_status') === 'has_notes' ? 'selected' : '' }}>Sudah Ada Pembinaan</option>
-                            <option value="monitoring" {{ request('eval_status') === 'monitoring' ? 'selected' : '' }}>Dalam Pemantauan</option>
-                            <option value="resolved" {{ request('eval_status') === 'resolved' ? 'selected' : '' }}>Pembinaan Selesai</option>
-                            <option value="none" {{ request('eval_status') === 'none' ? 'selected' : '' }}>Belum Ada Catatan</option>
+                        <!-- Jabatan -->
+                        <select name="position" onchange="triggerEvalFilter(this)"
+                                class="h-9 pl-2.5 pr-8 flex-1 sm:flex-initial sm:w-44 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer text-ellipsis overflow-hidden whitespace-nowrap">
+                            <option value="">Semua Jabatan</option>
+                            @foreach($positions ?? [] as $pos)
+                                <option value="{{ $pos }}" {{ ($position ?? request('position')) == $pos ? 'selected' : '' }}>{{ $pos }}</option>
+                            @endforeach
                         </select>
 
-                        @if(request()->anyFilled(['search', 'unit', 'eval_status']) || (request()->filled('per_page') && request('per_page') != 50))
+                        <!-- Status -->
+                        <select name="eval_status" onchange="triggerEvalFilter(this)"
+                                class="h-9 pl-2.5 pr-8 flex-1 sm:flex-initial sm:w-44 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer text-ellipsis overflow-hidden whitespace-nowrap">
+                            <option value="">Semua Status</option>
+                            <option value="unacknowledged" {{ ($evalStatus ?? request('eval_status')) === 'unacknowledged' ? 'selected' : '' }}>Pending</option>
+                            <option value="acknowledged" {{ ($evalStatus ?? request('eval_status')) === 'acknowledged' ? 'selected' : '' }}>Terkonfirmasi</option>
+                            <option value="monitoring" {{ ($evalStatus ?? request('eval_status')) === 'monitoring' ? 'selected' : '' }}>Dalam Pemantauan</option>
+                            <option value="resolved" {{ ($evalStatus ?? request('eval_status')) === 'resolved' ? 'selected' : '' }}>Pembinaan Selesai</option>
+                            <option value="has_notes" {{ ($evalStatus ?? request('eval_status')) === 'has_notes' ? 'selected' : '' }}>Sudah Ada Pembinaan</option>
+                            <option value="none" {{ ($evalStatus ?? request('eval_status')) === 'none' ? 'selected' : '' }}>Belum Ada Catatan</option>
+                        </select>
+
+                        @if(request()->anyFilled(['search', 'unit', 'position', 'eval_status']) || (request()->filled('per_page') && request('per_page') != 50))
                             <a href="{{ route('employee-evaluations.index') }}" data-no-loader="true"
-                               class="h-9 px-3 inline-flex items-center justify-center gap-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 rounded-lg reset-filter-btn transition-colors" title="Reset Filter">
+                               class="h-9 px-3 flex items-center justify-center bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 rounded-lg transition-colors reset-filter-btn" title="Reset Filter">
                                 <i data-lucide="x" class="w-4 h-4"></i>
                             </a>
                         @endif
                     </div>
 
-                    <div class="flex items-center justify-end shrink-0">
+                    <!-- Right Side: Per Page Options -->
+                    <div class="flex items-center gap-2 w-full md:w-auto shrink-0 self-end md:self-auto justify-end">
                         <select name="per_page" onchange="triggerEvalFilter(this)"
-                                class="h-9 pl-3 pr-8 w-full md:w-28 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer text-ellipsis overflow-hidden whitespace-nowrap">
-                            @foreach([25, 50, 100] as $pp)
+                                class="h-9 pl-2.5 pr-8 flex-1 sm:flex-initial sm:w-24 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer text-ellipsis overflow-hidden whitespace-nowrap">
+                            @foreach([10, 25, 50, 100, 500] as $pp)
                                 <option value="{{ $pp }}" {{ (int) request('per_page', 50) === $pp ? 'selected' : '' }}>{{ $pp }} baris</option>
                             @endforeach
                             <option value="all" {{ request('per_page') === 'all' ? 'selected' : '' }}>Semua</option>
@@ -179,13 +195,18 @@
                             @php
                                 $empKey = (string) ($emp['effective_unit_id'] . '-' . $emp['effective_employee_id']);
                                 $evals = collect($emp['evaluations'] ?? [])->values();
-                                $latest = $emp['latest_evaluation'];
+                                $latest = $emp['display_evaluation'] ?? $emp['latest_evaluation'];
                                 $evalCount = $evals->count();
                                 $unackCount = $emp['unacknowledged_count'] ?? 0;
                                 $rowNum = ($employees->firstItem() ?? 1) + $idx;
                                 $photoUrl = $emp['photo_url_resolved'] ?? '';
                                 $unitLower = strtolower((string) ($emp['unit_name'] ?? ''));
                                 $avatarColor = $colors[$idx % count($colors)];
+                                $cleanInitName = trim((string) explode(',', (string) ($emp['raw_name'] ?? $emp['name'] ?? ''))[0]);
+                                $initWords = preg_split('/\s+/u', $cleanInitName, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+                                $empInitials = count($initWords) >= 2
+                                    ? strtoupper(mb_substr($initWords[0], 0, 1) . mb_substr($initWords[1], 0, 1))
+                                    : strtoupper(mb_substr($cleanInitName !== '' ? $cleanInitName : 'PG', 0, 2));
                             @endphp
                             <tbody x-data="{ open: false }" class="border-b border-slate-200 dark:border-slate-800">
                                 <tr @if($evalCount > 0) @click="open = !open" :class="open ? 'bg-slate-50/90 dark:bg-slate-800/45' : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/35'" @else class="hover:bg-slate-50/50 dark:hover:bg-slate-800/25" @endif
@@ -213,7 +234,7 @@
                                                      class="w-9 h-9 rounded-full object-cover shrink-0 border border-slate-200 dark:border-slate-700 hover:ring-2 hover:ring-indigo-500 transition-all cursor-zoom-in">
                                             @else
                                                 <div class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 shadow-xs" style="background:{{ $avatarColor }}">
-                                                    {{ strtoupper(substr($emp['raw_name'] ?? $emp['name'], 0, 2)) }}
+                                                    {{ $empInitials }}
                                                 </div>
                                             @endif
                                             <div class="min-w-0">
@@ -273,8 +294,17 @@
                                     </td>
                                     <td class="px-4 py-3.5">
                                         @if($latest)
-                                            <div class="text-[11px] font-bold {{ $latest->status === \App\Models\EmployeeEvaluation::STATUS_RESOLVED ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }}">
-                                                {{ \App\Models\EmployeeEvaluation::STATUSES[$latest->status] ?? $latest->status }}
+                                            @php
+                                                $tlTitle = \App\Models\EmployeeEvaluation::STATUSES[$latest->status] ?? $latest->status;
+                                                $tlTip = $latest->status === \App\Models\EmployeeEvaluation::STATUS_RESOLVED
+                                                    ? 'Proses pembinaan untuk catatan ini telah dinyatakan selesai.'
+                                                    : 'Pembinaan masih dalam tahap pemantauan HRD.';
+                                            @endphp
+                                            <div class="inline-flex items-center gap-1 text-[11px] font-bold cursor-help {{ $latest->status === \App\Models\EmployeeEvaluation::STATUS_RESOLVED ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }}"
+                                                 @mouseenter="showTip($el, @js($tlTitle), @js($tlTip))"
+                                                 @mouseleave="hideTip()"
+                                                 title="{{ $tlTitle }} — {{ $tlTip }}">
+                                                {{ $tlTitle }}
                                             </div>
                                             <p class="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-1 mt-0.5 leading-relaxed">
                                                 {{ $latest->follow_up }}
@@ -290,28 +320,43 @@
                                                 $otherUnackCount = max(0, $unackCount - ($latestIsUnack ? 1 : 0));
                                             @endphp
                                             @if(!($latest->requires_acknowledgement ?? true))
-                                                <div class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                                <div class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 cursor-help"
+                                                     @mouseenter="showTip($el, 'Arsip (Tanpa Popup)', 'Catatan historis yang tidak memunculkan popup wajib konfirmasi ke pegawai.')"
+                                                     @mouseleave="hideTip()"
+                                                     title="Arsip historis tanpa popup konfirmasi ke pegawai">
                                                     <span class="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0"></span>
                                                     <span>Arsip (Tanpa Popup)</span>
                                                 </div>
                                             @elseif($latest->acknowledged_at)
-                                                <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                                @php
+                                                    $ackTimeLabel = $latest->acknowledged_at->timezone('Asia/Jakarta')->translatedFormat('d M Y, H:i') . ' WIB';
+                                                @endphp
+                                                <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 cursor-help"
+                                                     @mouseenter="showTip($el, 'Terkonfirmasi', @js('Pegawai sudah membaca & menyetujui catatan ini pada ' . $ackTimeLabel . '.'))"
+                                                     @mouseleave="hideTip()"
+                                                     title="Pegawai sudah menyetujui catatan ini pada {{ $ackTimeLabel }}">
                                                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
                                                     <span>Terkonfirmasi</span>
                                                 </div>
                                                 <div class="text-[10px] text-slate-400 font-mono mt-0.5 pl-3">
-                                                    {{ $latest->acknowledged_at->timezone('Asia/Jakarta')->translatedFormat('d M Y, H:i') }}
+                                                    {{ $ackTimeLabel }}
                                                 </div>
                                             @else
-                                                <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                                                <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400 cursor-help"
+                                                     @mouseenter="showTip($el, 'Menunggu konfirmasi pegawai', 'Popup wajib sudah dikirim ke portal unit dan menunggu pegawai klik Paham & Setuju.')"
+                                                     @mouseleave="hideTip()"
+                                                     title="Menunggu konfirmasi pegawai">
                                                     <span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
-                                                    <span>Menunggu konfirmasi pegawai</span>
+                                                    <span>Pending</span>
                                                 </div>
                                             @endif
 
                                             @if($otherUnackCount > 0)
-                                                <div class="text-[10px] font-semibold text-rose-600 dark:text-rose-400 mt-1 pl-3">
-                                                    + {{ $otherUnackCount }} catatan lama menunggu konfirmasi
+                                                <div class="text-[10px] font-semibold text-rose-600 dark:text-rose-400 mt-1 pl-3 cursor-help"
+                                                     @mouseenter="showTip($el, 'Ada catatan lama masih Pending', @js($otherUnackCount . ' catatan pembinaan sebelumnya juga masih menunggu konfirmasi pegawai. Klik baris ini untuk melihat rincian.'))"
+                                                     @mouseleave="hideTip()"
+                                                     title="{{ $otherUnackCount }} catatan lama masih menunggu konfirmasi pegawai">
+                                                    + {{ $otherUnackCount }} catatan lama pending
                                                 </div>
                                             @endif
                                         @else
@@ -375,7 +420,16 @@
                                                     </thead>
                                                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800/80">
                                                         @foreach($evals as $i => $ev)
-                                                            <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/25 align-top">
+                                                            @php
+                                                                $evMatchesFilter = match ($evalStatus ?? '') {
+                                                                    'unacknowledged' => (bool) ($ev->requires_acknowledgement ?? true) && is_null($ev->acknowledged_at),
+                                                                    'acknowledged' => ! is_null($ev->acknowledged_at),
+                                                                    'monitoring' => $ev->status === \App\Models\EmployeeEvaluation::STATUS_MONITORING,
+                                                                    'resolved' => $ev->status === \App\Models\EmployeeEvaluation::STATUS_RESOLVED,
+                                                                    default => false,
+                                                                };
+                                                            @endphp
+                                                            <tr class="{{ $evMatchesFilter ? 'bg-indigo-50/45 dark:bg-indigo-950/20' : '' }} hover:bg-slate-50/50 dark:hover:bg-slate-800/25 align-top">
                                                                 <td class="px-3.5 py-3 text-center font-mono text-[11px] font-bold text-slate-400">
                                                                     #{{ $evalCount - $i }}
                                                                 </td>
@@ -396,8 +450,17 @@
                                                                     </p>
                                                                 </td>
                                                                 <td class="px-3.5 py-3">
-                                                                    <div class="text-[11px] font-bold {{ $ev->status === \App\Models\EmployeeEvaluation::STATUS_RESOLVED ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }}">
-                                                                        {{ \App\Models\EmployeeEvaluation::STATUSES[$ev->status] ?? $ev->status }}
+                                                                    @php
+                                                                        $evTlTitle = \App\Models\EmployeeEvaluation::STATUSES[$ev->status] ?? $ev->status;
+                                                                        $evTlTip = $ev->status === \App\Models\EmployeeEvaluation::STATUS_RESOLVED
+                                                                            ? 'Proses pembinaan untuk catatan ini telah dinyatakan selesai.'
+                                                                            : 'Pembinaan masih dalam tahap pemantauan HRD.';
+                                                                    @endphp
+                                                                    <div class="inline-flex text-[11px] font-bold cursor-help {{ $ev->status === \App\Models\EmployeeEvaluation::STATUS_RESOLVED ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }}"
+                                                                         @mouseenter="showTip($el, @js($evTlTitle), @js($evTlTip))"
+                                                                         @mouseleave="hideTip()"
+                                                                         title="{{ $evTlTitle }} — {{ $evTlTip }}">
+                                                                        {{ $evTlTitle }}
                                                                     </div>
                                                                     <p class="text-[11px] text-slate-600 dark:text-slate-400 whitespace-pre-line leading-relaxed mt-1">
                                                                         {{ $ev->follow_up }}
@@ -405,22 +468,34 @@
                                                                 </td>
                                                                 <td class="px-3.5 py-3 whitespace-nowrap">
                                                                     @if(!($ev->requires_acknowledgement ?? true))
-                                                                        <div class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                                                        <div class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 cursor-help"
+                                                                             @mouseenter="showTip($el, 'Arsip (Tanpa Popup)', 'Catatan historis tanpa popup wajib konfirmasi ke pegawai.')"
+                                                                             @mouseleave="hideTip()"
+                                                                             title="Arsip historis tanpa popup konfirmasi pegawai">
                                                                             <span class="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0"></span>
                                                                             <span>Arsip (Tanpa Popup)</span>
                                                                         </div>
                                                                     @elseif($ev->acknowledged_at)
-                                                                        <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                                                        @php
+                                                                            $evAckTime = $ev->acknowledged_at->timezone('Asia/Jakarta')->translatedFormat('d M Y, H:i') . ' WIB';
+                                                                        @endphp
+                                                                        <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 cursor-help"
+                                                                             @mouseenter="showTip($el, 'Terkonfirmasi', @js('Pegawai sudah membaca & menyetujui catatan ini pada ' . $evAckTime . '.'))"
+                                                                             @mouseleave="hideTip()"
+                                                                             title="Pegawai sudah menyetujui catatan ini pada {{ $evAckTime }}">
                                                                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
                                                                             <span>Terkonfirmasi</span>
                                                                         </div>
                                                                         <div class="text-[10px] text-slate-400 font-mono mt-0.5 pl-3">
-                                                                            {{ $ev->acknowledged_at->timezone('Asia/Jakarta')->translatedFormat('d M Y, H:i') }} WIB
+                                                                            {{ $evAckTime }}
                                                                         </div>
                                                                     @else
-                                                                        <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                                                                        <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400 cursor-help"
+                                                                             @mouseenter="showTip($el, 'Menunggu konfirmasi pegawai', 'Popup wajib sudah dikirim ke portal unit dan menunggu pegawai klik Paham & Setuju.')"
+                                                                             @mouseleave="hideTip()"
+                                                                             title="Menunggu konfirmasi pegawai">
                                                                             <span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
-                                                                            <span>Menunggu konfirmasi pegawai</span>
+                                                                            <span>Pending</span>
                                                                         </div>
                                                                     @endif
                                                                 </td>
@@ -521,7 +596,7 @@
                                 </template>
                                 <template x-if="!selectedEmp.photo_url">
                                     <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60 font-extrabold text-base flex items-center justify-center shrink-0"
-                                         x-text="(selectedEmp.name || 'P').substring(0, 2).toUpperCase()"></div>
+                                         x-text="getInitials(selectedEmp.name)"></div>
                                 </template>
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-1.5 flex-wrap">
@@ -568,8 +643,8 @@
                                 <span class="text-emerald-600 dark:text-emerald-400">
                                     Terkonfirmasi: <strong x-text="(selectedEmp.evaluations || []).filter(e => e.is_acknowledged).length"></strong>
                                 </span>
-                                <span class="text-rose-600 dark:text-rose-400">
-                                    Menunggu Konfirmasi: <strong x-text="(selectedEmp.evaluations || []).filter(e => e.requires_acknowledgement && !e.is_acknowledged).length"></strong>
+                                <span class="text-rose-600 dark:text-rose-400 cursor-help" title="Menunggu konfirmasi pegawai">
+                                    Pending: <strong x-text="(selectedEmp.evaluations || []).filter(e => e.requires_acknowledgement && !e.is_acknowledged).length"></strong>
                                 </span>
                                 <span class="text-amber-600 dark:text-amber-400">
                                     Dalam Pemantauan: <strong x-text="(selectedEmp.evaluations || []).filter(e => e.status === 'monitoring').length"></strong>
@@ -620,9 +695,10 @@
                                                           x-text="'• ' + ev.status_label"></span>
                                                 </div>
                                                 <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
-                                                    <span class="font-semibold"
+                                                    <span class="font-semibold cursor-help"
+                                                          :title="!ev.requires_acknowledgement ? 'Arsip historis tanpa popup konfirmasi' : (ev.is_acknowledged ? ('Pegawai sudah menyetujui pada ' + (ev.acknowledged_at_label || '') + ' WIB') : 'Menunggu konfirmasi pegawai')"
                                                           :class="!ev.requires_acknowledgement ? 'text-slate-500 dark:text-slate-400' : (ev.is_acknowledged ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')"
-                                                          x-text="!ev.requires_acknowledgement ? 'Arsip (Tanpa Popup)' : (ev.is_acknowledged ? ('Terkonfirmasi pada ' + (ev.acknowledged_at_label || '') + ' WIB') : 'Menunggu konfirmasi pegawai')"></span>
+                                                          x-text="!ev.requires_acknowledgement ? 'Arsip (Tanpa Popup)' : (ev.is_acknowledged ? ('Terkonfirmasi pada ' + (ev.acknowledged_at_label || '') + ' WIB') : 'Pending')"></span>
                                                     <span class="text-slate-300 dark:text-slate-700">&bull;</span>
                                                     <span class="text-slate-400" x-text="'Oleh ' + ev.creator_name"></span>
                                                 </div>
@@ -700,7 +776,7 @@
                                 </template>
                                 <template x-if="!selectedEmp.photo_url">
                                     <div class="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60 font-extrabold text-sm flex items-center justify-center shrink-0"
-                                         x-text="(selectedEmp.name || 'P').substring(0, 2).toUpperCase()"></div>
+                                         x-text="getInitials(selectedEmp.name)"></div>
                                 </template>
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-1.5 flex-wrap">
@@ -786,33 +862,43 @@
                             </div>
 
                             <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
-                                <label class="flex items-start gap-2.5 cursor-pointer">
-                                    <input type="checkbox" name="requires_acknowledgement" value="1" x-model="formRequiresAck"
-                                           class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                    <span class="text-[11px] text-slate-700 dark:text-slate-200 leading-snug">
-                                        <strong>Kirim popup konfirmasi ke portal unit pegawai</strong>
-                                        <span class="block text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5">Hapus centang bila hanya menginput arsip pembinaan tanggal lampau tanpa memunculkan popup.</span>
-                                    </span>
-                                </label>
-                                <template x-if="formDate && formDate < @js($todayStr) && !formRequiresAck">
-                                    <div class="border-l-2 border-slate-400 bg-slate-50 dark:bg-slate-800/50 px-3 py-1.5 text-[11px] text-slate-600 dark:text-slate-300">
-                                        Tanggal lampau: otomatis disimpan sebagai <strong>Arsip (Tanpa Popup)</strong>. Centang kotak di atas jika tetap ingin mengirim popup konfirmasi.
-                                    </div>
-                                </template>
-                                <template x-if="formDate && formDate < @js($todayStr) && formRequiresAck">
-                                    <div class="border-l-2 border-amber-500 bg-amber-50/70 dark:bg-amber-950/30 px-3 py-1.5 text-[11px] text-amber-800 dark:text-amber-300">
-                                        Tanggal lampau terdeteksi — jika ini arsip lama yang tidak perlu konfirmasi ulang, hapus centang di atas.
+                                <template x-if="!(editingId && editingIsAcknowledged)">
+                                    <div class="space-y-2">
+                                        <label class="flex items-start gap-2.5 cursor-pointer">
+                                            <input type="checkbox" name="requires_acknowledgement" value="1" x-model="formRequiresAck"
+                                                   class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                            <span class="text-[11px] text-slate-700 dark:text-slate-200 leading-snug">
+                                                <strong>Kirim popup konfirmasi ke portal unit pegawai</strong>
+                                                <span class="block text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5">Hapus centang bila hanya menginput arsip pembinaan tanggal lampau tanpa memunculkan popup.</span>
+                                            </span>
+                                        </label>
+                                        <template x-if="formDate && formDate < @js($todayStr) && !formRequiresAck">
+                                            <div class="border-l-2 border-slate-400 bg-slate-50 dark:bg-slate-800/50 px-3 py-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                                                Tanggal lampau: otomatis disimpan sebagai <strong>Arsip (Tanpa Popup)</strong>. Centang kotak di atas jika tetap ingin mengirim popup konfirmasi.
+                                            </div>
+                                        </template>
+                                        <template x-if="formDate && formDate < @js($todayStr) && formRequiresAck">
+                                            <div class="border-l-2 border-amber-500 bg-amber-50/70 dark:bg-amber-950/30 px-3 py-1.5 text-[11px] text-amber-800 dark:text-amber-300">
+                                                Tanggal lampau terdeteksi — jika ini arsip lama yang tidak perlu konfirmasi ulang, hapus centang di atas.
+                                            </div>
+                                        </template>
                                     </div>
                                 </template>
 
-                                <template x-if="editingId && editingIsAcknowledged && formRequiresAck">
-                                    <label class="flex items-start gap-2.5 cursor-pointer pt-1">
-                                        <input type="checkbox" name="reset_acknowledgement" value="1" x-model="formResetAck"
-                                               class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                        <span class="text-[11px] text-amber-700 dark:text-amber-300 leading-snug">
-                                            <strong>Kirim ulang popup konfirmasi ke pegawai</strong> — centang bila perubahan catatan perlu dikonfirmasi ulang di portal unit.
-                                        </span>
-                                    </label>
+                                <template x-if="editingId && editingIsAcknowledged">
+                                    <div class="space-y-2.5">
+                                        <input type="hidden" name="requires_acknowledgement" value="1">
+                                        <div class="border-l-2 border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30 px-3 py-2 text-[11px] text-emerald-800 dark:text-emerald-300 leading-relaxed">
+                                            Catatan ini sudah <strong>Terkonfirmasi Pegawai</strong>. Mengubah status ke <strong>Selesai</strong> atau menyimpan perubahan tidak akan memunculkan popup lagi.
+                                        </div>
+                                        <label class="flex items-start gap-2.5 cursor-pointer pt-0.5">
+                                            <input type="checkbox" name="reset_acknowledgement" value="1" x-model="formResetAck"
+                                                   class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                            <span class="text-[11px] text-amber-700 dark:text-amber-300 leading-snug">
+                                                <strong>Kirim ulang popup konfirmasi ke pegawai</strong> — centang hanya bila perubahan catatan perlu dikonfirmasi ulang di portal unit.
+                                            </span>
+                                        </label>
+                                    </div>
                                 </template>
                             </div>
 
@@ -831,6 +917,15 @@
                 </div>
             </div>
         </template>
+        <!-- FLOATING STATUS HOVER TOOLTIP (TELEPORTED TO BODY SO NEVER CLIPPED BY TABLE SCROLL) -->
+        <template x-teleport="body">
+            <div x-show="tipVisible" x-cloak
+                 :style="`position: fixed; left: ${tipX}px; top: ${tipY}px; transform: translate(-50%, -100%); z-index: 120;`"
+                 class="pointer-events-none max-w-[260px] px-3 py-2 rounded-xl bg-slate-900 dark:bg-slate-800 text-white shadow-xl border border-slate-700/80 text-left">
+                <div class="text-[11px] font-bold text-white leading-snug" x-text="tipTitle"></div>
+                <div class="text-[10px] text-slate-300 leading-relaxed mt-0.5" x-show="tipBody" x-text="tipBody"></div>
+            </div>
+        </template>
     </div>
 
     <script>
@@ -846,6 +941,33 @@
 
         window.employeeEvaluationApp = function () {
             return {
+                getInitials(name) {
+                    const clean = String(name || '').split(',')[0].trim();
+                    const parts = clean.split(/\s+/).filter(Boolean);
+                    if (parts.length >= 2) {
+                        return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
+                    }
+                    return (clean.substring(0, 2) || 'PG').toUpperCase();
+                },
+                tipVisible: false,
+                tipTitle: '',
+                tipBody: '',
+                tipX: 0,
+                tipY: 0,
+                showTip(el, title, body = '') {
+                    if (!el) return;
+                    const rect = el.getBoundingClientRect();
+                    const padding = 140;
+                    const centerX = rect.left + (rect.width / 2);
+                    this.tipX = Math.max(padding, Math.min(window.innerWidth - padding, centerX));
+                    this.tipY = Math.max(56, rect.top - 8);
+                    this.tipTitle = title || '';
+                    this.tipBody = body || '';
+                    this.tipVisible = true;
+                },
+                hideTip() {
+                    this.tipVisible = false;
+                },
                 showDetailModal: false,
                 showFormModal: false,
                 submitting: false,
@@ -988,4 +1110,12 @@
             });
         });
     </script>
+
+    <style>
+        @media (min-width: 768px) {
+            .search-container {
+                max-width: 280px !important;
+            }
+        }
+    </style>
 </x-admin-layout>

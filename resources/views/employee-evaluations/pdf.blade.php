@@ -6,6 +6,7 @@
     @php
         $appName = setting('app_name', 'SANS HRD');
         $logoDataUri = null;
+        $logoStyle = 'max-height: 50px; max-width: 60px; width: auto; height: auto;';
         $logoSetting = setting('app_logo');
         if ($logoSetting) {
             $fullLogoPath = storage_path('app/public/' . ltrim((string) $logoSetting, '/'));
@@ -14,6 +15,13 @@
                 if (in_array($ext, ['png', 'jpg', 'jpeg', 'gif'], true)) {
                     $mime = ($ext === 'jpg' || $ext === 'jpeg') ? 'image/jpeg' : ('image/' . $ext);
                     $logoDataUri = 'data:' . $mime . ';base64,' . base64_encode((string) file_get_contents($fullLogoPath));
+                    $imgInfo = @getimagesize($fullLogoPath);
+                    if (is_array($imgInfo) && ! empty($imgInfo[0]) && ! empty($imgInfo[1])) {
+                        $scale = min(50 / (float) $imgInfo[1], 60 / (float) $imgInfo[0]);
+                        $drawW = round((float) $imgInfo[0] * $scale, 1);
+                        $drawH = round((float) $imgInfo[1] * $scale, 1);
+                        $logoStyle = "width: {$drawW}px; height: {$drawH}px;";
+                    }
                 }
             }
         }
@@ -73,12 +81,12 @@
             padding-bottom: 8px;
         }
         .logo-cell {
-            width: 48px;
-            padding-right: 10px;
+            width: 1%;
+            white-space: nowrap;
+            padding-right: 12px;
         }
         .logo-img {
-            width: 42px;
-            height: 42px;
+            display: block;
         }
         .logo-monogram {
             width: 40px;
@@ -115,7 +123,8 @@
             text-align: right;
             font-size: 7.5pt;
             color: #475569;
-            width: 148px;
+            width: 165px;
+            white-space: nowrap;
             line-height: 1.5;
         }
         .doc-meta-right strong {
@@ -149,16 +158,17 @@
             font-size: 8.5pt;
         }
         .meta-label {
-            width: 16%;
+            width: 18%;
             background: #f8fafc;
             color: #475569;
             font-weight: bold;
             font-size: 7.5pt;
             text-transform: uppercase;
             letter-spacing: 0.3px;
+            white-space: nowrap;
         }
         .meta-value {
-            width: 34%;
+            width: 32%;
             color: #0f172a;
         }
 
@@ -286,8 +296,11 @@
             font-size: 8.5pt;
             color: #334155;
         }
+        .sign-head-line {
+            line-height: 1.45;
+        }
         .sign-space {
-            height: 46px;
+            height: 50px;
         }
         .sign-name {
             font-weight: bold;
@@ -316,7 +329,7 @@
             <tr>
                 <td class="logo-cell">
                     @if($logoDataUri)
-                        <img src="{{ $logoDataUri }}" alt="Logo" class="logo-img">
+                        <img src="{{ $logoDataUri }}" alt="Logo" class="logo-img" style="{{ $logoStyle }}">
                     @else
                         <div class="logo-monogram">{{ strtoupper(substr($appName, 0, 1)) }}</div>
                     @endif
@@ -427,13 +440,15 @@
     <table class="sign-wrap">
         <tr>
             <td>
-                <div>Mengetahui / Pegawai Terkait,</div>
+                <div class="sign-head-line">Mengetahui,</div>
+                <div class="sign-head-line">Pegawai Terkait,</div>
                 <div class="sign-space"></div>
                 <div class="sign-name">{{ $employeeName }}</div>
                 <div class="sign-role">{{ $employeeNiy && $employeeNiy !== '-' ? 'NIY. ' . $employeeNiy : strtoupper($unit->name) }}</div>
             </td>
             <td>
-                <div>{{ $printedWib->translatedFormat('d F Y') }}<br>Bagian Sumber Daya Manusia (HRD),</div>
+                <div class="sign-head-line">{{ $printedWib->translatedFormat('d F Y') }}</div>
+                <div class="sign-head-line">Bagian Sumber Daya Manusia (HRD),</div>
                 <div class="sign-space"></div>
                 <div class="sign-name">{{ auth()->user()->name ?? 'Tim HRD' }}</div>
                 <div class="sign-role">{{ $appName }}</div>
