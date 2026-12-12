@@ -108,6 +108,55 @@
                 -webkit-filter: none !important;
                 cursor: pointer;
             }
+
+            html.dark {
+                color-scheme: dark;
+            }
+            /* Crisp dark mode cards, tables, sidebar, borders & dividers */
+            html.dark [class*="dark:bg-slate-900"]:not(aside):not(header),
+            html.dark [class*="dark:bg-zinc-900"]:not(aside):not(header) {
+                background-color: #131924 !important;
+            }
+            html.dark [class*="dark:border-slate-800"],
+            html.dark [class*="dark:border-zinc-800"] {
+                border-color: rgba(255, 255, 255, 0.13) !important;
+            }
+            html.dark [class*="dark:border-slate-700"],
+            html.dark [class*="dark:border-zinc-700"] {
+                border-color: rgba(255, 255, 255, 0.19) !important;
+            }
+            html.dark [class*="dark:divide-slate-800"] > :not([hidden]) ~ :not([hidden]),
+            html.dark [class*="dark:divide-zinc-800"] > :not([hidden]) ~ :not([hidden]),
+            html.dark [class*="dark:divide-slate-700"] > :not([hidden]) ~ :not([hidden]),
+            html.dark [class*="dark:divide-zinc-700"] > :not([hidden]) ~ :not([hidden]) {
+                border-color: rgba(255, 255, 255, 0.10) !important;
+            }
+            html.dark main div[class*="rounded-"][class*="border"][class*="dark:bg-slate-900"],
+            html.dark main div[class*="rounded-"][class*="border"][class*="dark:bg-zinc-900"],
+            html.dark main section[class*="rounded-"][class*="border"] {
+                box-shadow: 0 4px 18px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            }
+            html.dark input:not([type="checkbox"]):not([type="radio"]):-webkit-autofill,
+            html.dark input:not([type="checkbox"]):not([type="radio"]):-webkit-autofill:hover,
+            html.dark input:not([type="checkbox"]):not([type="radio"]):-webkit-autofill:focus,
+            html.dark textarea:-webkit-autofill,
+            html.dark select:-webkit-autofill {
+                -webkit-box-shadow: 0 0 0 1000px #0f172a inset !important;
+                -webkit-text-fill-color: #f8fafc !important;
+                caret-color: #34d399;
+                transition: background-color 5000s ease-in-out 0s;
+            }
+            html.dark input[type="checkbox"],
+            html.dark input[type="radio"] {
+                background-color: #1e293b;
+                border-color: #475569;
+                accent-color: #10b981;
+            }
+            html.dark input[type="checkbox"]:checked,
+            html.dark input[type="radio"]:checked {
+                background-color: #059669;
+                border-color: #059669;
+            }
         </style>
         <script>
             (function() {

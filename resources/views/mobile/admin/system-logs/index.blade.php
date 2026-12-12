@@ -12,12 +12,12 @@
                 <p class="text-base font-extrabold font-mono text-slate-900 dark:text-white">{{ number_format($levelStats['total'] ?? 0, 0, ',', '.') }}</p>
             </div>
             <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3">
-                <p class="text-[10px] font-bold text-rose-500 uppercase">Error</p>
-                <p class="text-base font-extrabold font-mono text-rose-600">{{ number_format($errorCount, 0, ',', '.') }}</p>
+                <p class="text-[10px] font-bold text-rose-500 dark:text-rose-400 uppercase">Error</p>
+                <p class="text-base font-extrabold font-mono text-rose-600 dark:text-rose-400">{{ number_format($errorCount, 0, ',', '.') }}</p>
             </div>
             <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3">
-                <p class="text-[10px] font-bold text-amber-500 uppercase">Warning</p>
-                <p class="text-base font-extrabold font-mono text-amber-600">{{ number_format($levelStats['warning'] ?? 0, 0, ',', '.') }}</p>
+                <p class="text-[10px] font-bold text-amber-500 dark:text-amber-400 uppercase">Warning</p>
+                <p class="text-base font-extrabold font-mono text-amber-600 dark:text-amber-400">{{ number_format($levelStats['warning'] ?? 0, 0, ',', '.') }}</p>
             </div>
         </div>
 
@@ -66,7 +66,7 @@
                 @php
                     $lvl = strtoupper($entry['level'] ?? 'INFO');
                     $isErr = in_array($lvl, ['ERROR', 'CRITICAL', 'EMERGENCY', 'ALERT']);
-                    $badge = $isErr ? 'bg-rose-50 text-rose-600' : ($lvl === 'WARNING' ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-[#009846]');
+                    $badge = $isErr ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400' : ($lvl === 'WARNING' ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400' : 'bg-emerald-50 dark:bg-emerald-950/50 text-[#009846] dark:text-emerald-400');
                 @endphp
                 <div x-data="{ open: false }" class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3.5 shadow-2xs space-y-2">
                     <div class="flex items-center justify-between gap-2">
@@ -77,7 +77,7 @@
                         {{ $entry['message'] ?? $entry['raw'] ?? '' }}
                     </p>
                     @if(!empty($entry['stack_trace']))
-                        <button type="button" @click="open = !open" class="text-[11px] font-extrabold text-[#009846]">
+                        <button type="button" @click="open = !open" class="text-[11px] font-extrabold text-[#009846] dark:text-emerald-400">
                             <span x-text="open ? 'Sembunyikan Trace' : 'Lihat Stack Trace'"></span>
                         </button>
                         <pre x-show="open" x-cloak class="p-2.5 rounded-xl bg-slate-950 text-slate-200 text-[10px] font-mono overflow-x-auto max-h-56">{{ $entry['stack_trace'] }}</pre>
@@ -104,7 +104,7 @@
                     <p class="text-xs text-slate-500">Semua catatan di <span class="font-mono font-bold">{{ $selectedFileName }}</span> akan dihapus permanen.</p>
                     <form action="{{ route('system-logs.clear', ['file' => $selectedFileName]) }}" method="POST" class="flex gap-2">
                         @csrf
-                        <button type="button" @click="showClear = false" class="flex-1 h-11 rounded-2xl bg-slate-100 text-xs font-extrabold">Batal</button>
+                        <button type="button" @click="showClear = false" class="flex-1 h-11 rounded-2xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs font-extrabold">Batal</button>
                         <button type="submit" class="flex-1 h-11 rounded-2xl bg-rose-600 text-white text-xs font-extrabold">Ya, Kosongkan</button>
                     </form>
                 </div>

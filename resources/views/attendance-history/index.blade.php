@@ -201,7 +201,7 @@
                                             'Off' => 'bg-slate-50 dark:bg-slate-800/40 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-800',
                                             'Libur' => 'bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-350 border-slate-200 dark:border-slate-800',
                                             'Pending' => 'bg-slate-50 dark:bg-slate-950 text-slate-400 border-slate-100 dark:border-slate-900',
-                                            default => 'bg-slate-50 text-slate-500 border-slate-200',
+                                            default => 'bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-300 border-slate-200 dark:border-slate-700',
                                         };
                                     @endphp
                                     <div class="inline-flex flex-col items-center justify-center gap-0.5">

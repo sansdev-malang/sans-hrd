@@ -16,7 +16,7 @@
                     @if(($stat['count'] ?? 0) > 0)
                         <div class="shrink-0 w-36 bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3 shadow-2xs">
                             <span class="text-[10px] font-extrabold uppercase text-slate-400 block truncate">{{ $stat['name'] }}</span>
-                            <div class="text-lg font-extrabold font-mono mt-0.5 {{ $stat['average'] >= 95 ? 'text-[#009846]' : ($stat['average'] >= 90 ? 'text-amber-600' : 'text-rose-600') }}">
+                            <div class="text-lg font-extrabold font-mono mt-0.5 {{ $stat['average'] >= 95 ? 'text-[#009846] dark:text-emerald-400' : ($stat['average'] >= 90 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400') }}">
                                 {{ $stat['average'] }}%
                             </div>
                             <span class="text-[10px] text-slate-400">{{ $stat['count'] }} pegawai</span>
@@ -29,10 +29,10 @@
 
         <!-- ZONE FILTER CHIPS -->
         <div data-ajax-sync="zone-chips" class="flex items-center gap-2 overflow-x-auto no-scrollbar">
-            <button type="button" @click="zone = 'all'" :class="zone === 'all' ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900' : 'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600'" class="px-3.5 h-8 rounded-full text-[11px] font-extrabold shrink-0">Semua ({{ $countTotal }})</button>
-            <button type="button" @click="zone = 'green'" :class="zone === 'green' ? 'bg-[#009846] text-white' : 'bg-emerald-50 dark:bg-emerald-950/40 text-[#009846]'" class="px-3.5 h-8 rounded-full text-[11px] font-extrabold shrink-0">Aman ≥95% ({{ $countGreen }})</button>
-            <button type="button" @click="zone = 'yellow'" :class="zone === 'yellow' ? 'bg-amber-500 text-white' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700'" class="px-3.5 h-8 rounded-full text-[11px] font-extrabold shrink-0">Waspada ({{ $countYellow }})</button>
-            <button type="button" @click="zone = 'red'" :class="zone === 'red' ? 'bg-rose-600 text-white' : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600'" class="px-3.5 h-8 rounded-full text-[11px] font-extrabold shrink-0">Kritis ({{ $countRed }})</button>
+            <button type="button" @click="zone = 'all'" :class="zone === 'all' ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900' : 'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300'" class="px-3.5 h-8 rounded-full text-[11px] font-extrabold shrink-0">Semua ({{ $countTotal }})</button>
+            <button type="button" @click="zone = 'green'" :class="zone === 'green' ? 'bg-[#009846] text-white' : 'bg-emerald-50 dark:bg-emerald-950/40 text-[#009846] dark:text-emerald-400'" class="px-3.5 h-8 rounded-full text-[11px] font-extrabold shrink-0">Aman ≥95% ({{ $countGreen }})</button>
+            <button type="button" @click="zone = 'yellow'" :class="zone === 'yellow' ? 'bg-amber-500 text-white' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'" class="px-3.5 h-8 rounded-full text-[11px] font-extrabold shrink-0">Waspada ({{ $countYellow }})</button>
+            <button type="button" @click="zone = 'red'" :class="zone === 'red' ? 'bg-rose-600 text-white' : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400'" class="px-3.5 h-8 rounded-full text-[11px] font-extrabold shrink-0">Kritis ({{ $countRed }})</button>
         </div>
 
         <!-- UNIT & SEARCH FORM -->

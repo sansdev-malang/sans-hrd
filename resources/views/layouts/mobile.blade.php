@@ -125,6 +125,132 @@
             .saans-page-enter {
                 animation: saansSlideUp 180ms cubic-bezier(0.22, 1, 0.36, 1);
             }
+            html.dark {
+                color-scheme: dark;
+            }
+            html.dark body[data-mobile-ui="1"] {
+                background-color: #090d0b;
+            }
+            /* Crisp dark mode cards, surfaces, borders & dividers */
+            html.dark [class*="dark:bg-zinc-900"]:not(header):not(nav),
+            html.dark [class*="dark:bg-slate-900"]:not(header):not(nav) {
+                background-color: #161c19 !important;
+            }
+            html.dark [class*="dark:bg-zinc-950"],
+            html.dark [class*="dark:bg-slate-950"] {
+                background-color: #0d1210 !important;
+            }
+            html.dark [class*="dark:border-zinc-800"],
+            html.dark [class*="dark:border-slate-800"] {
+                border-color: rgba(255, 255, 255, 0.14) !important;
+            }
+            html.dark [class*="dark:border-zinc-700"],
+            html.dark [class*="dark:border-slate-700"] {
+                border-color: rgba(255, 255, 255, 0.20) !important;
+            }
+            html.dark #mobile-page-content [class~="border-slate-100"]:not([class*="dark:border-"]),
+            html.dark #mobile-page-content [class~="border-slate-200"]:not([class*="dark:border-"]),
+            html.dark #mobile-page-content [class~="border-slate-300"]:not([class*="dark:border-"]) {
+                border-color: rgba(255, 255, 255, 0.14) !important;
+            }
+            html.dark [class*="dark:divide-zinc-800"] > :not([hidden]) ~ :not([hidden]),
+            html.dark [class*="dark:divide-slate-800"] > :not([hidden]) ~ :not([hidden]),
+            html.dark [class*="dark:divide-zinc-700"] > :not([hidden]) ~ :not([hidden]),
+            html.dark [class*="dark:divide-slate-700"] > :not([hidden]) ~ :not([hidden]) {
+                border-color: rgba(255, 255, 255, 0.11) !important;
+            }
+            html.dark main section[class*="rounded-"][class*="border"],
+            html.dark main div[class*="rounded-3xl"][class*="border"],
+            html.dark main div[class*="rounded-2xl"][class*="border"][class*="dark:bg-"] {
+                box-shadow: 0 6px 20px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+            }
+            html.dark main [class*="from-[#009846]"][class*="bg-gradient-to-br"] {
+                background-image: linear-gradient(135deg, #064e3b 0%, #065f46 55%, #115e59 100%) !important;
+                box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+            }
+            html.dark main [class*="from-[#009846]"][class*="bg-gradient-to-r"] {
+                background-image: linear-gradient(90deg, #064e3b 0%, #065f46 55%, #115e59 100%) !important;
+            }
+            html.dark main [class*="from-[#009846]"] .bg-white.text-\[\#009846\] {
+                background-color: rgba(6, 78, 59, 0.72) !important;
+                color: #a7f3d0 !important;
+                border: 1px solid rgba(52, 211, 153, 0.32);
+            }
+            html.dark input:not([type="checkbox"]):not([type="radio"]):-webkit-autofill,
+            html.dark input:not([type="checkbox"]):not([type="radio"]):-webkit-autofill:hover,
+            html.dark input:not([type="checkbox"]):not([type="radio"]):-webkit-autofill:focus,
+            html.dark textarea:-webkit-autofill,
+            html.dark select:-webkit-autofill {
+                -webkit-box-shadow: 0 0 0 1000px #0f1411 inset !important;
+                -webkit-text-fill-color: #f8fafc !important;
+                caret-color: #34d399;
+                transition: background-color 5000s ease-in-out 0s;
+            }
+            html.dark input[type="checkbox"],
+            html.dark input[type="radio"] {
+                background-color: #18181b;
+                border-color: #3f3f46;
+                accent-color: #10b981;
+            }
+            html.dark input[type="checkbox"]:checked,
+            html.dark input[type="radio"]:checked {
+                background-color: #059669;
+                border-color: #059669;
+            }
+            html.dark input[type="date"]::-webkit-calendar-picker-indicator,
+            html.dark input[type="month"]::-webkit-calendar-picker-indicator,
+            html.dark input[type="time"]::-webkit-calendar-picker-indicator,
+            html.dark input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='4' rx='2' ry='2'/%3E%3Cline x1='16' x2='16' y1='2' y2='6'/%3E%3Cline x1='8' x2='8' y1='2' y2='6'/%3E%3Cline x1='3' x2='21' y1='10' y2='10'/%3E%3C/svg%3E");
+                filter: none !important;
+                cursor: pointer;
+            }
+            html.dark #mobile-page-content [class~="bg-slate-100"]:not([class*="dark:bg-"]) {
+                background-color: rgba(39, 39, 42, 0.9);
+                color: #d4d4d8;
+            }
+            html.dark #mobile-page-content [class~="bg-emerald-50"]:not([class*="dark:bg-"]),
+            html.dark #mobile-page-content [class~="bg-emerald-100"]:not([class*="dark:bg-"]) {
+                background-color: rgba(6, 78, 59, 0.45);
+                color: #34d399;
+            }
+            html.dark #mobile-page-content [class~="bg-rose-50"]:not([class*="dark:bg-"]),
+            html.dark #mobile-page-content [class~="bg-rose-100"]:not([class*="dark:bg-"]) {
+                background-color: rgba(76, 5, 25, 0.45);
+                color: #fda4af;
+            }
+            html.dark #mobile-page-content [class~="bg-amber-50"]:not([class*="dark:bg-"]),
+            html.dark #mobile-page-content [class~="bg-amber-100"]:not([class*="dark:bg-"]) {
+                background-color: rgba(69, 26, 3, 0.45);
+                color: #fcd34d;
+            }
+            html.dark #mobile-page-content [class~="bg-indigo-50"]:not([class*="dark:bg-"]),
+            html.dark #mobile-page-content [class~="bg-indigo-100"]:not([class*="dark:bg-"]) {
+                background-color: rgba(30, 27, 75, 0.5);
+                color: #a5b4fc;
+            }
+            html.dark #mobile-page-content [class~="bg-sky-50"]:not([class*="dark:bg-"]),
+            html.dark #mobile-page-content [class~="bg-sky-100"]:not([class*="dark:bg-"]) {
+                background-color: rgba(8, 47, 73, 0.5);
+                color: #7dd3fc;
+            }
+            html.dark #mobile-page-content [class~="text-[#009846]"]:not([class*="bg-white"]):not([class*="dark:text-"]) {
+                color: #34d399;
+            }
+            html.dark #mobile-page-content [class~="text-sky-600"]:not([class*="dark:text-"]) { color: #38bdf8; }
+            html.dark #mobile-page-content [class~="text-purple-600"]:not([class*="dark:text-"]) { color: #c084fc; }
+            html.dark #mobile-page-content [class~="text-indigo-600"]:not([class*="dark:text-"]),
+            html.dark #mobile-page-content [class~="text-indigo-700"]:not([class*="dark:text-"]) { color: #818cf8; }
+            html.dark #mobile-page-content [class~="text-teal-600"]:not([class*="dark:text-"]) { color: #2dd4bf; }
+            html.dark #mobile-page-content [class~="text-amber-600"]:not([class*="dark:text-"]),
+            html.dark #mobile-page-content [class~="text-amber-700"]:not([class*="dark:text-"]) { color: #fbbf24; }
+            html.dark #mobile-page-content [class~="text-orange-600"]:not([class*="dark:text-"]) { color: #fb923c; }
+            html.dark #mobile-page-content [class~="text-cyan-600"]:not([class*="dark:text-"]) { color: #22d3ee; }
+            html.dark #mobile-page-content [class~="text-blue-600"]:not([class*="dark:text-"]) { color: #60a5fa; }
+            html.dark #mobile-page-content [class~="text-rose-600"]:not([class*="dark:text-"]),
+            html.dark #mobile-page-content [class~="text-rose-700"]:not([class*="dark:text-"]) { color: #fb7185; }
+            html.dark #mobile-page-content [class~="text-emerald-600"]:not([class*="dark:text-"]),
+            html.dark #mobile-page-content [class~="text-emerald-700"]:not([class*="dark:text-"]) { color: #34d399; }
         </style>
     </head>
     <body data-mobile-ui="1" class="min-h-full bg-[#f3f6f4] dark:bg-[#09090b] text-slate-900 dark:text-slate-50 antialiased selection:bg-[#009846]/20"

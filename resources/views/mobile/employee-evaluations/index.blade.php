@@ -52,15 +52,15 @@
                 <span class="block text-base font-extrabold text-slate-900 dark:text-white mt-0.5">{{ $stats['total_employees'] }}</span>
             </div>
             <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl px-3 py-2.5 text-center shadow-2xs">
-                <span class="block text-[10px] font-bold text-[#009846] uppercase">Dibina</span>
-                <span class="block text-base font-extrabold text-[#009846] mt-0.5">{{ $stats['evaluated_employees'] }}</span>
+                <span class="block text-[10px] font-bold text-[#009846] dark:text-emerald-400 uppercase">Dibina</span>
+                <span class="block text-base font-extrabold text-[#009846] dark:text-emerald-400 mt-0.5">{{ $stats['evaluated_employees'] }}</span>
             </div>
             <a href="{{ route('employee-evaluations.index', array_filter(['unit' => request('unit'), 'position' => $position ?? null, 'eval_status' => request('eval_status') === 'unacknowledged' ? null : 'unacknowledged'])) }}"
                data-ajax-link
                title="Menunggu konfirmasi pegawai"
                class="bg-white dark:bg-zinc-900 border {{ request('eval_status') === 'unacknowledged' ? 'border-rose-400 ring-2 ring-rose-500/15' : 'border-slate-200/80 dark:border-zinc-800' }} rounded-2xl px-3 py-2.5 text-center shadow-2xs active:scale-[0.98] transition">
-                <span class="block text-[10px] font-bold text-rose-600 uppercase">Pending</span>
-                <span class="block text-base font-extrabold text-rose-600 mt-0.5">{{ $stats['unacknowledged_notes'] }}</span>
+                <span class="block text-[10px] font-bold text-rose-600 dark:text-rose-400 uppercase">Pending</span>
+                <span class="block text-base font-extrabold text-rose-600 dark:text-rose-400 mt-0.5">{{ $stats['unacknowledged_notes'] }}</span>
             </a>
         </div>
 
@@ -468,7 +468,7 @@
                                 <div class="space-y-2">
                                     <label class="flex items-start gap-2.5 cursor-pointer">
                                         <input type="checkbox" name="requires_acknowledgement" value="1" x-model="formRequiresAck"
-                                               class="mt-0.5 rounded border-slate-300 text-[#009846]">
+                                               class="mt-0.5 rounded border-slate-300 dark:border-zinc-700 dark:bg-zinc-900 text-[#009846]">
                                         <span class="text-[11px] text-slate-700 dark:text-zinc-200 leading-snug">
                                             <strong>Kirim popup konfirmasi ke unit</strong>
                                             <span class="block text-[10px] text-slate-500 mt-0.5">Hapus centang untuk arsip pembinaan tanggal lampau agar tidak memunculkan popup.</span>
@@ -495,7 +495,7 @@
                                     </p>
                                     <label class="flex items-start gap-2.5 cursor-pointer pt-0.5">
                                         <input type="checkbox" name="reset_acknowledgement" value="1" x-model="formResetAck"
-                                               class="mt-0.5 rounded border-slate-300 text-[#009846]">
+                                               class="mt-0.5 rounded border-slate-300 dark:border-zinc-700 dark:bg-zinc-900 text-[#009846]">
                                         <span class="text-[11px] text-amber-700 dark:text-amber-300 leading-snug">
                                             <strong>Kirim ulang popup konfirmasi ke pegawai</strong> — centang hanya bila perlu konfirmasi ulang.
                                         </span>

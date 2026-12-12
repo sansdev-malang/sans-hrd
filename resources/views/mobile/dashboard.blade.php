@@ -133,8 +133,8 @@
                         </div>
                         <div class="flex items-center justify-between text-[10px] font-bold text-slate-500 dark:text-zinc-400">
                             <span>H:<strong class="text-slate-900 dark:text-white">{{ $st['hadir'] }}</strong></span>
-                            <span>I:<strong class="text-amber-600">{{ $st['izin'] + $st['sakit'] }}</strong></span>
-                            <span>A:<strong class="text-rose-600">{{ $st['alpa'] }}</strong></span>
+                            <span>I:<strong class="text-amber-600 dark:text-amber-400">{{ $st['izin'] + $st['sakit'] }}</strong></span>
+                            <span>A:<strong class="text-rose-600 dark:text-rose-400">{{ $st['alpa'] }}</strong></span>
                         </div>
                     </div>
                 @endforeach

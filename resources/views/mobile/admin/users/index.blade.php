@@ -22,17 +22,17 @@
             @forelse($users as $user)
                 @php
                     $roleBadge = match($user->role) {
-                        'super_admin' => 'bg-rose-50 text-rose-700',
-                        'hrd' => 'bg-emerald-50 text-[#009846]',
-                        'pimpinan' => 'bg-amber-50 text-amber-700',
-                        default => 'bg-slate-100 text-slate-600'
+                        'super_admin' => 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300',
+                        'hrd' => 'bg-emerald-50 dark:bg-emerald-950/50 text-[#009846] dark:text-emerald-400',
+                        'pimpinan' => 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300',
+                        default => 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300'
                     };
                 @endphp
                 <div x-show="!q || '{{ strtolower(addslashes($user->name . ' ' . $user->email . ' ' . $user->role)) }}'.includes(q.toLowerCase())"
                      class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-4 shadow-2xs space-y-3">
                     <div class="flex items-start justify-between gap-2">
                         <div class="flex items-center gap-3 min-w-0">
-                            <div class="w-10 h-10 rounded-xl bg-[#009846]/12 text-[#009846] font-extrabold text-xs flex items-center justify-center uppercase shrink-0">
+                            <div class="w-10 h-10 rounded-xl bg-[#009846]/12 dark:bg-emerald-500/15 text-[#009846] dark:text-emerald-400 font-extrabold text-xs flex items-center justify-center uppercase shrink-0">
                                 {{ substr($user->name, 0, 2) }}
                             </div>
                             <div class="min-w-0">
@@ -46,16 +46,16 @@
                     </div>
 
                     @if($user->centralEmployee)
-                        <p class="text-[11px] text-[#009846] font-semibold">Tautan: {{ $user->centralEmployee->full_name }}</p>
+                        <p class="text-[11px] text-[#009846] dark:text-emerald-400 font-semibold">Tautan: {{ $user->centralEmployee->full_name }}</p>
                     @elseif($user->linkedSchoolUnit)
-                        <p class="text-[11px] text-slate-500">Unit: {{ $user->linkedSchoolUnit->name }} #{{ $user->linked_employee_id }}</p>
+                        <p class="text-[11px] text-slate-500 dark:text-zinc-400">Unit: {{ $user->linkedSchoolUnit->name }} #{{ $user->linked_employee_id }}</p>
                     @endif
 
                     <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
                         @if((auth()->user()->role === 'super_admin' || session()->has('impersonator_id')) && auth()->id() !== $user->id)
                             <form action="{{ route('impersonate.start', $user->id) }}" method="POST" onsubmit="return confirm('Login sebagai {{ addslashes($user->name) }}?')">
                                 @csrf
-                                <button type="submit" class="h-9 px-3 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-extrabold">Login As</button>
+                                <button type="submit" class="h-9 px-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 text-xs font-extrabold">Login As</button>
                             </form>
                         @endif
                         <button type="button" @click="editUser = @js($user); showEdit = true"
@@ -66,7 +66,7 @@
                             <form action="{{ route('users.destroy', $user->id) }}" method="POST" onsubmit="return confirm('Hapus user {{ addslashes($user->name) }}?')">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="h-9 px-3 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold">Hapus</button>
+                                <button type="submit" class="h-9 px-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 text-xs font-bold">Hapus</button>
                             </form>
                         @endif
                     </div>

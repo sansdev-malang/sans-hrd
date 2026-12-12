@@ -36,12 +36,12 @@
                         <div class="min-w-0">
                             <div class="flex items-center gap-2">
                                 <h3 class="text-sm font-extrabold text-slate-900 dark:text-white truncate">{{ $unit->name }}</h3>
-                                <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase {{ $unit->is_active ? 'bg-emerald-50 text-[#009846]' : 'bg-slate-100 text-slate-500' }}">
+                                <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase {{ $unit->is_active ? 'bg-emerald-50 dark:bg-emerald-950/50 text-[#009846] dark:text-emerald-400' : 'bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400' }}">
                                     {{ $unit->is_active ? 'Aktif' : 'Nonaktif' }}
                                 </span>
                             </div>
                             @if($unit->is_internal)
-                                <p class="text-[11px] text-indigo-600 font-bold mt-1">Unit Internal Yayasan (Database Pusat)</p>
+                                <p class="text-[11px] text-indigo-600 dark:text-indigo-400 font-bold mt-1">Unit Internal Yayasan (Database Pusat)</p>
                             @else
                                 <p class="text-[11px] font-mono text-slate-500 break-all mt-1">{{ $unit->api_url }}</p>
                             @endif
@@ -57,7 +57,7 @@
                             <form method="POST" action="{{ route('school-units.destroy', $unit->id) }}" onsubmit="return confirm('Hapus unit {{ addslashes($unit->name) }}?')">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="h-9 px-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 text-xs font-bold">
+                                <button type="submit" class="h-9 px-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-bold">
                                     Hapus
                                 </button>
                             </form>

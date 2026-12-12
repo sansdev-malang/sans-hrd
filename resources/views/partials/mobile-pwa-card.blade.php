@@ -38,7 +38,7 @@
     </div>
 @else
     <section data-pwa-install-trigger
-             class="hidden flex items-center justify-between gap-3 bg-white dark:bg-zinc-900 border border-emerald-200/80 dark:border-emerald-900/60 rounded-3xl p-3.5 shadow-2xs">
+             class="hidden flex items-center justify-between gap-3 bg-white dark:bg-zinc-900 border border-emerald-200/80 dark:border-emerald-500/35 rounded-3xl p-3.5 shadow-2xs">
         <div class="flex items-center gap-3 min-w-0">
             <img src="{{ $pwaIcon }}" alt="{{ $pwaAppName }}"
                  class="w-11 h-11 rounded-2xl object-contain bg-white dark:bg-zinc-950 border border-slate-200/80 dark:border-zinc-800 p-1 shrink-0 shadow-2xs">

@@ -133,8 +133,8 @@
         }
         .dark .saans-auth-card {
             background: linear-gradient(180deg, #161b18 0%, #161b18 68%, #101714 100%);
-            border-color: rgba(255, 255, 255, 0.08);
-            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55);
+            border-color: rgba(255, 255, 255, 0.14);
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.07);
         }
         .saans-title-gradient {
             background: linear-gradient(120deg, #0f172a 0%, #009846 80%, #0d9488 100%);

@@ -153,7 +153,7 @@
                                                     'Pending' => 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 border-amber-200/60 dark:border-amber-900/40',
                                                     'Approved' => 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border-emerald-200/60 dark:border-emerald-900/40',
                                                     'Rejected' => 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400 border-rose-200/60 dark:border-rose-900/40',
-                                                ][$leave->status] ?? 'bg-slate-50 text-slate-700 border-slate-200';
+                                                ][$leave->status] ?? 'bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700';
                                             @endphp
                                             <span class="text-[10px] font-bold px-2.5 py-1 rounded-lg border flex items-center gap-1.5 tracking-wider {{ $statusClass }}">
                                                 <span class="w-1.5 h-1.5 rounded-full shrink-0 {{ $leave->status === 'Pending' ? 'bg-amber-500' : ($leave->status === 'Approved' ? 'bg-emerald-500' : 'bg-rose-500') }}"></span>

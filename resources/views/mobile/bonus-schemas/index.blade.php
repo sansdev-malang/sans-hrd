@@ -14,9 +14,9 @@
                     <div>
                         <div class="flex items-center gap-1.5 flex-wrap">
                             @if($isPicket)
-                                <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[9px] font-extrabold">⚡ Skema Piket</span>
+                                <span class="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 text-[9px] font-extrabold">⚡ Skema Piket</span>
                             @endif
-                            <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold {{ $schema->is_active ? 'bg-emerald-50 text-[#009846]' : 'bg-slate-100 text-slate-500' }}">
+                            <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold {{ $schema->is_active ? 'bg-emerald-50 dark:bg-emerald-950/50 text-[#009846] dark:text-emerald-400' : 'bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400' }}">
                                 {{ $schema->is_active ? 'Aktif' : 'Nonaktif' }}
                             </span>
                         </div>
@@ -47,12 +47,12 @@
                     @if($isPicket)
                         <form method="POST" action="{{ route('bonus-schemas.unset-picket') }}">
                             @csrf
-                            <button type="submit" class="h-8 px-3 rounded-xl bg-amber-50 text-amber-700 text-xs font-extrabold">Lepas Piket</button>
+                            <button type="submit" class="h-8 px-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 text-xs font-extrabold">Lepas Piket</button>
                         </form>
                     @else
                         <form method="POST" action="{{ route('bonus-schemas.set-picket', $schema) }}">
                             @csrf
-                            <button type="submit" class="h-8 px-3 rounded-xl bg-[#009846]/12 text-[#009846] text-xs font-extrabold">Jadikan Piket</button>
+                            <button type="submit" class="h-8 px-3 rounded-xl bg-[#009846]/12 dark:bg-emerald-500/15 text-[#009846] dark:text-emerald-400 text-xs font-extrabold">Jadikan Piket</button>
                         </form>
                     @endif
                 </div>

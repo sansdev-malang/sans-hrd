@@ -167,7 +167,7 @@
                                         ];
                                         $labelMap = ['S' => 'Sakit (S)', 'I' => 'Izin (I)', 'C' => 'Cuti (C)', 'H' => 'Hadir (H)'];
                                     @endphp
-                                    <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold border {{ $badgeColors[$type->status_code] ?? 'bg-slate-50 text-slate-600' }}">
+                                    <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold border {{ $badgeColors[$type->status_code] ?? 'bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 dark:border-slate-700' }}">
                                         {{ $labelMap[$type->status_code] ?? $type->status_code }}
                                     </span>
                                 </td>
