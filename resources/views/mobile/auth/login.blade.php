@@ -1,9 +1,12 @@
 @extends('mobile.auth._layout', ['pageTitle' => 'Masuk'])
 
 @section('content')
-    <div>
-        <h2 class="text-base font-extrabold text-slate-900 dark:text-white leading-tight">Masuk ke Aplikasi</h2>
-        <p class="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">Gunakan akun HRD atau Pimpinan Anda.</p>
+    <div class="pb-0.5">
+        <div class="inline-block">
+            <h2 class="saans-title-gradient text-base sm:text-lg font-extrabold tracking-tight leading-tight">Masuk ke Aplikasi</h2>
+            <div class="saans-title-underline"></div>
+        </div>
+        <p class="text-[11px] text-slate-500 dark:text-zinc-400 mt-1.5">Gunakan akun HRD atau Pimpinan Anda.</p>
     </div>
 
     @if (session('status'))
@@ -12,55 +15,59 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('login') }}" class="space-y-2.5" onsubmit="handleMobileLogin(this)">
+    <form method="POST" action="{{ route('login') }}" class="space-y-3.5 pt-1" onsubmit="handleMobileLogin(this)">
         @csrf
 
-        <div class="space-y-1">
-            <label for="mobile_email" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Email</label>
-            <div class="relative">
-                <span class="absolute inset-y-0 left-3.5 flex items-center text-slate-400">
+        <div>
+            <div class="saans-float-group">
+                <input id="mobile_email" type="email" name="email" value="{{ old('email') }}" required autocomplete="username"
+                       placeholder=" "
+                       class="saans-float-input @error('email') has-error @enderror">
+                <span class="saans-float-icon">
                     <i data-lucide="mail" class="w-4 h-4"></i>
                 </span>
-                <input id="mobile_email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username"
-                       placeholder="email@sekolahanaksaleh.sch.id"
-                       class="w-full h-10 pl-10 pr-4 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 focus:border-[#009846] focus:ring-2 focus:ring-[#009846]/15 outline-none text-slate-900 dark:text-white @error('email') border-rose-500 @enderror">
+                <label for="mobile_email" class="saans-float-label">Email</label>
             </div>
             @error('email')
-                <p class="text-[11px] font-bold text-rose-500">{{ $message }}</p>
+                <p class="text-[11px] font-bold text-rose-500 mt-1 px-1">{{ $message }}</p>
             @enderror
         </div>
 
-        <div class="space-y-1">
-            <div class="flex items-center justify-between">
-                <label for="mobile_password" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Password</label>
-                @if (Route::has('password.request'))
-                    <a href="{{ route('password.request') }}" class="text-xs font-bold text-[#009846] dark:text-emerald-400">Lupa?</a>
-                @endif
-            </div>
-            <div class="relative">
-                <span class="absolute inset-y-0 left-3.5 flex items-center text-slate-400">
+        <div>
+            <div class="saans-float-group">
+                <input id="mobile_password" type="password" name="password" required autocomplete="current-password"
+                       placeholder=" "
+                       style="padding-right: 2.85rem;"
+                       class="saans-float-input @error('password') has-error @enderror">
+                <span class="saans-float-icon">
                     <i data-lucide="lock" class="w-4 h-4"></i>
                 </span>
-                <input id="mobile_password" type="password" name="password" required autocomplete="current-password"
-                       placeholder="Masukkan password"
-                       class="w-full h-10 pl-10 pr-12 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 focus:border-[#009846] focus:ring-2 focus:ring-[#009846]/15 outline-none text-slate-900 dark:text-white @error('password') border-rose-500 @enderror">
-                <button type="button" onclick="toggleMobilePass('mobile_password', 'm-eye-open', 'm-eye-closed')" class="absolute inset-y-0 right-0 px-3.5 flex items-center text-slate-400">
+                <label for="mobile_password" class="saans-float-label">Password</label>
+                <button type="button" onclick="toggleMobilePass('mobile_password', 'm-eye-open', 'm-eye-closed')"
+                        style="z-index: 3;"
+                        class="absolute inset-y-0 right-0 px-3.5 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200">
                     <i id="m-eye-open" data-lucide="eye" class="w-4 h-4"></i>
                     <i id="m-eye-closed" data-lucide="eye-off" class="w-4 h-4 hidden"></i>
                 </button>
             </div>
             @error('password')
-                <p class="text-[11px] font-bold text-rose-500">{{ $message }}</p>
+                <p class="text-[11px] font-bold text-rose-500 mt-1 px-1">{{ $message }}</p>
             @enderror
         </div>
 
-        <label class="flex items-center gap-2 py-0.5 cursor-pointer select-none">
-            <input type="checkbox" name="remember" class="w-4 h-4 rounded border-slate-300 text-[#009846] focus:ring-[#009846]">
-            <span class="text-xs font-medium text-slate-600 dark:text-zinc-400">Tetap masuk di perangkat ini</span>
-        </label>
+        <div class="flex items-center justify-between gap-2 py-0.5">
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+                <input type="checkbox" name="remember" class="w-4 h-4 rounded border-slate-300 text-[#009846] focus:ring-[#009846]">
+                <span class="text-xs font-medium text-slate-600 dark:text-zinc-400">Tetap masuk di perangkat ini</span>
+            </label>
+            @if (Route::has('password.request'))
+                <a href="{{ route('password.request') }}" class="text-xs font-bold text-[#009846] dark:text-emerald-400 shrink-0">Lupa?</a>
+            @endif
+        </div>
 
         <button type="submit" id="m-login-btn"
-                class="w-full h-10 rounded-2xl bg-[#009846] hover:bg-[#007d3a] active:scale-[0.98] text-white font-extrabold text-sm shadow-lg shadow-[#009846]/25 transition-all flex items-center justify-center gap-2">
+                style="background: linear-gradient(135deg, #009846 0%, #059669 55%, #0d9488 100%);"
+                class="w-full h-11 rounded-2xl hover:opacity-95 active:scale-[0.98] text-white font-extrabold text-sm shadow-lg shadow-[#009846]/25 transition-all flex items-center justify-center gap-2">
             <span id="m-login-spin" class="hidden w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
             <span id="m-login-label">Masuk Sekarang</span>
         </button>

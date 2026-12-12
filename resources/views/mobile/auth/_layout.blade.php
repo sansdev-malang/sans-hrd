@@ -2,6 +2,10 @@
     $authAppName = setting('app_name', 'SANS HRD');
     $authUnitName = setting('unit_name', 'Yayasan Pendidikan Anak Saleh');
     $pwaVer = substr(md5((string) $authAppName . '|' . (string) (setting('app_favicon') ?: setting('app_logo')) . '|green2'), 0, 10);
+    $embossRawPath = setting('app_favicon') ?: setting('app_logo');
+    $embossIconUrl = file_exists(app_path('Http/Controllers/PwaController.php'))
+        ? url('/pwa-icon/512?v=' . $pwaVer)
+        : ($embossRawPath ? '/storage/' . ltrim((string) $embossRawPath, '/') . '?v=' . $pwaVer : null);
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full">
@@ -49,8 +53,14 @@
             display: flex;
             flex-direction: column;
             overflow: hidden;
+            background-color: #e7ebe8;
+        }
+        .dark .saans-auth-shell {
+            background-color: #09090b;
         }
         .saans-auth-hero {
+            position: relative;
+            z-index: 2;
             flex-shrink: 0;
             padding-top: max(0.85rem, env(safe-area-inset-top));
             padding-bottom: 1.85rem;
@@ -81,12 +91,167 @@
                 0 1px 0 rgba(255, 255, 255, 0.06),
                 0 -1px 1px rgba(0, 0, 0, 0.85);
         }
+        .saans-bg-watermark {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 44vh;
+            height: 44dvh;
+            z-index: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            pointer-events: none;
+            user-select: none;
+        }
+        .saans-logo-emboss {
+            width: 100%;
+            max-width: 480px;
+            height: 100%;
+            object-fit: cover;
+            object-position: center;
+            filter: grayscale(100%) contrast(1.18) drop-shadow(0 1px 0 rgba(255, 255, 255, 0.95));
+            opacity: 0.11;
+            mix-blend-mode: multiply;
+            -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 20%, #000 100%);
+            mask-image: linear-gradient(to bottom, transparent 0%, #000 20%, #000 100%);
+        }
+        .dark .saans-logo-emboss {
+            filter: grayscale(100%) brightness(1.4) drop-shadow(0 1px 0 rgba(0, 0, 0, 0.9));
+            opacity: 0.09;
+            mix-blend-mode: screen;
+        }
+        .saans-auth-card {
+            background: linear-gradient(180deg, #ffffff 0%, #ffffff 55%, #f1f9f4 100%);
+        }
+        .dark .saans-auth-card {
+            background: linear-gradient(180deg, #18181b 0%, #18181b 55%, #131c17 100%);
+        }
+        .saans-title-gradient {
+            background: linear-gradient(120deg, #0f172a 0%, #009846 80%, #0d9488 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: #0f172a;
+        }
+        .dark .saans-title-gradient {
+            background: linear-gradient(120deg, #f8fafc 0%, #34d399 80%, #2dd4bf 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: #f8fafc;
+        }
+        .saans-title-underline {
+            height: 2.5px;
+            margin-top: 3px;
+            border-radius: 9999px;
+            background: linear-gradient(90deg, #009846 0%, #0d9488 55%, rgba(13, 148, 136, 0) 100%);
+        }
+        .saans-float-group {
+            position: relative;
+        }
+        .saans-float-icon {
+            position: absolute;
+            left: 0.9rem;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            align-items: center;
+            color: #94a3b8;
+            pointer-events: none;
+            transition: color 0.18s ease;
+            z-index: 2;
+        }
+        .saans-float-input {
+            width: 100%;
+            height: 3rem;
+            padding-left: 2.6rem;
+            padding-right: 1rem;
+            border-radius: 0.95rem;
+            background-color: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            color: #0f172a;
+            outline: none;
+            transition: border-color 0.18s ease, box-shadow 0.18s ease;
+        }
+        .dark .saans-float-input {
+            background-color: #18181b;
+            border-color: #3f3f46;
+            color: #f8fafc;
+        }
+        .saans-float-input[readonly] {
+            background-color: #f8fafc;
+            color: #64748b;
+            cursor: not-allowed;
+        }
+        .dark .saans-float-input[readonly] {
+            background-color: #111113;
+            color: #a1a1aa;
+        }
+        .saans-float-input.has-error {
+            border-color: #f43f5e;
+        }
+        .saans-float-input:focus:not([readonly]) {
+            border-color: #009846;
+            box-shadow: 0 0 0 1px #009846;
+        }
+        .saans-float-label {
+            position: absolute;
+            left: 2.5rem;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: #94a3b8;
+            pointer-events: none;
+            background-color: transparent;
+            padding: 0 0.2rem;
+            line-height: 1;
+            transition: top 0.18s cubic-bezier(0.4, 0, 0.2, 1),
+                        left 0.18s cubic-bezier(0.4, 0, 0.2, 1),
+                        transform 0.18s cubic-bezier(0.4, 0, 0.2, 1),
+                        font-size 0.18s cubic-bezier(0.4, 0, 0.2, 1),
+                        color 0.18s ease;
+            z-index: 3;
+        }
+        .saans-float-input:focus ~ .saans-float-label,
+        .saans-float-input:not(:placeholder-shown) ~ .saans-float-label,
+        .saans-float-input:-webkit-autofill ~ .saans-float-label {
+            top: 0;
+            left: 0.85rem;
+            transform: translateY(-50%);
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 0 0.35rem;
+            background-color: #ffffff;
+            color: #64748b;
+        }
+        .dark .saans-float-input:focus ~ .saans-float-label,
+        .dark .saans-float-input:not(:placeholder-shown) ~ .saans-float-label,
+        .dark .saans-float-input:-webkit-autofill ~ .saans-float-label {
+            background-color: #18181b;
+            color: #a1a1aa;
+        }
+        .saans-float-input:focus:not([readonly]) ~ .saans-float-label {
+            color: #009846;
+        }
+        .dark .saans-float-input:focus:not([readonly]) ~ .saans-float-label {
+            color: #34d399;
+        }
+        .saans-float-group:focus-within .saans-float-icon {
+            color: #009846;
+        }
+        .dark .saans-float-group:focus-within .saans-float-icon {
+            color: #34d399;
+        }
         input { font-size: 16px !important; }
     </style>
 </head>
-<body class="saans-auth-shell bg-[#f3f6f4] dark:bg-[#09090b] text-slate-900 dark:text-slate-50 overflow-x-hidden">
+<body class="saans-auth-shell dark:bg-[#09090b] text-slate-900 dark:text-slate-50 overflow-x-hidden">
     <!-- EMERALD HERO HEADER -->
-    <div class="saans-auth-hero relative bg-gradient-to-br from-[#009846] via-emerald-600 to-teal-700 px-5 text-white overflow-hidden">
+    <div class="saans-auth-hero bg-gradient-to-br from-[#009846] via-emerald-600 to-teal-700 px-5 text-white overflow-hidden">
         <div class="absolute -right-12 -top-12 w-44 h-44 rounded-full bg-white/10 blur-xl"></div>
         <div class="absolute -left-10 bottom-0 w-32 h-32 rounded-full bg-black/10 blur-xl"></div>
 
@@ -105,17 +270,26 @@
         </div>
     </div>
 
+    @if(!empty($embossIconUrl))
+        <div aria-hidden="true" class="saans-bg-watermark">
+            <img src="{{ $embossIconUrl }}"
+                 alt=""
+                 onerror="this.style.display='none';"
+                 class="saans-logo-emboss">
+        </div>
+    @endif
+
     <!-- CONTENT CARD + BOTTOM EMBOSS -->
     <div class="saans-auth-body relative z-10 px-4">
-        <div class="w-full max-w-md mx-auto space-y-3">
-            <div class="w-full bg-white dark:bg-zinc-900 rounded-3xl shadow-xl border border-slate-200/70 dark:border-zinc-800 p-4 sm:p-5 space-y-2.5">
+        <div class="relative z-10 w-full max-w-md mx-auto space-y-3">
+            <div class="saans-auth-card w-full bg-white dark:bg-zinc-900 rounded-3xl shadow-xl border border-slate-200/70 dark:border-zinc-800 p-4 sm:p-5 space-y-2.5">
                 @yield('content')
             </div>
             @yield('after_card')
         </div>
 
         <!-- Emboss Nama Aplikasi -->
-        <div aria-hidden="true" class="pt-2 pb-0.5 shrink-0 flex flex-col items-center justify-center text-center select-none pointer-events-none">
+        <div aria-hidden="true" class="relative z-10 pt-2 pb-0.5 shrink-0 flex flex-col items-center justify-center text-center select-none pointer-events-none">
             <span class="saans-footer-emboss text-sm sm:text-base font-black leading-none">{{ strtoupper($authAppName) }}</span>
         </div>
     </div>

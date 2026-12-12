@@ -1,9 +1,12 @@
 @extends('mobile.auth._layout', ['pageTitle' => 'Lupa Password'])
 
 @section('content')
-    <div>
-        <h2 class="text-base font-extrabold text-slate-900 dark:text-white leading-tight">Lupa Password</h2>
-        <p class="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 leading-relaxed">Masukkan email Anda dan kami akan mengirimkan tautan untuk mengatur ulang password.</p>
+    <div class="pb-0.5">
+        <div class="inline-block">
+            <h2 class="saans-title-gradient text-base sm:text-lg font-extrabold tracking-tight leading-tight">Lupa Password</h2>
+            <div class="saans-title-underline"></div>
+        </div>
+        <p class="text-[11px] text-slate-500 dark:text-zinc-400 mt-1.5 leading-relaxed">Masukkan email Anda dan kami akan mengirimkan tautan untuk mengatur ulang password.</p>
     </div>
 
     @if (session('status'))
@@ -13,26 +16,27 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('password.email') }}" class="space-y-3.5" onsubmit="handleMobileForgot(this)">
+    <form method="POST" action="{{ route('password.email') }}" class="space-y-3.5 pt-1" onsubmit="handleMobileForgot(this)">
         @csrf
 
-        <div class="space-y-1">
-            <label for="mobile_forgot_email" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Email</label>
-            <div class="relative">
-                <span class="absolute inset-y-0 left-3.5 flex items-center text-slate-400">
+        <div>
+            <div class="saans-float-group">
+                <input id="mobile_forgot_email" type="email" name="email" value="{{ old('email') }}" required autocomplete="username"
+                       placeholder=" "
+                       class="saans-float-input @error('email') has-error @enderror">
+                <span class="saans-float-icon">
                     <i data-lucide="mail" class="w-4 h-4"></i>
                 </span>
-                <input id="mobile_forgot_email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username"
-                       placeholder="email@sekolahanaksaleh.sch.id"
-                       class="w-full h-11 pl-10 pr-4 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 focus:border-[#009846] focus:ring-2 focus:ring-[#009846]/15 outline-none text-slate-900 dark:text-white @error('email') border-rose-500 @enderror">
+                <label for="mobile_forgot_email" class="saans-float-label">Email</label>
             </div>
             @error('email')
-                <p class="text-[11px] font-bold text-rose-500">{{ $message }}</p>
+                <p class="text-[11px] font-bold text-rose-500 mt-1 px-1">{{ $message }}</p>
             @enderror
         </div>
 
         <button type="submit" id="m-forgot-btn"
-                class="w-full h-11 rounded-2xl bg-[#009846] hover:bg-[#007d3a] active:scale-[0.98] text-white font-extrabold text-sm shadow-lg shadow-[#009846]/25 transition-all flex items-center justify-center gap-2">
+                style="background: linear-gradient(135deg, #009846 0%, #059669 55%, #0d9488 100%);"
+                class="w-full h-11 rounded-2xl hover:opacity-95 active:scale-[0.98] text-white font-extrabold text-sm shadow-lg shadow-[#009846]/25 transition-all flex items-center justify-center gap-2">
             <span id="m-forgot-spin" class="hidden w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
             <span id="m-forgot-label">Kirim Tautan Reset Password</span>
         </button>

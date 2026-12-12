@@ -1,58 +1,68 @@
 @extends('mobile.auth._layout', ['pageTitle' => 'Reset Password'])
 
 @section('content')
-    <div>
-        <h2 class="text-base font-extrabold text-slate-900 dark:text-white leading-tight">Reset Password</h2>
-        <p class="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">Silakan masukkan password baru untuk akun Anda.</p>
+    <div class="pb-0.5">
+        <div class="inline-block">
+            <h2 class="saans-title-gradient text-base sm:text-lg font-extrabold tracking-tight leading-tight">Reset Password</h2>
+            <div class="saans-title-underline"></div>
+        </div>
+        <p class="text-[11px] text-slate-500 dark:text-zinc-400 mt-1.5">Silakan masukkan password baru untuk akun Anda.</p>
     </div>
 
-    <form method="POST" action="{{ route('password.store') }}" class="space-y-3" onsubmit="handleMobileReset(this)">
+    <form method="POST" action="{{ route('password.store') }}" class="space-y-3.5 pt-1" onsubmit="handleMobileReset(this)">
         @csrf
         <input type="hidden" name="token" value="{{ $request->route('token') }}">
 
-        <div class="space-y-1">
-            <label for="mobile_reset_email" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Email</label>
-            <div class="relative">
-                <span class="absolute inset-y-0 left-3.5 flex items-center text-slate-400">
+        <div>
+            <div class="saans-float-group">
+                <input id="mobile_reset_email" type="email" name="email" value="{{ old('email', $request->email) }}" required readonly autocomplete="username"
+                       placeholder=" "
+                       class="saans-float-input @error('email') has-error @enderror">
+                <span class="saans-float-icon">
                     <i data-lucide="mail" class="w-4 h-4"></i>
                 </span>
-                <input id="mobile_reset_email" type="email" name="email" value="{{ old('email', $request->email) }}" required readonly autocomplete="username"
-                       class="w-full h-11 pl-10 pr-4 rounded-2xl bg-slate-100 dark:bg-zinc-950/70 border border-slate-200 dark:border-zinc-800 outline-none text-slate-500 dark:text-zinc-400 cursor-not-allowed">
+                <label for="mobile_reset_email" class="saans-float-label">Email</label>
             </div>
             @error('email')
-                <p class="text-[11px] font-bold text-rose-500">{{ $message }}</p>
+                <p class="text-[11px] font-bold text-rose-500 mt-1 px-1">{{ $message }}</p>
             @enderror
         </div>
 
-        <div class="space-y-1">
-            <label for="mobile_reset_password" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Password Baru</label>
-            <div class="relative">
-                <span class="absolute inset-y-0 left-3.5 flex items-center text-slate-400">
+        <div>
+            <div class="saans-float-group">
+                <input id="mobile_reset_password" type="password" name="password" required autocomplete="new-password"
+                       placeholder=" "
+                       style="padding-right: 2.85rem;"
+                       class="saans-float-input @error('password') has-error @enderror">
+                <span class="saans-float-icon">
                     <i data-lucide="lock" class="w-4 h-4"></i>
                 </span>
-                <input id="mobile_reset_password" type="password" name="password" required autocomplete="new-password"
-                       placeholder="Minimal 8 karakter"
-                       class="w-full h-11 pl-10 pr-12 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 focus:border-[#009846] focus:ring-2 focus:ring-[#009846]/15 outline-none text-slate-900 dark:text-white @error('password') border-rose-500 @enderror">
-                <button type="button" onclick="toggleMobilePass('mobile_reset_password', 'mr-eye-1-open', 'mr-eye-1-closed')" class="absolute inset-y-0 right-0 px-3.5 flex items-center text-slate-400">
+                <label for="mobile_reset_password" class="saans-float-label">Password Baru</label>
+                <button type="button" onclick="toggleMobilePass('mobile_reset_password', 'mr-eye-1-open', 'mr-eye-1-closed')"
+                        style="z-index: 3;"
+                        class="absolute inset-y-0 right-0 px-3.5 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200">
                     <i id="mr-eye-1-open" data-lucide="eye" class="w-4 h-4"></i>
                     <i id="mr-eye-1-closed" data-lucide="eye-off" class="w-4 h-4 hidden"></i>
                 </button>
             </div>
             @error('password')
-                <p class="text-[11px] font-bold text-rose-500">{{ $message }}</p>
+                <p class="text-[11px] font-bold text-rose-500 mt-1 px-1">{{ $message }}</p>
             @enderror
         </div>
 
-        <div class="space-y-1">
-            <label for="mobile_reset_password_confirm" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Konfirmasi Password</label>
-            <div class="relative">
-                <span class="absolute inset-y-0 left-3.5 flex items-center text-slate-400">
+        <div>
+            <div class="saans-float-group">
+                <input id="mobile_reset_password_confirm" type="password" name="password_confirmation" required autocomplete="new-password"
+                       placeholder=" "
+                       style="padding-right: 2.85rem;"
+                       class="saans-float-input">
+                <span class="saans-float-icon">
                     <i data-lucide="shield-check" class="w-4 h-4"></i>
                 </span>
-                <input id="mobile_reset_password_confirm" type="password" name="password_confirmation" required autocomplete="new-password"
-                       placeholder="Ulangi password baru"
-                       class="w-full h-11 pl-10 pr-12 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 focus:border-[#009846] focus:ring-2 focus:ring-[#009846]/15 outline-none text-slate-900 dark:text-white">
-                <button type="button" onclick="toggleMobilePass('mobile_reset_password_confirm', 'mr-eye-2-open', 'mr-eye-2-closed')" class="absolute inset-y-0 right-0 px-3.5 flex items-center text-slate-400">
+                <label for="mobile_reset_password_confirm" class="saans-float-label">Konfirmasi Password</label>
+                <button type="button" onclick="toggleMobilePass('mobile_reset_password_confirm', 'mr-eye-2-open', 'mr-eye-2-closed')"
+                        style="z-index: 3;"
+                        class="absolute inset-y-0 right-0 px-3.5 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200">
                     <i id="mr-eye-2-open" data-lucide="eye" class="w-4 h-4"></i>
                     <i id="mr-eye-2-closed" data-lucide="eye-off" class="w-4 h-4 hidden"></i>
                 </button>
@@ -60,7 +70,8 @@
         </div>
 
         <button type="submit" id="m-reset-btn"
-                class="w-full h-11 rounded-2xl bg-[#009846] hover:bg-[#007d3a] active:scale-[0.98] text-white font-extrabold text-sm shadow-lg shadow-[#009846]/25 transition-all flex items-center justify-center gap-2">
+                style="background: linear-gradient(135deg, #009846 0%, #059669 55%, #0d9488 100%);"
+                class="w-full h-11 rounded-2xl hover:opacity-95 active:scale-[0.98] text-white font-extrabold text-sm shadow-lg shadow-[#009846]/25 transition-all flex items-center justify-center gap-2">
             <span id="m-reset-spin" class="hidden w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
             <span id="m-reset-label">Simpan Password Baru</span>
         </button>
