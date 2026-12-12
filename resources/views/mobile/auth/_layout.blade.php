@@ -1,20 +1,54 @@
 @php
+    $ssrTheme = in_array($_COOKIE['saans_theme'] ?? '', ['dark', 'light'], true) ? $_COOKIE['saans_theme'] : null;
     $authAppName = setting('app_name', 'SANS HRD');
     $authUnitName = setting('unit_name', 'Yayasan Pendidikan Anak Saleh');
-    $pwaVer = substr(md5((string) $authAppName . '|' . (string) (setting('app_favicon') ?: setting('app_logo')) . '|green2'), 0, 10);
+    $pwaVer = substr(md5((string) $authAppName . '|' . (string) (setting('app_favicon') ?: setting('app_logo')) . '|green2'), 0, 10) . ($ssrTheme ? '-' . $ssrTheme : '');
     $embossRawPath = setting('app_favicon') ?: setting('app_logo');
     $embossIconUrl = file_exists(app_path('Http/Controllers/PwaController.php'))
         ? url('/pwa-icon/512?v=' . $pwaVer)
         : ($embossRawPath ? '/storage/' . ltrim((string) $embossRawPath, '/') . '?v=' . $pwaVer : null);
 @endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full{{ $ssrTheme === 'dark' ? ' dark' : '' }}"{!! $ssrTheme === 'dark' ? ' style="color-scheme: dark; background-color: #090d0b;"' : ($ssrTheme === 'light' ? ' style="color-scheme: light; background-color: #e7ebe8;"' : '') !!}>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#009846">
+    @if($ssrTheme === 'dark')
+        <meta name="theme-color" content="#064e3b">
+    @elseif($ssrTheme === 'light')
+        <meta name="theme-color" content="#009846">
+    @else
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#009846">
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#064e3b">
+    @endif
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="{{ $authAppName }}">
+    <script>
+        (function () {
+            var saved = null;
+            try { saved = localStorage.getItem('color-theme'); } catch (e) {}
+            var isDark = saved === 'dark' || (saved !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            document.documentElement.classList.toggle('dark', isDark);
+            document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+            document.documentElement.style.backgroundColor = isDark ? '#090d0b' : '#e7ebe8';
+            try { document.cookie = 'saans_theme=' + (isDark ? 'dark' : 'light') + '; path=/; max-age=31536000; SameSite=Lax'; } catch (e) {}
+            window.syncAuthThemeMeta = function () {
+                var dark = document.documentElement.classList.contains('dark');
+                document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+                document.documentElement.style.backgroundColor = dark ? '#090d0b' : '#e7ebe8';
+                try { document.cookie = 'saans_theme=' + (dark ? 'dark' : 'light') + '; path=/; max-age=31536000; SameSite=Lax'; } catch (e) {}
+                document.querySelectorAll('meta[name="theme-color"]').forEach(function (el) { el.remove(); });
+                var meta = document.createElement('meta');
+                meta.name = 'theme-color';
+                meta.content = dark ? '#064e3b' : '#009846';
+                document.head.appendChild(meta);
+            };
+            window.syncAuthThemeMeta();
+            window.addEventListener('pageshow', function () { window.syncAuthThemeMeta && window.syncAuthThemeMeta(); });
+        })();
+    </script>
     <link rel="manifest" href="{{ url('/pwa-manifest?v=' . $pwaVer) }}">
     <link rel="apple-touch-icon" href="{{ url('/pwa-icon/180?v=' . $pwaVer) }}">
     @if(setting('app_favicon'))
@@ -31,16 +65,11 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     @else
         <script src="https://cdn.tailwindcss.com"></script>
+        <script>tailwind.config = { darkMode: 'class' };</script>
     @endif
-
-    <script>
-        if (localStorage.getItem('color-theme') === 'dark') {
-            document.documentElement.classList.add('dark');
-            document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#064e3b');
-        }
-    </script>
     <style>
-        html.dark { color-scheme: dark; }
+        html { background-color: #e7ebe8; }
+        html.dark { color-scheme: dark; background-color: #090d0b; }
         * { -webkit-tap-highlight-color: transparent; }
         html, body {
             font-family: 'Plus Jakarta Sans', system-ui, sans-serif;

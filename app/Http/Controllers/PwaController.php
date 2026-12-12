@@ -36,6 +36,8 @@ class PwaController extends Controller
             ],
         ];
 
+        $isDark = (($_COOKIE['saans_theme'] ?? null) === 'dark');
+
         return response()->json([
             'id' => '/',
             'name' => $appName,
@@ -44,8 +46,8 @@ class PwaController extends Controller
             'start_url' => '/',
             'scope' => '/',
             'display' => 'standalone',
-            'background_color' => '#09090b',
-            'theme_color' => '#009846',
+            'background_color' => $isDark ? '#090d0b' : '#ffffff',
+            'theme_color' => $isDark ? '#0c0e12' : '#009846',
             'orientation' => 'any',
             'categories' => ['education', 'productivity', 'business'],
             'icons' => $icons,

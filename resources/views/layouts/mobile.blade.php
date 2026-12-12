@@ -1,17 +1,47 @@
+@php
+    $ssrTheme = in_array($_COOKIE['saans_theme'] ?? '', ['dark', 'light'], true) ? $_COOKIE['saans_theme'] : null;
+    $mobAppName = setting('app_name', 'SAANS');
+    $pwaVer = substr(md5((string) setting('app_name', 'SANS HRD') . '|' . (string) (setting('app_favicon') ?: setting('app_logo')) . '|green2'), 0, 10) . ($ssrTheme ? '-' . $ssrTheme : '');
+@endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full{{ $ssrTheme === 'dark' ? ' dark' : '' }}"{!! $ssrTheme === 'dark' ? ' style="color-scheme: dark; background-color: #0c0e12;"' : ($ssrTheme === 'light' ? ' style="color-scheme: light; background-color: #f3f6f4;"' : '') !!}>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta name="csrf-token" content="{{ csrf_token() }}">
-        <meta name="theme-color" content="#009846">
+        @if($ssrTheme === 'dark')
+            <meta name="theme-color" content="#0c0e12">
+        @elseif($ssrTheme === 'light')
+            <meta name="theme-color" content="#009846">
+        @else
+            <meta name="theme-color" media="(prefers-color-scheme: light)" content="#009846">
+            <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c0e12">
+        @endif
         <meta name="mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
         <meta name="apple-mobile-web-app-title" content="{{ setting('app_name', 'SANS HRD') }}">
-        @php
-            $pwaVer = substr(md5((string) setting('app_name', 'SANS HRD') . '|' . (string) (setting('app_favicon') ?: setting('app_logo')) . '|green2'), 0, 10);
-        @endphp
+        <script>
+            (function () {
+                var saved = null;
+                try { saved = localStorage.getItem('color-theme'); } catch (e) {}
+                var isDark = saved === 'dark' || (saved !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                document.documentElement.classList.toggle('dark', isDark);
+                window.syncMobileThemeMeta = function () {
+                    var dark = document.documentElement.classList.contains('dark');
+                    document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+                    document.documentElement.style.backgroundColor = dark ? '#0c0e12' : '#f3f6f4';
+                    try { document.cookie = 'saans_theme=' + (dark ? 'dark' : 'light') + '; path=/; max-age=31536000; SameSite=Lax'; } catch (e) {}
+                    document.querySelectorAll('meta[name="theme-color"]').forEach(function (el) { el.remove(); });
+                    var meta = document.createElement('meta');
+                    meta.name = 'theme-color';
+                    meta.content = dark ? '#0c0e12' : '#009846';
+                    document.head.appendChild(meta);
+                };
+                window.syncMobileThemeMeta();
+                window.addEventListener('pageshow', function () { window.syncMobileThemeMeta && window.syncMobileThemeMeta(); });
+            })();
+        </script>
         <link rel="manifest" href="{{ url('/pwa-manifest?v=' . $pwaVer) }}">
         <link rel="apple-touch-icon" href="{{ url('/pwa-icon/180?v=' . $pwaVer) }}">
 
@@ -19,9 +49,6 @@
             <link rel="icon" type="image/x-icon" href="{{ asset('storage/' . setting('app_favicon')) }}">
         @endif
 
-        @php
-            $mobAppName = setting('app_name', 'SAANS');
-        @endphp
         <title>{{ ($title && $title !== $mobAppName) ? ($mobAppName . ' — ' . $title) : $mobAppName }}</title>
 
         <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -43,19 +70,6 @@
             if (typeof tailwind !== 'undefined') {
                 tailwind.config = { darkMode: 'class' };
             }
-            if (localStorage.getItem('color-theme') === 'dark') {
-                document.documentElement.classList.add('dark');
-            } else if (localStorage.getItem('color-theme') === 'light') {
-                document.documentElement.classList.remove('dark');
-            } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-                document.documentElement.classList.add('dark');
-            }
-            window.syncMobileThemeMeta = function () {
-                const isDark = document.documentElement.classList.contains('dark');
-                const meta = document.querySelector('meta[name="theme-color"]');
-                if (meta) meta.setAttribute('content', isDark ? '#064e3b' : '#009846');
-            };
-            window.syncMobileThemeMeta();
         </script>
 
         <style>
@@ -125,8 +139,12 @@
             .saans-page-enter {
                 animation: saansSlideUp 180ms cubic-bezier(0.22, 1, 0.36, 1);
             }
+            html {
+                background-color: #f3f6f4;
+            }
             html.dark {
                 color-scheme: dark;
+                background-color: #0c0e12;
             }
             html.dark body[data-mobile-ui="1"] {
                 background-color: #090d0b;
