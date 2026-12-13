@@ -49,7 +49,7 @@ class PwaController extends Controller
             'start_url' => '/',
             'scope' => '/',
             'display' => 'standalone',
-            'background_color' => $isDark ? '#090d0b' : '#ffffff',
+            'background_color' => $isDark ? '#0c0e12' : '#ffffff',
             'theme_color' => $isDark ? '#0c0e12' : '#009846',
             'orientation' => 'any',
             'categories' => ['education', 'productivity', 'business'],
