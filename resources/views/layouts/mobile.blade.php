@@ -167,13 +167,12 @@
             html.dark [class*="dark:bg-slate-950"] {
                 background-color: #0d1210 !important;
             }
-            html.dark [class*="dark:border-zinc-800"]:not(nav),
-            html.dark [class*="dark:border-slate-800"]:not(nav) {
+            html.dark [class*="dark:border-zinc-800"],
+            html.dark [class*="dark:border-slate-800"] {
                 border-color: rgba(255, 255, 255, 0.14) !important;
             }
             html.dark nav.saans-bottom-nav {
                 background-color: #0c0e12 !important;
-                border-top-color: transparent !important;
                 border-bottom: 0 !important;
                 bottom: -1px;
                 padding-bottom: calc(max(0.5rem, env(safe-area-inset-bottom, 0px)) + 1px);
@@ -428,7 +427,7 @@
 
         <!-- BOTTOM NAVIGATION BAR (NATIVE ANDROID MATERIAL YOU STYLE) -->
         @if(!$hideBottomNav)
-            <nav class="saans-bottom-nav fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#0c0e12] backdrop-blur-lg border-t border-slate-200/80 dark:border-transparent safe-pb-nav shadow-[0_-4px_20px_rgba(0,0,0,0.04)] dark:shadow-none">
+            <nav class="saans-bottom-nav fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#0c0e12] backdrop-blur-lg border-t border-slate-200/80 dark:border-zinc-800/80 safe-pb-nav shadow-[0_-4px_20px_rgba(0,0,0,0.04)] dark:shadow-none">
                 <div class="max-w-xl mx-auto px-2 pt-1.5 pb-1 grid grid-cols-5 gap-1">
                     @if(auth()->user()->isLeadership())
                         @php
