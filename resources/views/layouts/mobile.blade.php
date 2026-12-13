@@ -1,7 +1,7 @@
 @php
     $ssrTheme = in_array($_COOKIE['saans_theme'] ?? '', ['dark', 'light'], true) ? $_COOKIE['saans_theme'] : null;
     $mobAppName = setting('app_name', 'SAANS');
-    $pwaVer = substr(md5((string) setting('app_name', 'SANS HRD') . '|' . (string) (setting('app_favicon') ?: setting('app_logo')) . '|green2'), 0, 10) . ($ssrTheme ? '-' . $ssrTheme : '');
+    $pwaVer = substr(md5((string) setting('app_name', 'SANS HRD') . '|' . (string) (setting('app_favicon') ?: setting('app_logo')) . '|darkbar3'), 0, 10) . ($ssrTheme ? '-' . $ssrTheme : '');
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full{{ $ssrTheme === 'dark' ? ' dark' : '' }}"{!! $ssrTheme === 'dark' ? ' style="color-scheme: dark; background-color: #0c0e12;"' : ($ssrTheme === 'light' ? ' style="color-scheme: light; background-color: #f3f6f4;"' : '') !!}>

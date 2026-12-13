@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sans-hrd-v1.0.5';
+const CACHE_NAME = 'sans-hrd-v1.0.6';
 const OFFLINE_URL = '/offline';
 
 const PRECACHE_ASSETS = [

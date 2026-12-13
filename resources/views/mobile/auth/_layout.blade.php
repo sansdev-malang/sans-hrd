@@ -2,7 +2,7 @@
     $ssrTheme = in_array($_COOKIE['saans_theme'] ?? '', ['dark', 'light'], true) ? $_COOKIE['saans_theme'] : null;
     $authAppName = setting('app_name', 'SANS HRD');
     $authUnitName = setting('unit_name', 'Yayasan Pendidikan Anak Saleh');
-    $pwaVer = substr(md5((string) $authAppName . '|' . (string) (setting('app_favicon') ?: setting('app_logo')) . '|green2'), 0, 10) . ($ssrTheme ? '-' . $ssrTheme : '');
+    $pwaVer = substr(md5((string) $authAppName . '|' . (string) (setting('app_favicon') ?: setting('app_logo')) . '|darkbar3'), 0, 10) . ($ssrTheme ? '-' . $ssrTheme : '');
     $embossRawPath = setting('app_favicon') ?: setting('app_logo');
     $embossIconUrl = file_exists(app_path('Http/Controllers/PwaController.php'))
         ? url('/pwa-icon/512?v=' . $pwaVer)
@@ -81,12 +81,14 @@
             font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
             overscroll-behavior-y: none;
             height: 100%;
+            margin: 0;
             overflow: hidden;
         }
         .saans-auth-shell {
-            height: 100vh;
-            height: 100dvh;
-            max-height: 100dvh;
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
             display: flex;
             flex-direction: column;
             overflow: hidden;
@@ -114,15 +116,19 @@
             overflow-y: auto;
             overscroll-behavior-y: contain;
             margin-top: -1.15rem;
-            padding-bottom: max(1.25rem, calc(env(safe-area-inset-bottom, 0px) + 0.9rem));
+            padding-bottom: max(1rem, calc(env(safe-area-inset-bottom, 0px) + 0.75rem));
         }
         @media all and (display-mode: standalone) {
             .saans-auth-body {
-                padding-bottom: max(2.25rem, calc(env(safe-area-inset-bottom, 0px) + 1.5rem));
+                padding-bottom: max(1.35rem, calc(env(safe-area-inset-bottom, 0px) + 0.9rem));
             }
         }
         .saans-footer-emboss {
+            display: inline-block;
             font-family: 'Nasalization Rg', 'Plus Jakarta Sans', system-ui, sans-serif;
+            font-size: 0.95rem;
+            font-weight: 900;
+            line-height: 1.1;
             letter-spacing: 0.16em;
             text-transform: uppercase;
             color: rgba(15, 23, 42, 0.22);

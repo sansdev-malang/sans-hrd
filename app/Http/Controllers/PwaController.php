@@ -38,7 +38,8 @@ class PwaController extends Controller
 
         $themeParam = request()->query('theme');
         $cookieTheme = $_COOKIE['saans_theme'] ?? null;
-        $isDark = ($themeParam === 'dark') || ($themeParam === null && $cookieTheme === 'dark');
+        $isLight = ($themeParam === 'light') || ($themeParam === null && $cookieTheme === 'light');
+        $isDark = ! $isLight;
 
         return response()->json([
             'id' => '/',
