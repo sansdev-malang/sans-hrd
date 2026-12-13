@@ -175,17 +175,16 @@
             <!-- EMPLOYEE EVALUATION TABLE -->
             <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden w-full text-left">
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse text-xs">
+                    <table class="w-full lg:table-fixed text-left border-collapse text-xs">
                         <thead>
                             <tr class="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase text-[10px] font-bold">
-                                <th class="px-4 py-3 w-11 text-center">No</th>
-                                <th class="px-4 py-3 min-w-[200px]">Pegawai</th>
-                                <th class="px-4 py-3 w-20">Unit</th>
-                                <th class="px-4 py-3 w-28 whitespace-nowrap">Tanggal</th>
-                                <th class="px-4 py-3 min-w-[240px]">Hasil Evaluasi</th>
-                                <th class="px-4 py-3 min-w-[190px]">Tindak Lanjut</th>
-                                <th class="px-4 py-3 min-w-[195px]">Status</th>
-                                <th class="px-4 py-3 text-right w-32">Aksi</th>
+                                <th class="px-2 py-3 lg:w-11 text-center">No</th>
+                                <th class="px-2.5 py-3 lg:w-[22%]">Pegawai</th>
+                                <th class="px-2.5 py-3 lg:w-[10.5%] whitespace-nowrap">Tanggal</th>
+                                <th class="px-2.5 py-3">Hasil Evaluasi</th>
+                                <th class="px-2.5 py-3 lg:w-[17%]">Tindak Lanjut</th>
+                                <th class="px-2.5 py-3 lg:w-[13.5%]">Status</th>
+                                <th class="px-2.5 py-3 text-right lg:w-[162px]">Aksi</th>
                             </tr>
                         </thead>
                         @php
@@ -211,8 +210,8 @@
                             <tbody x-data="{ open: false }" class="border-b border-slate-200 dark:border-slate-800">
                                 <tr @if($evalCount > 0) @click="open = !open" :class="open ? 'bg-slate-50/90 dark:bg-slate-800/45' : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/35'" @else class="hover:bg-slate-50/50 dark:hover:bg-slate-800/25" @endif
                                     class="transition-colors align-top {{ $evalCount > 0 ? 'cursor-pointer' : '' }}">
-                                    <td class="px-4 py-3.5 text-center text-slate-500 dark:text-slate-400 font-medium">
-                                        <div class="inline-flex items-center gap-1.5">
+                                    <td class="px-2.5 py-3 text-center text-slate-500 dark:text-slate-400 font-medium">
+                                        <div class="inline-flex items-center gap-1">
                                             @if($evalCount > 0)
                                                 <svg :class="open ? 'rotate-90 text-indigo-600 dark:text-indigo-400' : 'text-slate-400'"
                                                      class="w-3.5 h-3.5 transition-transform duration-150 shrink-0"
@@ -223,46 +222,44 @@
                                             <span>{{ $rowNum }}</span>
                                         </div>
                                     </td>
-                                    <td class="px-4 py-3.5">
-                                        <div class="flex items-center gap-3">
+                                    <td class="px-3 py-3 min-w-0">
+                                        <div class="flex items-start gap-2.5 min-w-0">
                                             @if(!empty($photoUrl))
                                                 <img src="{{ $photoUrl }}"
                                                      alt="Foto {{ $emp['name'] }}"
                                                      data-photo-popup
                                                      @click.stop="window.openSaansPhotoPopup?.(@js($photoUrl), @js($emp['name'] ?? 'Pegawai'), @js(strtoupper($emp['unit_name'] ?? '-') . ' • ' . ($emp['position'] ?? '-')))"
                                                      title="Klik untuk perbesar foto"
-                                                     class="w-9 h-9 rounded-full object-cover shrink-0 border border-slate-200 dark:border-slate-700 hover:ring-2 hover:ring-indigo-500 transition-all cursor-zoom-in">
+                                                     class="w-8 h-8 rounded-full object-cover shrink-0 border border-slate-200 dark:border-slate-700 hover:ring-2 hover:ring-indigo-500 transition-all cursor-zoom-in mt-0.5">
                                             @else
-                                                <div class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 shadow-xs" style="background:{{ $avatarColor }}">
+                                                <div class="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-bold text-white shrink-0 shadow-xs mt-0.5" style="background:{{ $avatarColor }}">
                                                     {{ $empInitials }}
                                                 </div>
                                             @endif
-                                            <div class="min-w-0">
-                                                <div class="font-bold text-slate-900 dark:text-slate-100">
+                                            <div class="min-w-0 flex-1">
+                                                <div class="font-bold text-slate-900 dark:text-slate-100 leading-snug break-words">
                                                     {{ $emp['name'] }}
                                                 </div>
-                                                <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-1.5">
+                                                <div class="text-[10.5px] text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                                                    @if(str_contains($unitLower, 'paud'))
+                                                        <span class="inline-flex items-center px-1.5 py-px rounded text-[9.5px] font-bold bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400 border border-teal-200/50 dark:border-teal-800/40 uppercase">{{ $emp['unit_name'] }}</span>
+                                                    @elseif(str_contains($unitLower, 'sd'))
+                                                        <span class="inline-flex items-center px-1.5 py-px rounded text-[9.5px] font-bold bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border border-blue-200/50 dark:border-blue-800/40 uppercase">{{ $emp['unit_name'] }}</span>
+                                                    @elseif(str_contains($unitLower, 'smp'))
+                                                        <span class="inline-flex items-center px-1.5 py-px rounded text-[9.5px] font-bold bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-400 border border-purple-200/50 dark:border-purple-800/40 uppercase">{{ $emp['unit_name'] }}</span>
+                                                    @else
+                                                        <span class="inline-flex items-center px-1.5 py-px rounded text-[9.5px] font-bold bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/40 uppercase">{{ $emp['unit_name'] }}</span>
+                                                    @endif
                                                     @if(!empty($emp['niy']))
-                                                        <span class="font-mono text-slate-600 dark:text-slate-300">NIY: {{ $emp['niy'] }}</span>
+                                                        <span class="font-mono text-slate-600 dark:text-slate-300">{{ $emp['niy'] }}</span>
                                                         <span>&bull;</span>
                                                     @endif
-                                                    <span>{{ $emp['position'] ?? ($emp['subject_position'] ?? ($emp['employee_type']['name'] ?? '-')) }}</span>
+                                                    <span class="truncate max-w-[140px]" title="{{ $emp['position'] ?? ($emp['subject_position'] ?? ($emp['employee_type']['name'] ?? '-')) }}">{{ $emp['position'] ?? ($emp['subject_position'] ?? ($emp['employee_type']['name'] ?? '-')) }}</span>
                                                 </div>
                                             </div>
                                         </div>
                                     </td>
-                                    <td class="px-4 py-3.5 whitespace-nowrap">
-                                        @if(str_contains($unitLower, 'paud'))
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400 border border-teal-200/50 dark:border-teal-800/40 uppercase">{{ $emp['unit_name'] }}</span>
-                                        @elseif(str_contains($unitLower, 'sd'))
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border border-blue-200/50 dark:border-blue-800/40 uppercase">{{ $emp['unit_name'] }}</span>
-                                        @elseif(str_contains($unitLower, 'smp'))
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-400 border border-purple-200/50 dark:border-purple-800/40 uppercase">{{ $emp['unit_name'] }}</span>
-                                        @else
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/40 uppercase">{{ $emp['unit_name'] }}</span>
-                                        @endif
-                                    </td>
-                                    <td class="px-4 py-3.5 whitespace-nowrap">
+                                    <td class="px-3 py-3 whitespace-nowrap">
                                         @if($latest)
                                             <div class="font-semibold text-slate-800 dark:text-slate-100">
                                                 {{ $latest->evaluation_date?->translatedFormat('d M Y') ?? '-' }}
@@ -274,25 +271,25 @@
                                             <span class="text-slate-400">-</span>
                                         @endif
                                     </td>
-                                    <td class="px-4 py-3.5">
+                                    <td class="px-3 py-3 min-w-0">
                                         @if($latest)
-                                            <div class="font-semibold text-slate-900 dark:text-slate-100 line-clamp-1">
+                                            <div class="font-semibold text-slate-900 dark:text-slate-100 line-clamp-1 break-words" title="{{ $latest->case_title }}">
                                                 {{ $latest->case_title }}
                                             </div>
-                                            <p class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5 leading-relaxed">
+                                            <p class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 mt-0.5 leading-snug break-words" title="{{ $latest->evaluation_result }}">
                                                 {{ $latest->evaluation_result }}
                                             </p>
                                         @else
                                             <button type="button"
                                                     @click.stop
                                                     onclick="window.dispatchEvent(new CustomEvent('open-eval-form', { detail: { empKey: @js($empKey) } }))"
-                                                    class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer">
-                                                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
-                                                <span>Belum ada catatan — klik untuk isi</span>
+                                                    class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer text-left">
+                                                <i data-lucide="plus-circle" class="w-3.5 h-3.5 shrink-0"></i>
+                                                <span>Belum ada catatan</span>
                                             </button>
                                         @endif
                                     </td>
-                                    <td class="px-4 py-3.5">
+                                    <td class="px-3 py-3 min-w-0">
                                         @if($latest)
                                             @php
                                                 $tlTitle = \App\Models\EmployeeEvaluation::STATUSES[$latest->status] ?? $latest->status;
@@ -306,43 +303,43 @@
                                                  title="{{ $tlTitle }} — {{ $tlTip }}">
                                                 {{ $tlTitle }}
                                             </div>
-                                            <p class="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-1 mt-0.5 leading-relaxed">
+                                            <p class="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2 mt-0.5 leading-snug break-words" title="{{ $latest->follow_up }}">
                                                 {{ $latest->follow_up }}
                                             </p>
                                         @else
                                             <span class="text-slate-400">-</span>
                                         @endif
                                     </td>
-                                    <td class="px-4 py-3.5 whitespace-nowrap">
+                                    <td class="px-3 py-3 min-w-0">
                                         @if($latest)
                                             @php
                                                 $latestIsUnack = ($latest->requires_acknowledgement ?? true) && is_null($latest->acknowledged_at);
                                                 $otherUnackCount = max(0, $unackCount - ($latestIsUnack ? 1 : 0));
                                             @endphp
                                             @if(!($latest->requires_acknowledgement ?? true))
-                                                <div class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 cursor-help"
+                                                <div class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 cursor-help leading-tight"
                                                      @mouseenter="showTip($el, 'Arsip (Tanpa Popup)', 'Catatan historis yang tidak memunculkan popup wajib konfirmasi ke pegawai.')"
                                                      @mouseleave="hideTip()"
                                                      title="Arsip historis tanpa popup konfirmasi ke pegawai">
                                                     <span class="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0"></span>
-                                                    <span>Arsip (Tanpa Popup)</span>
+                                                    <span>Arsip</span>
                                                 </div>
                                             @elseif($latest->acknowledged_at)
                                                 @php
                                                     $ackTimeLabel = $latest->acknowledged_at->timezone('Asia/Jakarta')->translatedFormat('d M Y, H:i') . ' WIB';
                                                 @endphp
-                                                <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 cursor-help"
+                                                <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 cursor-help leading-tight"
                                                      @mouseenter="showTip($el, 'Terkonfirmasi', @js('Pegawai sudah membaca & menyetujui catatan ini pada ' . $ackTimeLabel . '.'))"
                                                      @mouseleave="hideTip()"
                                                      title="Pegawai sudah menyetujui catatan ini pada {{ $ackTimeLabel }}">
                                                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
                                                     <span>Terkonfirmasi</span>
                                                 </div>
-                                                <div class="text-[10px] text-slate-400 font-mono mt-0.5 pl-3">
+                                                <div class="text-[10px] text-slate-400 font-mono mt-0.5 pl-3 leading-tight">
                                                     {{ $ackTimeLabel }}
                                                 </div>
                                             @else
-                                                <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400 cursor-help"
+                                                <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400 cursor-help leading-tight"
                                                      @mouseenter="showTip($el, 'Menunggu konfirmasi pegawai', 'Popup wajib sudah dikirim ke portal unit dan menunggu pegawai klik Paham & Setuju.')"
                                                      @mouseleave="hideTip()"
                                                      title="Menunggu konfirmasi pegawai">
@@ -352,32 +349,32 @@
                                             @endif
 
                                             @if($otherUnackCount > 0)
-                                                <div class="text-[10px] font-semibold text-rose-600 dark:text-rose-400 mt-1 pl-3 cursor-help"
+                                                <div class="text-[10px] font-semibold text-rose-600 dark:text-rose-400 mt-1 pl-3 cursor-help leading-tight"
                                                      @mouseenter="showTip($el, 'Ada catatan lama masih Pending', @js($otherUnackCount . ' catatan pembinaan sebelumnya juga masih menunggu konfirmasi pegawai. Klik baris ini untuk melihat rincian.'))"
                                                      @mouseleave="hideTip()"
                                                      title="{{ $otherUnackCount }} catatan lama masih menunggu konfirmasi pegawai">
-                                                    + {{ $otherUnackCount }} catatan lama pending
+                                                    +{{ $otherUnackCount }} pending lama
                                                 </div>
                                             @endif
                                         @else
                                             <span class="text-slate-400">-</span>
                                         @endif
                                     </td>
-                                    <td class="px-4 py-3.5 text-right whitespace-nowrap" @click.stop>
-                                        <div class="inline-flex items-center justify-end gap-1.5">
+                                    <td class="px-2.5 py-3 text-right whitespace-nowrap" @click.stop>
+                                        <div class="inline-flex items-center justify-end gap-1">
                                             @if($evalCount > 0)
                                                 <button type="button"
                                                         onclick="window.dispatchEvent(new CustomEvent('open-eval-detail', { detail: { empKey: @js($empKey) } }))"
                                                         title="Lihat popup arsip &amp; cetak PDF"
-                                                        class="h-8 px-2.5 inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-semibold transition-colors cursor-pointer">
-                                                    <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                                                        class="h-7 px-2 inline-flex items-center gap-1 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-semibold transition-colors cursor-pointer">
+                                                    <i data-lucide="eye" class="w-3 h-3"></i>
                                                     <span>Detail</span>
                                                 </button>
                                             @endif
                                             <button type="button"
                                                     onclick="window.dispatchEvent(new CustomEvent('open-eval-form', { detail: { empKey: @js($empKey) } }))"
-                                                    class="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white text-[11px] font-semibold shadow-2xs transition-colors cursor-pointer">
-                                                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                                                    class="h-7 px-2 inline-flex items-center gap-1 rounded-md bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white text-[11px] font-semibold shadow-2xs transition-colors cursor-pointer">
+                                                <i data-lucide="plus" class="w-3 h-3"></i>
                                                 <span>{{ $evalCount > 0 ? 'Tambah' : 'Catat' }}</span>
                                             </button>
                                         </div>
@@ -386,7 +383,7 @@
 
                                 @if($evalCount > 0)
                                     <tr x-show="open" x-cloak>
-                                        <td colspan="8" class="bg-slate-50/80 dark:bg-slate-950/50 px-5 py-4 border-t border-slate-200/70 dark:border-slate-800">
+                                        <td colspan="7" class="bg-slate-50/80 dark:bg-slate-950/50 px-4 py-3.5 border-t border-slate-200/70 dark:border-slate-800">
                                             <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                                                 <div class="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
                                                     Riwayat Pembinaan &mdash; {{ $emp['name'] }} ({{ $evalCount }} catatan)
@@ -407,15 +404,15 @@
                                             </div>
 
                                             <div class="border border-slate-200/90 dark:border-slate-800 rounded-lg overflow-hidden bg-white dark:bg-slate-900">
-                                                <table class="w-full text-left border-collapse text-xs">
+                                                <table class="w-full lg:table-fixed text-left border-collapse text-xs">
                                                     <thead>
                                                         <tr class="bg-slate-100/75 dark:bg-slate-950/70 border-b border-slate-200/80 dark:border-slate-800 text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
-                                                            <th class="px-3.5 py-2.5 w-12 text-center">#</th>
-                                                            <th class="px-3.5 py-2.5 w-32 whitespace-nowrap">Tanggal</th>
-                                                            <th class="px-3.5 py-2.5 min-w-[230px]">Hasil Evaluasi</th>
-                                                            <th class="px-3.5 py-2.5 min-w-[190px]">Tindak Lanjut</th>
-                                                            <th class="px-3.5 py-2.5 w-48 whitespace-nowrap">Status</th>
-                                                            <th class="px-3.5 py-2.5 w-28 text-right">Aksi</th>
+                                                            <th class="px-2.5 py-2.5 lg:w-10 text-center">#</th>
+                                                            <th class="px-2.5 py-2.5 lg:w-[12%] whitespace-nowrap">Tanggal</th>
+                                                            <th class="px-2.5 py-2.5">Hasil Evaluasi</th>
+                                                            <th class="px-2.5 py-2.5 lg:w-[23%]">Tindak Lanjut</th>
+                                                            <th class="px-2.5 py-2.5 lg:w-[15%]">Status</th>
+                                                            <th class="px-2.5 py-2.5 lg:w-[156px] text-right">Aksi</th>
                                                         </tr>
                                                     </thead>
                                                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800/80">
@@ -430,18 +427,18 @@
                                                                 };
                                                             @endphp
                                                             <tr class="{{ $evMatchesFilter ? 'bg-indigo-50/45 dark:bg-indigo-950/20' : '' }} hover:bg-slate-50/50 dark:hover:bg-slate-800/25 align-top">
-                                                                <td class="px-3.5 py-3 text-center font-mono text-[11px] font-bold text-slate-400">
+                                                                <td class="px-2.5 py-3 text-center font-mono text-[11px] font-bold text-slate-400">
                                                                     #{{ $evalCount - $i }}
                                                                 </td>
-                                                                <td class="px-3.5 py-3 whitespace-nowrap">
+                                                                <td class="px-3 py-3 min-w-0">
                                                                     <div class="font-semibold text-slate-800 dark:text-slate-100">
                                                                         {{ $ev->evaluation_date?->translatedFormat('d M Y') ?? '-' }}
                                                                     </div>
-                                                                    <div class="text-[10.5px] text-slate-400 mt-0.5">
+                                                                    <div class="text-[10.5px] text-slate-400 mt-0.5 truncate" title="Oleh {{ $ev->creator->name ?? 'HRD' }}">
                                                                         Oleh {{ $ev->creator->name ?? 'HRD' }}
                                                                     </div>
                                                                 </td>
-                                                                <td class="px-3.5 py-3">
+                                                                <td class="px-3 py-3 min-w-0 break-words">
                                                                     <div class="font-semibold text-slate-900 dark:text-slate-100">
                                                                         {{ $ev->case_title }}
                                                                     </div>
@@ -449,7 +446,7 @@
                                                                         {{ $ev->evaluation_result }}
                                                                     </p>
                                                                 </td>
-                                                                <td class="px-3.5 py-3">
+                                                                <td class="px-3 py-3 min-w-0 break-words">
                                                                     @php
                                                                         $evTlTitle = \App\Models\EmployeeEvaluation::STATUSES[$ev->status] ?? $ev->status;
                                                                         $evTlTip = $ev->status === \App\Models\EmployeeEvaluation::STATUS_RESOLVED
@@ -466,31 +463,31 @@
                                                                         {{ $ev->follow_up }}
                                                                     </p>
                                                                 </td>
-                                                                <td class="px-3.5 py-3 whitespace-nowrap">
+                                                                <td class="px-3 py-3 min-w-0">
                                                                     @if(!($ev->requires_acknowledgement ?? true))
-                                                                        <div class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 cursor-help"
+                                                                        <div class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 cursor-help leading-tight"
                                                                              @mouseenter="showTip($el, 'Arsip (Tanpa Popup)', 'Catatan historis tanpa popup wajib konfirmasi ke pegawai.')"
                                                                              @mouseleave="hideTip()"
                                                                              title="Arsip historis tanpa popup konfirmasi pegawai">
                                                                             <span class="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0"></span>
-                                                                            <span>Arsip (Tanpa Popup)</span>
+                                                                            <span>Arsip</span>
                                                                         </div>
                                                                     @elseif($ev->acknowledged_at)
                                                                         @php
                                                                             $evAckTime = $ev->acknowledged_at->timezone('Asia/Jakarta')->translatedFormat('d M Y, H:i') . ' WIB';
                                                                         @endphp
-                                                                        <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 cursor-help"
+                                                                        <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 cursor-help leading-tight"
                                                                              @mouseenter="showTip($el, 'Terkonfirmasi', @js('Pegawai sudah membaca & menyetujui catatan ini pada ' . $evAckTime . '.'))"
                                                                              @mouseleave="hideTip()"
                                                                              title="Pegawai sudah menyetujui catatan ini pada {{ $evAckTime }}">
                                                                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
                                                                             <span>Terkonfirmasi</span>
                                                                         </div>
-                                                                        <div class="text-[10px] text-slate-400 font-mono mt-0.5 pl-3">
+                                                                        <div class="text-[10px] text-slate-400 font-mono mt-0.5 pl-3 leading-tight">
                                                                             {{ $evAckTime }}
                                                                         </div>
                                                                     @else
-                                                                        <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400 cursor-help"
+                                                                        <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400 cursor-help leading-tight"
                                                                              @mouseenter="showTip($el, 'Menunggu konfirmasi pegawai', 'Popup wajib sudah dikirim ke portal unit dan menunggu pegawai klik Paham & Setuju.')"
                                                                              @mouseleave="hideTip()"
                                                                              title="Menunggu konfirmasi pegawai">
@@ -499,29 +496,29 @@
                                                                         </div>
                                                                     @endif
                                                                 </td>
-                                                                <td class="px-3.5 py-3 text-right whitespace-nowrap">
-                                                                    <div class="inline-flex items-center justify-end gap-1.5">
+                                                                <td class="px-3 py-3 text-right">
+                                                                    <div class="flex flex-wrap items-center justify-end gap-1">
                                                                         @if(($ev->requires_acknowledgement ?? true) && is_null($ev->acknowledged_at))
                                                                             <form method="POST" action="{{ route('employee-evaluations.archive', $ev->id) }}" onsubmit="return confirm('Ubah catatan tanggal {{ $ev->evaluation_date?->translatedFormat('d M Y') }} menjadi Arsip (tanpa popup konfirmasi pegawai)?')" class="inline">
                                                                                 @csrf
                                                                                 @method('PATCH')
                                                                                 <button type="submit"
                                                                                         title="Nonaktifkan popup konfirmasi untuk catatan lama ini"
-                                                                                        class="h-7 px-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 text-slate-600 dark:text-slate-300 text-[11px] font-semibold cursor-pointer">
-                                                                                    Jadikan Arsip
+                                                                                        class="h-7 px-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 text-slate-600 dark:text-slate-300 text-[10.5px] font-semibold cursor-pointer">
+                                                                                    Arsipkan
                                                                                 </button>
                                                                             </form>
                                                                         @endif
                                                                         <button type="button"
                                                                                 onclick="window.dispatchEvent(new CustomEvent('open-eval-form', { detail: { empKey: @js($empKey), evalId: {{ (int) $ev->id }} } }))"
-                                                                                class="h-7 px-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-indigo-400 text-slate-700 dark:text-slate-200 hover:text-indigo-600 text-[11px] font-semibold cursor-pointer">
+                                                                                class="h-7 px-2 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-indigo-400 text-slate-700 dark:text-slate-200 hover:text-indigo-600 text-[10.5px] font-semibold cursor-pointer">
                                                                             Edit
                                                                         </button>
                                                                         <form method="POST" action="{{ route('employee-evaluations.destroy', $ev->id) }}" onsubmit="return confirm('Hapus catatan pembinaan ini?')" class="inline">
                                                                             @csrf
                                                                             @method('DELETE')
                                                                             <button type="submit"
-                                                                                    class="h-7 px-2.5 rounded-md border border-rose-200/70 dark:border-rose-900/50 bg-rose-50/60 dark:bg-rose-950/30 hover:bg-rose-100 text-rose-600 dark:text-rose-400 text-[11px] font-semibold cursor-pointer">
+                                                                                    class="h-7 px-2 rounded-md border border-rose-200/70 dark:border-rose-900/50 bg-rose-50/60 dark:bg-rose-950/30 hover:bg-rose-100 text-rose-600 dark:text-rose-400 text-[10.5px] font-semibold cursor-pointer">
                                                                                 Hapus
                                                                             </button>
                                                                         </form>
@@ -539,7 +536,7 @@
                         @empty
                             <tbody>
                                 <tr>
-                                    <td colspan="8" class="px-6 py-12 text-center text-slate-400">
+                                    <td colspan="7" class="px-6 py-12 text-center text-slate-400">
                                         <div class="flex flex-col items-center justify-center gap-2">
                                             <i data-lucide="clipboard-list" class="w-8 h-8 text-slate-300 dark:text-slate-700"></i>
                                             <p class="text-xs">Tidak ada data pegawai yang sesuai dengan filter saat ini.</p>
