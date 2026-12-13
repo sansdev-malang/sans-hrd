@@ -114,21 +114,26 @@
             overflow-y: auto;
             overscroll-behavior-y: contain;
             margin-top: -1.15rem;
-            padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+            padding-bottom: max(1.25rem, calc(env(safe-area-inset-bottom, 0px) + 0.9rem));
+        }
+        @media all and (display-mode: standalone) {
+            .saans-auth-body {
+                padding-bottom: max(2.25rem, calc(env(safe-area-inset-bottom, 0px) + 1.5rem));
+            }
         }
         .saans-footer-emboss {
             font-family: 'Nasalization Rg', 'Plus Jakarta Sans', system-ui, sans-serif;
             letter-spacing: 0.16em;
             text-transform: uppercase;
-            color: rgba(15, 23, 42, 0.16);
+            color: rgba(15, 23, 42, 0.22);
             text-shadow:
                 0 1px 0 rgba(255, 255, 255, 0.95),
-                0 -1px 1px rgba(15, 23, 42, 0.10);
+                0 -1px 1px rgba(15, 23, 42, 0.12);
         }
         .dark .saans-footer-emboss {
-            color: rgba(226, 232, 240, 0.28);
+            color: rgba(226, 232, 240, 0.36);
             text-shadow:
-                0 1px 0 rgba(255, 255, 255, 0.14),
+                0 1px 0 rgba(255, 255, 255, 0.16),
                 0 -1px 2px rgba(0, 0, 0, 0.95);
         }
         .saans-bg-watermark {
