@@ -1,9 +1,8 @@
-const CACHE_NAME = 'sans-hrd-v1.0.4';
+const CACHE_NAME = 'sans-hrd-v1.0.5';
 const OFFLINE_URL = '/offline';
 
 const PRECACHE_ASSETS = [
     '/offline',
-    '/pwa-manifest',
     '/pwa-icon/192',
     '/pwa-icon/512'
 ];

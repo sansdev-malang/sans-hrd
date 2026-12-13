@@ -25,32 +25,38 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="{{ $authAppName }}">
+    <link id="saans-pwa-manifest" rel="manifest" href="{{ url('/pwa-manifest?v=' . $pwaVer . ($ssrTheme ? '&theme=' . $ssrTheme : '')) }}">
+    <link rel="apple-touch-icon" href="{{ url('/pwa-icon/180?v=' . $pwaVer) }}">
     <script>
         (function () {
             var saved = null;
             try { saved = localStorage.getItem('color-theme'); } catch (e) {}
             var isDark = saved === 'dark' || (saved !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
             document.documentElement.classList.toggle('dark', isDark);
-            document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
-            document.documentElement.style.backgroundColor = isDark ? '#090d0b' : '#e7ebe8';
-            try { document.cookie = 'saans_theme=' + (isDark ? 'dark' : 'light') + '; path=/; max-age=31536000; SameSite=Lax'; } catch (e) {}
             window.syncAuthThemeMeta = function () {
                 var dark = document.documentElement.classList.contains('dark');
-                document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+                var themeName = dark ? 'dark' : 'light';
+                document.documentElement.style.colorScheme = themeName;
                 document.documentElement.style.backgroundColor = dark ? '#090d0b' : '#e7ebe8';
-                try { document.cookie = 'saans_theme=' + (dark ? 'dark' : 'light') + '; path=/; max-age=31536000; SameSite=Lax'; } catch (e) {}
+                try { document.cookie = 'saans_theme=' + themeName + '; path=/; max-age=31536000; SameSite=Lax'; } catch (e) {}
                 document.querySelectorAll('meta[name="theme-color"]').forEach(function (el) { el.remove(); });
                 var meta = document.createElement('meta');
                 meta.name = 'theme-color';
                 meta.content = dark ? '#064e3b' : '#009846';
                 document.head.appendChild(meta);
+                var manifestEl = document.getElementById('saans-pwa-manifest');
+                if (manifestEl && manifestEl.href) {
+                    try {
+                        var u = new URL(manifestEl.href, window.location.origin);
+                        u.searchParams.set('theme', themeName);
+                        if (manifestEl.href !== u.toString()) manifestEl.href = u.toString();
+                    } catch (e) {}
+                }
             };
             window.syncAuthThemeMeta();
             window.addEventListener('pageshow', function () { window.syncAuthThemeMeta && window.syncAuthThemeMeta(); });
         })();
     </script>
-    <link rel="manifest" href="{{ url('/pwa-manifest?v=' . $pwaVer) }}">
-    <link rel="apple-touch-icon" href="{{ url('/pwa-icon/180?v=' . $pwaVer) }}">
     @if(setting('app_favicon'))
         <link rel="icon" type="image/x-icon" href="/storage/{{ ltrim(setting('app_favicon'), '/') }}?v={{ $pwaVer }}">
     @endif
