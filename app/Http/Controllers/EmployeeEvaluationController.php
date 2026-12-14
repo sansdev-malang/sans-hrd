@@ -23,7 +23,8 @@ class EmployeeEvaluationController extends Controller
     {
         $schoolUnits = SchoolUnit::where('is_active', true)->orderBy('name')->get();
         $rawEmployees = $this->excludeMutatedOut($this->unitService->getAllEmployees());
-        $collection = collect($rawEmployees);
+        $collection = collect($rawEmployees)
+            ->reject(fn ($emp) => SchoolUnitService::isTukangEmployee((array) $emp));
 
         // Hide strictly inactive employees so HRD sees active workforce by default
         $collection = $collection->filter(function ($emp) {

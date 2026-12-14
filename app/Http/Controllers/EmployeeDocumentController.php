@@ -32,7 +32,7 @@ class EmployeeDocumentController extends Controller
         $schoolUnits = SchoolUnit::where('is_active', true)->orderBy('name')->get();
         $rawEmployees = $this->excludeMutatedOut($this->unitService->getAllEmployees());
         $collection = collect($rawEmployees)
-            ->reject(fn ($emp) => $this->isTukangPosition((array) $emp));
+            ->reject(fn ($emp) => SchoolUnitService::isTukangEmployee((array) $emp));
 
         if ($request->filled('unit')) {
             $unitId = (string) $request->query('unit');
@@ -453,14 +453,5 @@ class EmployeeDocumentController extends Controller
 
             return true;
         }));
-    }
-
-    protected function isTukangPosition(array $emp): bool
-    {
-        $position = trim((string) ($emp['position'] ?? ''));
-        $typeName = trim((string) ($emp['employee_type']['name'] ?? ($emp['employee_type_name'] ?? '')));
-
-        return preg_match('/\btukang\b/i', $position) === 1
-            || preg_match('/\btukang\b/i', $typeName) === 1;
     }
 }

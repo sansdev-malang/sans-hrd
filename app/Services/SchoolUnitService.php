@@ -36,6 +36,23 @@ class SchoolUnitService
     }
 
     /**
+     * Tentukan apakah pegawai memiliki jabatan / kategori Tukang.
+     */
+    public static function isTukangEmployee(array $emp): bool
+    {
+        $typeCode = strtolower(trim((string) ($emp['employee_type']['code'] ?? '')));
+        if ($typeCode === 'tkg') {
+            return true;
+        }
+
+        $position = trim((string) ($emp['position'] ?? ($emp['subject_position'] ?? '')));
+        $typeName = trim((string) ($emp['employee_type']['name'] ?? ($emp['employee_type_name'] ?? '')));
+
+        return preg_match('/\btukang\b/i', $position) === 1
+            || preg_match('/\btukang\b/i', $typeName) === 1;
+    }
+
+    /**
      * Get employees from all active school units (external APIs + internal units like PIMPINAN).
      *
      * @param bool|string $onlyActive If true/'current', excludes inactive; if 'active_only', strictly active.
