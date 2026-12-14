@@ -86,7 +86,7 @@ class AppAttendanceService
             }
         }
 
-        $hasCheckedOut = $hasCheckedIn && $checkOutTime !== null;
+        $hasCheckedOut = $checkOutTime !== null;
         $status = $hasCheckedOut ? 'completed' : ($hasCheckedIn ? 'checked_in' : 'not_checked_in');
 
         return [
@@ -94,7 +94,7 @@ class AppAttendanceService
             'has_checked_in' => $hasCheckedIn,
             'has_checked_out' => $hasCheckedOut,
             'can_check_in' => ! $hasCheckedIn,
-            'can_check_out' => $hasCheckedIn && ! $hasCheckedOut,
+            'can_check_out' => ! $hasCheckedOut,
             'check_in_time' => $checkInTime,
             'check_in_source' => $checkInSource,
             'check_out_time' => $checkOutTime,
@@ -175,14 +175,6 @@ class AppAttendanceService
                 'ok' => false,
                 'http_status' => 422,
                 'message' => 'Anda sudah melakukan Check-In hari ini pada pukul ' . ($state['check_in_time'] ?? '-') . ' WIB.',
-            ];
-        }
-
-        if ($checkType === 'out' && ! $state['has_checked_in']) {
-            return [
-                'ok' => false,
-                'http_status' => 422,
-                'message' => 'Anda belum Check-In hari ini. Check-Out hanya bisa dilakukan setelah Check-In.',
             ];
         }
 
