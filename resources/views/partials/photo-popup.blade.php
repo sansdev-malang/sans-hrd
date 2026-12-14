@@ -114,7 +114,7 @@
             while (cur && cur.getAttribute) {
                 const atClick = (cur.getAttribute('@click') || cur.getAttribute('@click.stop') || cur.getAttribute('x-on:click') || cur.getAttribute('x-on:click.stop') || '');
                 const xShow = (cur.getAttribute('x-show') || '');
-                if (atClick.includes('openPhotoPreview') || atClick.includes('previewPhoto') || xShow === 'previewPhoto') {
+                if (atClick.includes('openSaansPhotoPopup') || atClick.includes('openPhotoPreview') || atClick.includes('previewPhoto') || xShow === 'previewPhoto') {
                     return true;
                 }
                 cur = cur.parentElement;

@@ -376,7 +376,13 @@
                                             $color = $colors[$index % count($colors)];
                                         @endphp
                                         @if(!empty($resolvedPhoto))
-                                            <img @click.stop='previewPhoto = { url: @js($resolvedPhoto), name: @js($emp["name"] ?? "Pegawai"), meta: @js(($emp["unit_name"] ?? "-") . (!empty($emp["position"]) ? " • " . $emp["position"] : "")) }' src="{{ $resolvedPhoto }}" title="Klik untuk perbesar foto" class="w-8 h-8 cursor-pointer rounded-full object-cover shrink-0 border border-slate-200/50 dark:border-slate-800/40 hover:ring-2 hover:ring-indigo-500 transition-all">
+                                            <img data-photo-popup
+                                                 data-photo-name="{{ $emp['name'] ?? 'Pegawai' }}"
+                                                 data-photo-meta="{{ ($emp['unit_name'] ?? '-') . (!empty($emp['position']) ? ' • ' . $emp['position'] : '') }}"
+                                                 src="{{ $resolvedPhoto }}"
+                                                 alt="Foto {{ $emp['name'] ?? 'Pegawai' }}"
+                                                 title="Klik untuk perbesar foto"
+                                                 class="w-8 h-8 cursor-pointer rounded-full object-cover shrink-0 border border-slate-200/50 dark:border-slate-800/40 hover:ring-2 hover:ring-indigo-500 transition-all">
                                         @else
                                             @php $avatarColor = $colors[$index % count($colors)]; @endphp
                                             <div @click='selectedEmp = @json($emp); showEmpDetailModal = true' class="w-8 h-8 cursor-pointer rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 shadow-sm" style="background:{{ $avatarColor }}">
@@ -675,7 +681,14 @@
                                 <!-- Photo / Initials -->
                                 <div class="shrink-0">
                                     <template x-if="selectedEmp && selectedEmp.photo_url">
-                                        <img @click="previewPhoto = { url: selectedEmp.photo_url, name: selectedEmp.name, meta: (selectedEmp.unit_name || '-') + (selectedEmp.position ? ' • ' + selectedEmp.position : '') }" :src="selectedEmp.photo_url" title="Klik untuk perbesar foto" class="w-16 h-16 rounded-xl object-cover border border-slate-200 dark:border-slate-800 shadow-sm cursor-pointer hover:ring-2 hover:ring-indigo-500 transition-all">
+                                        <img data-photo-popup
+                                             :data-photo-name="selectedEmp.name || 'Pegawai'"
+                                             :data-photo-meta="(selectedEmp.unit_name || '-') + (selectedEmp.position ? ' • ' + selectedEmp.position : '')"
+                                             @click.stop="window.openSaansPhotoPopup(selectedEmp.photo_url, selectedEmp.name, (selectedEmp.unit_name || '-') + (selectedEmp.position ? ' • ' + selectedEmp.position : ''))"
+                                             :src="selectedEmp.photo_url"
+                                             :alt="'Foto ' + (selectedEmp.name || 'Pegawai')"
+                                             title="Klik untuk perbesar foto"
+                                             class="w-16 h-16 rounded-xl object-cover border border-slate-200 dark:border-slate-800 shadow-sm cursor-pointer hover:ring-2 hover:ring-indigo-500 transition-all">
                                     </template>
                                     <template x-if="!selectedEmp || !selectedEmp.photo_url">
                                         <div class="w-16 h-16 rounded-xl bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 font-bold flex items-center justify-center text-2xl uppercase border border-slate-200 dark:border-slate-800 shadow-sm">
@@ -1515,7 +1528,7 @@
                                 <!-- Foto Profil Preview (Edit Only) -->
                                 <div class="col-span-full flex items-center gap-4 p-4 border border-slate-200 dark:border-slate-800 rounded-xl bg-slate-50 dark:bg-slate-900/50 mb-2">
                                     <template x-if="selectedEmp && selectedEmp.photo_url">
-                                        <img id="photo-preview" :src="selectedEmp.photo_url" class="w-16 h-16 rounded-full object-cover border-2 border-white dark:border-slate-800 shadow-sm" :alt="selectedEmp.name">
+                                        <img id="photo-preview" data-photo-popup :data-photo-name="selectedEmp.name || 'Foto Profil'" :src="selectedEmp.photo_url" title="Klik untuk perbesar foto" class="w-16 h-16 rounded-full object-cover border-2 border-white dark:border-slate-800 shadow-sm cursor-pointer hover:ring-2 hover:ring-indigo-500 transition-all" :alt="selectedEmp.name">
                                     </template>
                                     <template x-if="!selectedEmp || !selectedEmp.photo_url">
                                         <div id="photo-fallback" class="w-16 h-16 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-lg font-bold text-slate-700 dark:text-slate-300 border-2 border-white dark:border-slate-800 uppercase" x-text="selectedEmp && (selectedEmp.raw_name || selectedEmp.name) ? (selectedEmp.raw_name || selectedEmp.name).substring(0, 2).toUpperCase() : 'XX'">

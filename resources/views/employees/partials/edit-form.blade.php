@@ -61,7 +61,7 @@
     <section class="{{ $cardClass }}">
         <div class="flex items-center gap-3.5">
             @if($empPhotoUrl)
-                <img src="{{ $empPhotoUrl }}" alt="{{ $empRawName }}" class="w-14 h-14 rounded-2xl object-cover border border-slate-200 dark:border-zinc-700 shrink-0">
+                <img src="{{ $empPhotoUrl }}" alt="{{ $empRawName }}" data-photo-popup data-photo-name="{{ $empRawName }}" title="Klik untuk perbesar foto" class="w-14 h-14 rounded-2xl object-cover border border-slate-200 dark:border-zinc-700 shrink-0 cursor-pointer hover:ring-2 hover:ring-indigo-500 transition-all">
             @else
                 <div class="w-14 h-14 rounded-2xl bg-[#009846]/12 text-[#009846] dark:text-emerald-400 font-extrabold text-base flex items-center justify-center shrink-0 uppercase">
                     {{ strtoupper(substr($empRawName ?: 'PG', 0, 2)) }}

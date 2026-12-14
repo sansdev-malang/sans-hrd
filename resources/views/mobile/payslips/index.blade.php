@@ -195,7 +195,7 @@
                         'att_name' => $ps?->original_attachment_name ?? ($hasAtt ? basename($ps->attachment_path) : null),
                     ];
                 @endphp
-                <button type="button" @click='openEmp(@js($payload))'
+                <button type="button" @click="openEmp(@js($payload))"
                         class="w-full text-left bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3.5 flex items-center justify-between gap-3 active:scale-[0.98] transition-transform shadow-2xs">
                     <div class="min-w-0">
                         <h3 class="text-xs font-extrabold text-slate-900 dark:text-white truncate">{{ $payload['name'] }}</h3>

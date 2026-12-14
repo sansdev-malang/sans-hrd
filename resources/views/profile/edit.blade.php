@@ -22,10 +22,14 @@
                 <div class="flex items-start sm:items-center gap-4">
                     <!-- Big Avatar with Instant Update -->
                     <div class="relative shrink-0">
-                        <img id="hero-avatar-img" 
-                            src="{{ $hasPhoto ? asset('storage/' . $user->photo) : '' }}" 
-                            alt="Avatar {{ $user->name }}" 
-                            class="{{ $hasPhoto ? '' : 'hidden' }} w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover shadow-md ring-4 ring-indigo-500/20 dark:ring-indigo-500/30 border border-slate-200 dark:border-slate-800 transition-all duration-300">
+                        <img id="hero-avatar-img"
+                            src="{{ $hasPhoto ? asset('storage/' . $user->photo) : '' }}"
+                            alt="Avatar {{ $user->name }}"
+                            data-photo-popup
+                            data-photo-name="{{ $user->name }}"
+                            data-photo-meta="{{ $user->position ?? ($isSuperAdmin ? 'Super Administrator' : 'Admin / Pegawai') }}"
+                            title="Klik untuk perbesar foto"
+                            class="{{ $hasPhoto ? '' : 'hidden' }} w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover shadow-md ring-4 ring-indigo-500/20 dark:ring-indigo-500/30 border border-slate-200 dark:border-slate-800 transition-all duration-300 cursor-pointer hover:ring-indigo-500/50">
                         
                         <div id="hero-avatar-placeholder" 
                             class="{{ $hasPhoto ? 'hidden' : 'flex' }} w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-slate-900 text-white items-center justify-center font-bold font-mono text-xl sm:text-2xl shadow-md ring-4 ring-indigo-500/10 dark:ring-indigo-500/20 transition-all duration-300">
