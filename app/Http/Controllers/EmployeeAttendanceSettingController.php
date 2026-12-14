@@ -10,8 +10,14 @@ use Illuminate\Http\Request;
 
 class EmployeeAttendanceSettingController extends Controller
 {
+    private function ensureSuperAdmin(): void
+    {
+        abort_unless(auth()->user()?->isSuperAdmin(), 403, 'Hanya Super Admin yang berhak mengakses pengaturan absensi darurat.');
+    }
+
     public function index()
     {
+        $this->ensureSuperAdmin();
         $now = Carbon::now('Asia/Jakarta');
         $todayStart = $now->copy()->startOfDay()->format('Y-m-d H:i:s');
         $todayEnd = $now->copy()->endOfDay()->format('Y-m-d H:i:s');
@@ -78,6 +84,7 @@ class EmployeeAttendanceSettingController extends Controller
 
     public function open(Request $request, SchoolUnit $schoolUnit)
     {
+        $this->ensureSuperAdmin();
         $validated = $request->validate([
             'allowed_mode' => 'required|in:in,out,both',
             'window_mode' => 'required|in:duration,schedule',
@@ -130,6 +137,7 @@ class EmployeeAttendanceSettingController extends Controller
 
     public function close(SchoolUnit $schoolUnit)
     {
+        $this->ensureSuperAdmin();
         $setting = UnitAppAttendanceSetting::firstOrNew(['school_unit_id' => $schoolUnit->id]);
         $setting->is_active = false;
         $setting->updated_by_user_id = auth()->id();

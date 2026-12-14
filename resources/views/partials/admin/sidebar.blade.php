@@ -184,10 +184,12 @@
                             class="flex items-center justify-between gap-2 py-1 text-xs font-medium {{ Request::routeIs('attendance-percentage-reports.*') ? 'text-indigo-600 dark:text-indigo-400 font-semibold' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100' }} transition-colors">
                             <span>Persentase Kehadiran</span>
                         </a>
+                        @if(auth()->user()->hasRole('super_admin'))
                         <a href="{{ route('employee-attendance-settings.index') }}"
                             class="flex items-center justify-between gap-2 py-1 text-xs font-medium {{ Request::routeIs('employee-attendance-settings.*') ? 'text-indigo-600 dark:text-indigo-400 font-semibold' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100' }} transition-colors">
                             <span>Setting Absensi Pegawai</span>
                         </a>
+                        @endif
                     </div>
                 </div>
 

@@ -175,11 +175,6 @@ Route::middleware(['auth', 'role:hrd'])->group(function () {
     Route::get('attendance-history', [\App\Http\Controllers\AttendanceHistoryController::class, 'index'])->name('attendance-history.index');
     Route::get('attendance-history/export', [\App\Http\Controllers\AttendanceHistoryController::class, 'export'])->name('attendance-history.export');
 
-    // Unit App Emergency Attendance Settings (Per Unit Check-In / Check-Out window)
-    Route::get('employee-attendance-settings', [\App\Http\Controllers\EmployeeAttendanceSettingController::class, 'index'])->name('employee-attendance-settings.index');
-    Route::post('employee-attendance-settings/{schoolUnit}/open', [\App\Http\Controllers\EmployeeAttendanceSettingController::class, 'open'])->name('employee-attendance-settings.open');
-    Route::post('employee-attendance-settings/{schoolUnit}/close', [\App\Http\Controllers\EmployeeAttendanceSettingController::class, 'close'])->name('employee-attendance-settings.close');
-
     // Announcements CRUD
     Route::post('announcements/sync', [\App\Http\Controllers\AnnouncementController::class, 'triggerSync'])->name('announcements.sync');
     Route::resource('announcements', \App\Http\Controllers\AnnouncementController::class)->except(['index', 'show']);
@@ -252,6 +247,11 @@ Route::redirect('/dashboard', '/');
 Route::middleware(['auth', 'role:super_admin'])->group(function () {
     Route::post('employees/{unitId}/{id}/create-account', [\App\Http\Controllers\EmployeeController::class, 'createCentralAccount'])->name('employees.create-account');
     Route::resource('users', \App\Http\Controllers\UserController::class);
+
+    // Unit App Emergency Attendance Settings (Super Admin only)
+    Route::get('employee-attendance-settings', [\App\Http\Controllers\EmployeeAttendanceSettingController::class, 'index'])->name('employee-attendance-settings.index');
+    Route::post('employee-attendance-settings/{schoolUnit}/open', [\App\Http\Controllers\EmployeeAttendanceSettingController::class, 'open'])->name('employee-attendance-settings.open');
+    Route::post('employee-attendance-settings/{schoolUnit}/close', [\App\Http\Controllers\EmployeeAttendanceSettingController::class, 'close'])->name('employee-attendance-settings.close');
 
     // System Logs
     Route::get('system-logs', [\App\Http\Controllers\SystemLogController::class, 'index'])->name('system-logs.index');
