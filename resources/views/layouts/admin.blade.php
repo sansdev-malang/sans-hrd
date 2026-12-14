@@ -17,8 +17,10 @@
                     'performance-reports.show' => 'Detail Rapor Kinerja',
                     'employee-evaluations.index' => 'Evaluasi Pegawai',
                     'attendance-logs.index' => 'Data Kehadiran',
+                    'pimpinan.pickets' => 'Jadwal Piket',
                     'attendance-history.index' => 'Riwayat Kehadiran',
                     'attendance-percentage-reports.index' => 'Persentase Kehadiran',
+                    'employee-attendance-settings.index' => 'Setting Absensi Pegawai',
                     'leave-approvals.index' => 'Izin Kehadiran',
                     'leave-types.index' => 'Tipe Izin',
                     'bonus-schemas.index' => 'Skema Uang Kehadiran',
@@ -382,6 +384,9 @@
             .logo-bg {
                 background-color: #9fe870;
             }
+            [x-cloak] {
+                display: none !important;
+            }
         </style>
     </head>
     <body class="h-full bg-slate-50 dark:bg-[#09090b] text-[#09090b] dark:text-slate-50 antialiased overflow-x-hidden transition-colors duration-200">
@@ -459,8 +464,11 @@
 
                 toast.classList.remove('translate-y-0', 'opacity-100');
                 toast.classList.add('-translate-y-4', 'opacity-0');
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-12px)';
                 setTimeout(() => {
                     toast.classList.add('hidden');
+                    toast.style.display = 'none';
                 }, 200);
             }
 
@@ -488,16 +496,18 @@
                     if (successIcon) successIcon.classList.add('hidden');
                 }
 
-                if (typeof lucide !== 'undefined') {
-                    lucide.createIcons();
-                }
-
                 if (_hrdToastTimeout) clearTimeout(_hrdToastTimeout);
 
                 toast.classList.remove('hidden');
+                toast.style.display = 'flex';
+                toast.style.zIndex = '99999';
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-12px)';
                 requestAnimationFrame(() => {
                     toast.classList.remove('-translate-y-4', 'opacity-0');
                     toast.classList.add('translate-y-0', 'opacity-100');
+                    toast.style.opacity = '1';
+                    toast.style.transform = 'translateY(0)';
                 });
 
                 _hrdToastTimeout = setTimeout(() => {

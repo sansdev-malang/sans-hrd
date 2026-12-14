@@ -15,6 +15,7 @@
             ['route' => 'attendance-logs.index', 'icon' => 'calendar-days', 'label' => 'Presensi', 'color' => 'bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400'],
             ['route' => 'attendance-history.index', 'icon' => 'history', 'label' => 'Riwayat', 'color' => 'bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200'],
             ['route' => 'attendance-percentage-reports.index', 'icon' => 'pie-chart', 'label' => 'Persentase', 'color' => 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400'],
+            ['route' => 'employee-attendance-settings.index', 'icon' => 'smartphone', 'label' => 'Absen App', 'color' => 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400'],
             ['route' => 'leave-approvals.index', 'icon' => 'clipboard-check', 'label' => 'Izin & Cuti', 'color' => 'bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400'],
             ['route' => 'leave-types.index', 'icon' => 'tags', 'label' => 'Tipe Izin', 'color' => 'bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400'],
             ['route' => 'working-shifts.index', 'icon' => 'clock', 'label' => 'Shift Kerja', 'color' => 'bg-cyan-50 dark:bg-cyan-950/50 text-cyan-600 dark:text-cyan-400'],

@@ -36,6 +36,10 @@
                     <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
                     Ajukan Izin / Cuti
                 </a>
+                <a href="{{ route('pimpinan.pickets') }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50">
+                    <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                    Jadwal Piket
+                </a>
                 <a href="{{ route('pimpinan.history') }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold">
                     <i data-lucide="clock" class="w-3.5 h-3.5"></i>
                     Riwayat &amp; Uang Hadir
@@ -63,14 +67,30 @@
                                 @endif
                             </p>
                         </div>
-                        <div class="text-left sm:text-right">
-                            <span class="block text-[10px] font-bold uppercase text-slate-400">Jadwal Shift Hari Ini</span>
-                            @if($todayShift && !$todayShift['is_off'])
-                                <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">{{ $todayShift['shift_name'] }} ({{ $todayShift['start_time'] }} – {{ $todayShift['end_time'] }})</span>
-                            @elseif($todayShift && $todayShift['is_off'])
-                                <span class="text-xs font-semibold text-slate-500">{{ $todayShift['shift_name'] }} (Hari Libur Shift)</span>
-                            @else
-                                <span class="text-xs text-slate-400">Belum ada jadwal shift aktif</span>
+                        <div class="text-left sm:text-right space-y-1">
+                            <div>
+                                <span class="block text-[10px] font-bold uppercase text-slate-400">Jadwal Shift Hari Ini</span>
+                                @if($todayShift && !$todayShift['is_off'])
+                                    <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">{{ $todayShift['shift_name'] }} ({{ $todayShift['start_time'] }} – {{ $todayShift['end_time'] }})</span>
+                                @elseif($todayShift && $todayShift['is_off'])
+                                    <span class="text-xs font-semibold text-slate-500">{{ $todayShift['shift_name'] }} (Hari Libur Shift)</span>
+                                @else
+                                    <span class="text-xs text-slate-400">Belum ada jadwal shift aktif</span>
+                                @endif
+                            </div>
+                            @if(!empty($todayPicket))
+                                <div>
+                                    <a href="{{ route('pimpinan.pickets') }}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/70 text-[11px] font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors">
+                                        <i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0"></i>
+                                        Piket Hari Ini: {{ $todayPicket['area_name'] }}
+                                        @if(!empty($todayPicket['duty_hours']))
+                                            ({{ $todayPicket['duty_hours'] }})
+                                        @endif
+                                        @if(!empty($todayPicket['is_swap']))
+                                            · Tukar Piket
+                                        @endif
+                                    </a>
+                                </div>
                             @endif
                         </div>
                     </div>

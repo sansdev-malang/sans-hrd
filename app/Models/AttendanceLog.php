@@ -25,4 +25,9 @@ class AttendanceLog extends Model
     {
         return $this->belongsTo(ZktecoDevice::class, 'zkteco_device_id');
     }
+
+    public function schoolUnit()
+    {
+        return $this->belongsTo(SchoolUnit::class, 'school_unit_id');
+    }
 }

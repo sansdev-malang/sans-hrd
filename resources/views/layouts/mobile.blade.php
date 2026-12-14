@@ -673,14 +673,22 @@
 
                 clearTimeout(_mobileToastTimer);
                 toast.classList.remove('hidden');
+                toast.style.display = 'flex';
+                toast.style.zIndex = '99999';
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-12px)';
                 requestAnimationFrame(() => {
                     toast.classList.remove('-translate-y-4', 'opacity-0');
                     toast.classList.add('translate-y-0', 'opacity-100');
+                    toast.style.opacity = '1';
+                    toast.style.transform = 'translateY(0)';
                 });
                 _mobileToastTimer = setTimeout(() => {
                     toast.classList.remove('translate-y-0', 'opacity-100');
                     toast.classList.add('-translate-y-4', 'opacity-0');
-                    setTimeout(() => toast.classList.add('hidden'), 200);
+                    toast.style.opacity = '0';
+                    toast.style.transform = 'translateY(-12px)';
+                    setTimeout(() => { toast.classList.add('hidden'); toast.style.display = 'none'; }, 200);
                 }, 4000);
             };
             window.showToast = (msg, type = 'info') => window.showMobileToast(type === 'error' ? 'Perhatian' : 'Info', msg, type);

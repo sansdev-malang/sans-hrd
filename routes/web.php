@@ -17,6 +17,9 @@ Route::middleware(['auth', 'role:pimpinan,kepala_sekolah,waka,manajemen'])->pref
     Route::get('/payslips/{payslip}/download', [\App\Http\Controllers\PimpinanPortalController::class, 'downloadPayslip'])->name('payslips.download');
     Route::get('/leaves', [\App\Http\Controllers\PimpinanPortalController::class, 'leaves'])->name('leaves');
     Route::post('/leaves', [\App\Http\Controllers\PimpinanPortalController::class, 'storeLeave'])->name('leaves.store');
+    Route::get('/pickets', [\App\Http\Controllers\PimpinanPortalController::class, 'pickets'])->name('pickets');
+    Route::post('/pickets/swaps', [\App\Http\Controllers\PimpinanPortalController::class, 'storePicketSwap'])->name('pickets.swaps.store');
+    Route::post('/pickets/swaps/{swap}/respond', [\App\Http\Controllers\PimpinanPortalController::class, 'respondPicketSwap'])->name('pickets.swaps.respond');
     Route::get('/documents', [\App\Http\Controllers\PimpinanPortalController::class, 'documents'])->name('documents');
     Route::post('/documents', [\App\Http\Controllers\PimpinanPortalController::class, 'storeDocument'])->name('documents.store');
     Route::put('/documents/{document}', [\App\Http\Controllers\PimpinanPortalController::class, 'updateDocument'])->name('documents.update');
@@ -80,9 +83,15 @@ Route::middleware(['auth', 'role:hrd'])->group(function () {
     Route::post('employee-working-shifts/sync', [\App\Http\Controllers\EmployeeWorkingShiftController::class, 'triggerSync'])->name('employee-working-shifts.sync-trigger');
     Route::resource('employee-working-shifts', \App\Http\Controllers\EmployeeWorkingShiftController::class);
 
-    // Picket Schedules (Read-Only Monitoring from Units)
+    // Picket Schedules (Integrated CRUD Management & Monitoring with Units)
     Route::get('picket-schedules', [\App\Http\Controllers\PicketScheduleController::class, 'index'])->name('picket-schedules.index');
     Route::post('picket-schedules/sync', [\App\Http\Controllers\PicketScheduleController::class, 'sync'])->name('picket-schedules.sync');
+    Route::post('picket-schedules/assignments', [\App\Http\Controllers\PicketScheduleController::class, 'storeAssignment'])->name('picket-schedules.assignments.store');
+    Route::delete('picket-schedules/assignments/{unitId}/{id}', [\App\Http\Controllers\PicketScheduleController::class, 'destroyAssignment'])->name('picket-schedules.assignments.destroy');
+    Route::post('picket-schedules/areas', [\App\Http\Controllers\PicketScheduleController::class, 'storeArea'])->name('picket-schedules.areas.store');
+    Route::put('picket-schedules/areas/{unitId}/{id}', [\App\Http\Controllers\PicketScheduleController::class, 'updateArea'])->name('picket-schedules.areas.update');
+    Route::delete('picket-schedules/areas/{unitId}/{id}', [\App\Http\Controllers\PicketScheduleController::class, 'destroyArea'])->name('picket-schedules.areas.destroy');
+    Route::post('picket-schedules/swaps/{unitId}/{id}/decision', [\App\Http\Controllers\PicketScheduleController::class, 'swapDecision'])->name('picket-schedules.swaps.decision');
 
     // Holidays, Reschedules, Annual Leaves & Holiday Rewards
     Route::get('holidays/sync', [\App\Http\Controllers\HolidayController::class, 'triggerSync'])->name('holidays.sync');
@@ -166,6 +175,11 @@ Route::middleware(['auth', 'role:hrd'])->group(function () {
     Route::get('attendance-history', [\App\Http\Controllers\AttendanceHistoryController::class, 'index'])->name('attendance-history.index');
     Route::get('attendance-history/export', [\App\Http\Controllers\AttendanceHistoryController::class, 'export'])->name('attendance-history.export');
 
+    // Unit App Emergency Attendance Settings (Per Unit Check-In / Check-Out window)
+    Route::get('employee-attendance-settings', [\App\Http\Controllers\EmployeeAttendanceSettingController::class, 'index'])->name('employee-attendance-settings.index');
+    Route::post('employee-attendance-settings/{schoolUnit}/open', [\App\Http\Controllers\EmployeeAttendanceSettingController::class, 'open'])->name('employee-attendance-settings.open');
+    Route::post('employee-attendance-settings/{schoolUnit}/close', [\App\Http\Controllers\EmployeeAttendanceSettingController::class, 'close'])->name('employee-attendance-settings.close');
+
     // Announcements CRUD
     Route::post('announcements/sync', [\App\Http\Controllers\AnnouncementController::class, 'triggerSync'])->name('announcements.sync');
     Route::resource('announcements', \App\Http\Controllers\AnnouncementController::class)->except(['index', 'show']);
@@ -211,6 +225,10 @@ Route::middleware(['throttle:60,1', 'verify_school_unit_token'])->prefix('api')-
     // Employee Evaluations Sync & Acknowledgement Endpoints (from units)
     Route::get('employee-evaluations', [\App\Http\Controllers\Api\EvaluationSyncApiController::class, 'index']);
     Route::post('employee-evaluations/acknowledge', [\App\Http\Controllers\Api\EvaluationSyncApiController::class, 'acknowledge']);
+
+    // Employee App Attendance Endpoints (from units)
+    Route::get('employee-attendance/status', [\App\Http\Controllers\Api\EmployeeAppAttendanceApiController::class, 'status']);
+    Route::post('employee-attendance/check-in-out', [\App\Http\Controllers\Api\EmployeeAppAttendanceApiController::class, 'checkInOut']);
 });
 
 // PKG Integration API - PROTECTED with PKG Token

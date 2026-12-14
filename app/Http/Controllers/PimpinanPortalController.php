@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AttendanceLog;
 use App\Models\CentralEmployee;
 use App\Models\CentralEmployeeDiploma;
+use App\Models\CentralPicketSwap;
 use App\Models\EmployeeDocument;
 use App\Models\EmployeeWorkingShift;
 use App\Models\LeaveRequest;
@@ -60,6 +61,7 @@ class PimpinanPortalController extends Controller
         $today = Carbon::now('Asia/Jakarta');
         $todayStr = $today->format('Y-m-d');
         $todayShift = null;
+        $todayPicket = null;
         $todayLogs = collect();
         $todayBonusSummary = null;
         $myReport = null;
@@ -71,6 +73,7 @@ class PimpinanPortalController extends Controller
             $preparedEmp = $context['prepared_employee'];
 
             $todayShift = $this->resolveShiftForDate($targetUnitId, $targetEmpId, $today);
+            $todayPicket = $this->resolveTodayPicket($context['target_unit'], $targetEmpId, $today);
             $todayLogs = $this->queryTodayLogs($preparedEmp, $todayStr);
             $todayBonusSummary = $this->resolveTodayBonusSummary($preparedEmp, $today);
             $attendanceState = $this->resolveTodayAttendanceState($todayLogs, $todayBonusSummary, $preparedEmp);
@@ -103,12 +106,213 @@ class PimpinanPortalController extends Controller
             'context' => $context,
             'today' => $today,
             'todayShift' => $todayShift,
+            'todayPicket' => $todayPicket,
             'todayLogs' => $todayLogs,
             'todayBonusSummary' => $todayBonusSummary,
             'myReport' => $myReport,
             'attendanceState' => $attendanceState,
             'latestAnnouncements' => $latestAnnouncements,
         ]);
+    }
+
+    /**
+     * Halaman Jadwal Piket pribadi & matriks piket unit (Yayasan maupun unit sekolah terkait).
+     */
+    public function pickets(Request $request)
+    {
+        $user = auth()->user();
+        $context = $this->resolveEmployeeContext($user);
+        $today = Carbon::now('Asia/Jakarta');
+
+        $days = [
+            1 => 'Senin',
+            2 => 'Selasa',
+            3 => 'Rabu',
+            4 => 'Kamis',
+            5 => 'Jumat',
+            6 => 'Sabtu',
+        ];
+
+        $targetUnit = $context['target_unit'];
+        $targetEmpId = (int) ($context['target_employee_id'] ?? 0);
+        $academicYearId = $request->query('academic_year_id');
+
+        $picketData = $targetUnit
+            ? $this->unitService->getUnitPicketManagementData($targetUnit, $academicYearId ? (int) $academicYearId : null)
+            : ['schedules' => [], 'swaps' => [], 'all_swaps' => [], 'areas' => [], 'academic_years' => [], 'active_academic_year_id' => null];
+
+        $rawSchedules = collect($picketData['schedules'] ?? []);
+        $rawAreas = collect($picketData['areas'] ?? [])->where('is_active', true)->values();
+        $rawSwaps = collect(! empty($picketData['all_swaps']) ? $picketData['all_swaps'] : ($picketData['swaps'] ?? []));
+        $academicYears = collect($picketData['academic_years'] ?? []);
+        $selectedYearId = $academicYearId
+            ? (int) $academicYearId
+            : ($picketData['active_academic_year_id'] ?? ($academicYears->first()['id'] ?? null));
+
+        $areasMap = [];
+        foreach ($rawAreas as $area) {
+            $areasMap[(string) $area['id']] = [
+                'id' => $area['id'],
+                'name' => $area['name'] ?? 'Area Piket',
+                'duty_hours' => $area['duty_hours'] ?? '06:30 - 07:00',
+                'jobs' => $area['jobs'] ?? null,
+                'days' => [1 => [], 2 => [], 3 => [], 4 => [], 5 => [], 6 => []],
+            ];
+        }
+
+        foreach ($rawSchedules as $sched) {
+            $areaKey = (string) ($sched['picket_area_id'] ?? $sched['picket_area_name']);
+            if (! isset($areasMap[$areaKey])) {
+                $areasMap[$areaKey] = [
+                    'id' => $sched['picket_area_id'] ?? null,
+                    'name' => $sched['picket_area_name'] ?? 'Area Piket',
+                    'duty_hours' => $sched['duty_hours'] ?? '06:30 - 07:00',
+                    'jobs' => $sched['picket_area_jobs'] ?? null,
+                    'days' => [1 => [], 2 => [], 3 => [], 4 => [], 5 => [], 6 => []],
+                ];
+            }
+            $dayNum = (int) ($sched['day_of_week'] ?? 1);
+            if (isset($areasMap[$areaKey]['days'][$dayNum])) {
+                $areasMap[$areaKey]['days'][$dayNum][] = $sched;
+            }
+        }
+
+        $myPickets = $targetEmpId > 0
+            ? $rawSchedules->filter(fn ($s) => (int) ($s['employee_id'] ?? 0) === $targetEmpId)
+                ->sortBy('day_of_week')
+                ->values()
+            : collect();
+
+        $todayPicket = $targetEmpId > 0
+            ? $this->resolveTodayPicketFromData($picketData, $targetEmpId, $today)
+            : null;
+
+        $pendingSwapsForMe = collect();
+        $mySubmittedSwaps = collect();
+        $unitPeers = collect();
+
+        if ($targetUnit && $targetUnit->is_internal && $targetEmpId > 0) {
+            $pendingSwapsForMe = $rawSwaps
+                ->filter(fn ($sw) => (int) ($sw['target_employee_id'] ?? 0) === $targetEmpId && ($sw['status'] ?? '') === 'pending')
+                ->values();
+
+            $mySubmittedSwaps = $rawSwaps
+                ->filter(fn ($sw) => (int) ($sw['requester_id'] ?? 0) === $targetEmpId)
+                ->values();
+
+            $unitPeers = collect($this->unitService->getAllEmployees('active_only'))
+                ->filter(fn ($emp) => (int) ($emp['unit_id'] ?? 0) === (int) $targetUnit->id
+                    && empty($emp['is_linked_unit_employee'])
+                    && (int) ($emp['id'] ?? 0) !== $targetEmpId)
+                ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
+                ->values();
+        }
+
+        return mobile_view('pimpinan.pickets', [
+            'user' => $user,
+            'context' => $context,
+            'today' => $today,
+            'days' => $days,
+            'targetUnit' => $targetUnit,
+            'targetEmpId' => $targetEmpId,
+            'todayPicket' => $todayPicket,
+            'myPickets' => $myPickets,
+            'areasMatrix' => array_values($areasMap),
+            'academicYears' => $academicYears,
+            'selectedYearId' => $selectedYearId,
+            'pendingSwapsForMe' => $pendingSwapsForMe,
+            'mySubmittedSwaps' => $mySubmittedSwaps,
+            'unitPeers' => $unitPeers,
+        ]);
+    }
+
+    /**
+     * Ajukan tukar piket mandiri untuk pegawai internal Yayasan.
+     */
+    public function storePicketSwap(Request $request)
+    {
+        $user = auth()->user();
+        $context = $this->resolveEmployeeContext($user);
+        $targetUnit = $context['target_unit'];
+        $targetEmpId = (int) ($context['target_employee_id'] ?? 0);
+
+        if (! $targetUnit || ! $targetUnit->is_internal || ! $targetEmpId) {
+            return redirect()->back()->with('error', 'Pengajuan tukar piket melalui halaman ini hanya tersedia untuk unit internal Yayasan.');
+        }
+
+        $validated = $request->validate([
+            'requested_date' => 'required|date',
+            'target_employee_id' => 'required|integer|different:' . $targetEmpId,
+            'target_date' => 'required|date',
+            'notes' => 'nullable|string|max:500',
+        ], [
+            'requested_date.required' => 'Tanggal jadwal piket Anda wajib diisi.',
+            'target_employee_id.required' => 'Pilih rekan pengganti piket.',
+            'target_date.required' => 'Tanggal pengganti wajib diisi.',
+        ]);
+
+        if ((int) $validated['target_employee_id'] === $targetEmpId) {
+            return redirect()->back()->with('error', 'Tidak dapat mengajukan tukar piket ke diri sendiri.');
+        }
+
+        $targetEmp = CentralEmployee::where('school_unit_id', $targetUnit->id)
+            ->findOrFail((int) $validated['target_employee_id']);
+
+        CentralPicketSwap::create([
+            'school_unit_id' => $targetUnit->id,
+            'requester_id' => $targetEmpId,
+            'requested_date' => $validated['requested_date'],
+            'target_employee_id' => $targetEmp->id,
+            'target_date' => $validated['target_date'],
+            'status' => 'pending',
+            'notes' => trim((string) ($validated['notes'] ?? '')) ?: null,
+        ]);
+
+        $this->unitService->flushPicketCache();
+
+        return redirect()->route('pimpinan.pickets')
+            ->with('success', 'Permohonan tukar piket berhasil dikirim ke ' . $targetEmp->full_name . '.');
+    }
+
+    /**
+     * Setujui / tolak permintaan tukar piket masuk oleh pegawai pengganti (Yayasan).
+     */
+    public function respondPicketSwap(Request $request, CentralPicketSwap $swap)
+    {
+        $user = auth()->user();
+        $context = $this->resolveEmployeeContext($user);
+        $targetUnit = $context['target_unit'];
+        $targetEmpId = (int) ($context['target_employee_id'] ?? 0);
+
+        if (! $targetUnit || ! $targetUnit->is_internal || (int) $swap->school_unit_id !== (int) $targetUnit->id) {
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'decision' => 'required|in:accept,reject,cancel',
+        ]);
+
+        if ($validated['decision'] === 'accept') {
+            if ((int) $swap->target_employee_id !== $targetEmpId || $swap->status !== 'pending') {
+                return redirect()->back()->with('error', 'Anda tidak berhak menyetujui permohonan ini.');
+            }
+            $swap->update(['status' => 'approved_by_target']);
+            $this->unitService->flushPicketCache();
+
+            return redirect()->route('pimpinan.pickets')
+                ->with('success', 'Permohonan tukar piket diterima. Menunggu persetujuan akhir HRD.');
+        }
+
+        $isParticipant = (int) $swap->target_employee_id === $targetEmpId || (int) $swap->requester_id === $targetEmpId;
+        if (! $isParticipant || ! in_array($swap->status, ['pending', 'approved_by_target'], true)) {
+            return redirect()->back()->with('error', 'Permohonan ini tidak dapat dibatalkan/ditolak.');
+        }
+
+        $swap->update(['status' => 'rejected']);
+        $this->unitService->flushPicketCache();
+
+        return redirect()->route('pimpinan.pickets')
+            ->with('success', 'Permohonan tukar piket telah dibatalkan/ditolak.');
     }
 
     /**
@@ -1365,5 +1569,57 @@ class PimpinanPortalController extends Controller
             $dateStr . ' 00:00:00',
             $dateStr . ' 23:59:59'
         );
+    }
+
+    protected function resolveTodayPicket(?SchoolUnit $unit, int $empId, Carbon $date): ?array
+    {
+        if (! $unit || $empId <= 0) {
+            return null;
+        }
+
+        $picketData = $this->unitService->getUnitPicketManagementData($unit);
+
+        return $this->resolveTodayPicketFromData($picketData, $empId, $date);
+    }
+
+    protected function resolveTodayPicketFromData(array $picketData, int $empId, Carbon $date): ?array
+    {
+        $dateStr = $date->format('Y-m-d');
+        $dow = (int) $date->dayOfWeek;
+
+        // Check approved swaps overriding today
+        foreach ($picketData['swaps'] ?? [] as $sw) {
+            if (($sw['status'] ?? 'approved') !== 'approved') {
+                continue;
+            }
+            if ((int) ($sw['target_employee_id'] ?? 0) === $empId && substr((string) ($sw['target_date'] ?? ''), 0, 10) === $dateStr) {
+                return [
+                    'area_name' => 'Tukar Piket (' . ($sw['requester_name'] ?? 'Rekan') . ')',
+                    'duty_hours' => '06:30 - 07:00',
+                    'is_swap' => true,
+                ];
+            }
+            if ((int) ($sw['requester_id'] ?? 0) === $empId && substr((string) ($sw['requested_date'] ?? ''), 0, 10) === $dateStr) {
+                return null;
+            }
+        }
+
+        foreach ($picketData['schedules'] ?? [] as $sched) {
+            if ((int) ($sched['employee_id'] ?? 0) !== $empId || (int) ($sched['day_of_week'] ?? -1) !== $dow) {
+                continue;
+            }
+            $sStart = ! empty($sched['start_date']) ? substr((string) $sched['start_date'], 0, 10) : null;
+            $sEnd = ! empty($sched['end_date']) ? substr((string) $sched['end_date'], 0, 10) : null;
+            if ((! $sStart || $dateStr >= $sStart) && (! $sEnd || $dateStr <= $sEnd)) {
+                return [
+                    'area_name' => $sched['picket_area_name'] ?? 'Area Piket',
+                    'duty_hours' => $sched['duty_hours'] ?? '06:30 - 07:00',
+                    'jobs' => $sched['picket_area_jobs'] ?? null,
+                    'is_swap' => false,
+                ];
+            }
+        }
+
+        return null;
     }
 }

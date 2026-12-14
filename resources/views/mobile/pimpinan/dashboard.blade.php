@@ -121,17 +121,33 @@
             </div>
 
             <!-- Today's Shift Pill -->
-            <div class="relative mt-4 pt-3 border-t border-white/15 flex items-center justify-between text-[11px]">
-                <div class="flex items-center gap-1.5 text-emerald-50">
-                    <i data-lucide="calendar-clock" class="w-3.5 h-3.5 shrink-0"></i>
-                    <span>Shift Hari Ini</span>
+            <div class="relative mt-4 pt-3 border-t border-white/15 space-y-1.5 text-[11px]">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 text-emerald-50">
+                        <i data-lucide="calendar-clock" class="w-3.5 h-3.5 shrink-0"></i>
+                        <span>Shift Hari Ini</span>
+                    </div>
+                    @if($todayShift && !$todayShift['is_off'])
+                        <span class="font-bold text-white">{{ $todayShift['shift_name'] }} ({{ $todayShift['start_time'] }}–{{ $todayShift['end_time'] }})</span>
+                    @elseif($todayShift && $todayShift['is_off'])
+                        <span class="font-bold text-emerald-100">{{ $todayShift['shift_name'] }} (Libur)</span>
+                    @else
+                        <span class="text-emerald-100/80">Belum terjadwal</span>
+                    @endif
                 </div>
-                @if($todayShift && !$todayShift['is_off'])
-                    <span class="font-bold text-white">{{ $todayShift['shift_name'] }} ({{ $todayShift['start_time'] }}–{{ $todayShift['end_time'] }})</span>
-                @elseif($todayShift && $todayShift['is_off'])
-                    <span class="font-bold text-emerald-100">{{ $todayShift['shift_name'] }} (Libur)</span>
-                @else
-                    <span class="text-emerald-100/80">Belum terjadwal</span>
+                @if(!empty($todayPicket))
+                    <a href="{{ route('pimpinan.pickets') }}" class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-amber-400/20 border border-amber-200/30 text-amber-50 hover:bg-amber-400/30 transition-colors">
+                        <span class="flex items-center gap-1.5 font-semibold">
+                            <i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0"></i>
+                            Piket Hari Ini
+                        </span>
+                        <span class="font-bold text-right truncate">
+                            {{ $todayPicket['area_name'] }}
+                            @if(!empty($todayPicket['duty_hours']))
+                                ({{ $todayPicket['duty_hours'] }})
+                            @endif
+                        </span>
+                    </a>
                 @endif
             </div>
         </section>
@@ -402,6 +418,28 @@
                     <span class="text-[10px] font-bold text-slate-700 dark:text-zinc-200 leading-tight">Dokumen</span>
                 </a>
             </section>
+
+            <!-- JADWAL PIKET ENTRY CARD -->
+            <a href="{{ route('pimpinan.pickets') }}" class="block bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-3.5 shadow-2xs active:scale-[0.99] transition-transform">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                            <i data-lucide="shield-check" class="w-5 h-5"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold text-slate-800 dark:text-zinc-100">Jadwal Piket Unit</p>
+                            <p class="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+                                @if(!empty($todayPicket))
+                                    Hari ini bertugas di {{ $todayPicket['area_name'] }}
+                                @else
+                                    Lihat jadwal piket &amp; pengajuan tukar piket
+                                @endif
+                            </p>
+                        </div>
+                    </div>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                </div>
+            </a>
 
             <!-- PENGUMUMAN TERBARU -->
             <section class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-3xl p-4 shadow-2xs space-y-3">

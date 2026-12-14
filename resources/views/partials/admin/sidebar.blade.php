@@ -56,6 +56,10 @@
                     <i data-lucide="file-check-2" class="menu-icon w-4 h-4 shrink-0"></i>
                     <span class="menu-text">Izin / Cuti</span>
                 </a>
+                <a href="{{ route('pimpinan.pickets') }}" class="menu-item flex items-center gap-3 px-3 py-2 rounded-lg text-xs {{ Request::routeIs('pimpinan.pickets*') ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-50 font-medium' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-900/50' }}">
+                    <i data-lucide="shield-check" class="menu-icon w-4 h-4 shrink-0"></i>
+                    <span class="menu-text">Jadwal Piket</span>
+                </a>
                 @if(auth()->user()->central_employee_id || auth()->user()->linked_employee_id)
                 <a href="{{ route('pimpinan.documents') }}" class="menu-item flex items-center gap-3 px-3 py-2 rounded-lg text-xs {{ Request::routeIs('pimpinan.documents*') ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-50 font-medium' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-900/50' }}">
                     <i data-lucide="folder-open" class="menu-icon w-4 h-4 shrink-0"></i>
@@ -151,9 +155,9 @@
             </h3>
             <nav class="space-y-1">
                 <!-- Dropdown: Kehadiran Pegawai -->
-                <div x-data="{ openAtt: {{ Request::routeIs('attendance-logs.*', 'attendance-history.*', 'attendance-percentage-reports.*') ? 'true' : 'false' }} }">
+                <div x-data="{ openAtt: {{ Request::routeIs('attendance-logs.*', 'attendance-history.*', 'attendance-percentage-reports.*', 'employee-attendance-settings.*') ? 'true' : 'false' }} }">
                     <button @click="openAtt = !openAtt"
-                        class="menu-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-900/50 transition-colors text-xs font-medium relative group cursor-pointer {{ Request::routeIs('attendance-logs.*', 'attendance-history.*', 'attendance-percentage-reports.*') ? 'text-slate-900 dark:text-slate-50 bg-slate-100 dark:bg-slate-800 font-medium' : '' }}">
+                        class="menu-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-900/50 transition-colors text-xs font-medium relative group cursor-pointer {{ Request::routeIs('attendance-logs.*', 'attendance-history.*', 'attendance-percentage-reports.*', 'employee-attendance-settings.*') ? 'text-slate-900 dark:text-slate-50 bg-slate-100 dark:bg-slate-800 font-medium' : '' }}">
                         <div class="flex items-center gap-3">
                             <i data-lucide="scan-face" class="menu-icon w-4 h-4 shrink-0"></i>
                             <span class="menu-text">Kehadiran Pegawai</span>
@@ -179,6 +183,10 @@
                         <a href="{{ route('attendance-percentage-reports.index') }}"
                             class="flex items-center justify-between gap-2 py-1 text-xs font-medium {{ Request::routeIs('attendance-percentage-reports.*') ? 'text-indigo-600 dark:text-indigo-400 font-semibold' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100' }} transition-colors">
                             <span>Persentase Kehadiran</span>
+                        </a>
+                        <a href="{{ route('employee-attendance-settings.index') }}"
+                            class="flex items-center justify-between gap-2 py-1 text-xs font-medium {{ Request::routeIs('employee-attendance-settings.*') ? 'text-indigo-600 dark:text-indigo-400 font-semibold' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100' }} transition-colors">
+                            <span>Setting Absensi Pegawai</span>
                         </a>
                     </div>
                 </div>
