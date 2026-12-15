@@ -403,9 +403,9 @@
                 </div>
 
                 <!-- Dropdown: Konfigurasi Sistem -->
-                <div x-data="{ openSys: {{ Request::routeIs('users.*', 'settings.index', 'system-logs.*') ? 'true' : 'false' }} }">
+                <div x-data="{ openSys: {{ Request::routeIs('users.*', 'settings.index', 'system-logs.*', 'online-users.*') ? 'true' : 'false' }} }">
                     <button @click="openSys = !openSys"
-                        class="menu-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-900/50 transition-colors text-xs font-medium relative group cursor-pointer {{ Request::routeIs('users.*', 'settings.index', 'system-logs.*') ? 'text-slate-900 dark:text-slate-50 bg-slate-100 dark:bg-slate-800 font-medium' : '' }}">
+                        class="menu-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-900/50 transition-colors text-xs font-medium relative group cursor-pointer {{ Request::routeIs('users.*', 'settings.index', 'system-logs.*', 'online-users.*') ? 'text-slate-900 dark:text-slate-50 bg-slate-100 dark:bg-slate-800 font-medium' : '' }}">
                         <div class="flex items-center gap-3">
                             <i data-lucide="settings" class="menu-icon w-4 h-4 shrink-0"></i>
                             <span class="menu-text">Konfigurasi Sistem</span>
@@ -431,6 +431,10 @@
                         <a href="{{ route('system-logs.index') }}"
                             class="flex items-center justify-between gap-2 py-1 text-xs font-medium {{ Request::routeIs('system-logs.*') ? 'text-indigo-600 dark:text-indigo-400 font-semibold' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100' }} transition-colors">
                             <span>Log Sistem</span>
+                        </a>
+                        <a href="{{ route('online-users.index') }}"
+                            class="flex items-center justify-between gap-2 py-1 text-xs font-medium {{ Request::routeIs('online-users.*') ? 'text-indigo-600 dark:text-indigo-400 font-semibold' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100' }} transition-colors">
+                            <span>Pengguna Online</span>
                         </a>
                     </div>
                 </div>

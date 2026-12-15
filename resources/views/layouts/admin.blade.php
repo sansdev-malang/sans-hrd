@@ -40,6 +40,7 @@
                     'raw-attendance-logs.index' => 'Log Absensi',
                     'users.index' => 'Setting User',
                     'system-logs.index' => 'Log System',
+                    'online-users.index' => 'Pengguna Online',
                 ];
                 $title = $routeTitles[$routeName] ?? 'Pusat Aggregator';
             }
