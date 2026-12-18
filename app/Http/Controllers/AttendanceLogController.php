@@ -279,7 +279,7 @@ class AttendanceLogController extends Controller
 
                 $empUnitKey = ($unit && isset($unitHolidays[$unit])) ? $unit : '';
                 $isHoliday = ($unitHolidays[$empUnitKey][$dateStr] ?? false);
-                if ($isHoliday && !$isShiftWorkerOnDate && !$isRewardHoliday && !$isPicketToday) {
+                if ($isHoliday && !$isShiftWorkerOnDate && !$isRewardHoliday) {
                     $dailyDetails[$dateStr] = [
                         'status' => 'Libur',
                         'is_picket' => false,
@@ -355,10 +355,9 @@ class AttendanceLogController extends Controller
                     $isOffShift = true;
                 }
 
-                // If teacher is on picket duty, baseline shift arrival time becomes picket start time (06:30:00)
-                if ($isPicketToday) {
-                    $hasShiftToday = true;
-                    $isOffShift = false;
+                // Only apply picket start time on scheduled work days (never override an OFF day into Alpa)
+                $effectivePicketToday = $isPicketToday && $hasShiftToday && !$isOffShift;
+                if ($effectivePicketToday) {
                     $shiftStartTime = $picketStartTime;
                     $shiftEndTime = $shiftEndTime ?: '15:00:00';
                     $shiftName = 'Piket: ' . ($picketAreaName ?: 'Area Piket');
@@ -420,7 +419,7 @@ class AttendanceLogController extends Controller
                             }
 
                             // Only non-roster/non-shift staff who arrive after 07:25 (or 25 mins after picket start) get is_red_late
-                            $redLateThreshold = $isPicketToday ? $expectedIn->copy()->addMinutes(25) : \Carbon\Carbon::parse($dateStr . ' 07:25:00');
+                            $redLateThreshold = $effectivePicketToday ? $expectedIn->copy()->addMinutes(25) : \Carbon\Carbon::parse($dateStr . ' 07:25:00');
                             if (!$isShiftExempt && $checkInCarbon->second(0) > $redLateThreshold->second(0)) {
                                 $isRedLate = true;
                             }
@@ -582,7 +581,7 @@ class AttendanceLogController extends Controller
 
                 // Resolve Active Bonus Schema
                 $currentSchema = null;
-                if ($isPicketToday && $picketBonusSchema) {
+                if ($effectivePicketToday && $picketBonusSchema) {
                     $currentSchema = $picketBonusSchema;
                 } else {
                     if ($activeAssignmentOnDate && $activeAssignmentOnDate->bonus_schema_id && $allBonusSchemas) {
@@ -633,9 +632,9 @@ class AttendanceLogController extends Controller
                 }
 
                 if (isset($dailyDetails[$dateStr])) {
-                    $dailyDetails[$dateStr]['is_picket'] = $isPicketToday;
-                    $dailyDetails[$dateStr]['picket_area'] = $picketAreaName;
-                    $dailyDetails[$dateStr]['picket_start'] = $isPicketToday ? $picketStartTime : null;
+                    $dailyDetails[$dateStr]['is_picket'] = $effectivePicketToday;
+                    $dailyDetails[$dateStr]['picket_area'] = $effectivePicketToday ? $picketAreaName : null;
+                    $dailyDetails[$dateStr]['picket_start'] = $effectivePicketToday ? $picketStartTime : null;
                     $dailyDetails[$dateStr]['bonus_nominal'] = (int) $dailyBonus;
                     $dailyDetails[$dateStr]['tier_level'] = $dailyTierLevel;
                     $dailyDetails[$dateStr]['schema_name'] = $dailySchemaName;
