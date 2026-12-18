@@ -21,6 +21,72 @@ class AttendanceLogPicketOffTest extends TestCase
 
     public function test_scheduled_off_batch_and_holiday_stay_off_even_when_employee_has_routine_picket(): void
     {
+        $unit = $this->seedFixture();
+        $hrd = User::factory()->create(['role' => 'hrd']);
+
+        // Hit /attendance-logs matrix endpoint for cutoff period containing Dec 16-18, 2026
+        $response = $this->actingAs($hrd)->get(route('attendance-logs.index', [
+            'month' => '2026-12',
+            'unit_id' => $unit->id,
+            'search' => 'GPK Test Piket',
+        ]));
+
+        $response->assertOk();
+
+        /** @var LengthAwarePaginator $paginated */
+        $paginated = $response->viewData('paginatedReports');
+        $reports = $paginated->items();
+        $this->assertCount(1, $reports);
+
+        $this->assertMatrixDailyDetails($reports[0]['daily_details']);
+    }
+
+    public function test_api_matrix_and_percentage_reports_keep_off_and_holiday_even_with_routine_picket(): void
+    {
+        $unit = $this->seedFixture();
+        $unit->update(['api_token' => 'test-unit-token', 'is_active' => true]);
+
+        $matrixResponse = $this->withHeader('X-API-TOKEN', 'test-unit-token')->getJson('/api/attendance-matrix?' . http_build_query([
+            'month' => '2026-12',
+            'unit_id' => $unit->id,
+            'school_unit_id' => $unit->id,
+        ]));
+
+        $matrixResponse->assertOk()->assertJsonPath('success', true);
+        $matrixData = $matrixResponse->json('data');
+        $this->assertCount(1, $matrixData);
+        $this->assertMatrixDailyDetails($matrixData[0]['daily_details']);
+
+        $pctResponse = $this->withHeader('X-API-TOKEN', 'test-unit-token')->getJson('/api/attendance-percentage-reports?' . http_build_query([
+            'month' => '2026-12',
+            'unit_id' => $unit->id,
+            'school_unit_id' => $unit->id,
+        ]));
+
+        $pctResponse->assertOk();
+        $pctReports = $pctResponse->json('reports') ?? $pctResponse->json('data.reports') ?? [];
+        $this->assertCount(1, $pctReports);
+
+        $detailsByDate = collect($pctReports[0]['day_details'])->keyBy('date_str');
+
+        // 2026-12-16 (Wednesday): regular workday -> Alpa
+        $this->assertSame('Alpa', $detailsByDate['2026-12-16']['status']);
+        $this->assertFalse($detailsByDate['2026-12-16']['is_picket']);
+
+        // 2026-12-17 (Thursday): Holiday despite routine Thursday picket -> Libur
+        $this->assertSame('Libur', $detailsByDate['2026-12-17']['status']);
+
+        // 2026-12-18 (Friday): Batch OFF despite routine Friday picket -> Libur, not Alpa
+        $this->assertSame('Libur', $detailsByDate['2026-12-18']['status']);
+        $this->assertFalse($detailsByDate['2026-12-18']['is_picket']);
+
+        // 2026-12-11 (Friday previous week): Regular Friday workday with routine picket -> Alpa & is_picket true
+        $this->assertSame('Alpa', $detailsByDate['2026-12-11']['status']);
+        $this->assertTrue($detailsByDate['2026-12-11']['is_picket']);
+    }
+
+    private function seedFixture(): SchoolUnit
+    {
         $unit = SchoolUnit::where('is_internal', true)->firstOrFail();
 
         $employee = CentralEmployee::create([
@@ -89,7 +155,7 @@ class AttendanceLogPicketOffTest extends TestCase
             'end_date' => '2026-12-18',
         ]);
 
-        // Routine picket every Thursday (4) and Friday (5) + Saturday (6)
+        // Routine picket every Thursday (4) and Friday (5)
         Setting::set('picket_bonus_effective_date', '2026-12-01');
         $area = CentralPicketArea::create([
             'school_unit_id' => $unit->id,
@@ -115,24 +181,11 @@ class AttendanceLogPicketOffTest extends TestCase
             'is_global' => true,
         ]);
 
-        $hrd = User::factory()->create(['role' => 'hrd']);
+        return $unit;
+    }
 
-        // Hit /attendance-logs matrix endpoint for cutoff period containing Dec 16-18, 2026
-        $response = $this->actingAs($hrd)->get(route('attendance-logs.index', [
-            'month' => '2026-12',
-            'unit_id' => $unit->id,
-            'search' => 'GPK Test Piket',
-        ]));
-
-        $response->assertOk();
-
-        /** @var LengthAwarePaginator $paginated */
-        $paginated = $response->viewData('paginatedReports');
-        $reports = $paginated->items();
-        $this->assertCount(1, $reports);
-
-        $daily = $reports[0]['daily_details'];
-
+    private function assertMatrixDailyDetails(array $daily): void
+    {
         // 2026-12-16 (Wednesday): regular workday -> Alpa (A) since no scan
         $this->assertSame('Alpa', $daily['2026-12-16']['status']);
         $this->assertFalse($daily['2026-12-16']['is_picket']);

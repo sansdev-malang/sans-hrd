@@ -242,7 +242,7 @@ class AttendanceApiController extends Controller
 
                 $empUnitKey = ($unit && isset($unitHolidays[$unit])) ? $unit : '';
                 $isHoliday = ($unitHolidays[$empUnitKey][$dateStr] ?? false) && !$isShiftWorker;
-                if ($isHoliday && !$isRewardHoliday && !$isPicketToday) {
+                if ($isHoliday && !$isRewardHoliday) {
                     $dailyDetails[$dateStr] = [
                         'status' => 'Libur',
                         'is_picket' => false,
@@ -314,10 +314,11 @@ class AttendanceApiController extends Controller
                     $isOffShift = true;
                 }
 
-                // If teacher is on picket duty, baseline shift arrival time becomes picket start time (06:30:00)
-                if ($isPicketToday) {
-                    $hasShiftToday = true;
-                    $isOffShift = false;
+                // Only active working days can trigger picket schedule (OFF days / Holidays stay OFF/Libur)
+                $effectivePicketToday = $isPicketToday && $hasShiftToday && !$isOffShift;
+
+                // If teacher is on picket duty on an active working day, baseline shift arrival time becomes picket start time (06:30:00)
+                if ($effectivePicketToday) {
                     $shiftStartTime = $picketStartTime;
                     $shiftEndTime = $shiftEndTime ?: '15:00:00';
                     $shiftName = 'Piket: ' . ($picketAreaName ?: 'Area Piket');
@@ -342,7 +343,7 @@ class AttendanceApiController extends Controller
                             $checkOutLog ? substr($checkOutLog, 11, 5) : null,
                             $shiftStartTime ? substr($shiftStartTime, 0, 5) : null,
                             $shiftEndTime ? substr($shiftEndTime, 0, 5) : null,
-                            $isPicketToday,
+                            $effectivePicketToday,
                             \App\Support\AttendanceEmployeeHelper::isShiftExemptEmployee($emp, $isShiftWorker)
                         );
                         $isLate = $timing['is_late'];
@@ -451,7 +452,7 @@ class AttendanceApiController extends Controller
                                 $checkOutLog ? substr($checkOutLog, 11, 5) : null,
                                 $shiftStartTime ? substr($shiftStartTime, 0, 5) : null,
                                 $shiftEndTime ? substr($shiftEndTime, 0, 5) : null,
-                                $isPicketToday,
+                                $effectivePicketToday,
                                 \App\Support\AttendanceEmployeeHelper::isShiftExemptEmployee($emp, $isShiftWorker),
                                 $isKedinasanLeave
                             )
@@ -495,7 +496,7 @@ class AttendanceApiController extends Controller
 
                 // Resolve Active Bonus Schema
                 $currentSchema = null;
-                if ($isPicketToday && $picketBonusSchema) {
+                if ($effectivePicketToday && $picketBonusSchema) {
                     $currentSchema = $picketBonusSchema;
                 } else {
                     if (isset($activeAssignmentOnDate) && $activeAssignmentOnDate && $activeAssignmentOnDate->bonus_schema_id && $allBonusSchemas) {
@@ -546,9 +547,9 @@ class AttendanceApiController extends Controller
                 }
 
                 if (isset($dailyDetails[$dateStr])) {
-                    $dailyDetails[$dateStr]['is_picket'] = $isPicketToday;
-                    $dailyDetails[$dateStr]['picket_area'] = $picketAreaName;
-                    $dailyDetails[$dateStr]['picket_start'] = $isPicketToday ? $picketStartTime : null;
+                    $dailyDetails[$dateStr]['is_picket'] = $effectivePicketToday;
+                    $dailyDetails[$dateStr]['picket_area'] = $effectivePicketToday ? $picketAreaName : null;
+                    $dailyDetails[$dateStr]['picket_start'] = $effectivePicketToday ? $picketStartTime : null;
                     $dailyDetails[$dateStr]['bonus_nominal'] = (int) $dailyBonus;
                     $dailyDetails[$dateStr]['tier_level'] = $dailyTierLevel;
                     $dailyDetails[$dateStr]['schema_name'] = $dailySchemaName;
@@ -869,7 +870,7 @@ class AttendanceApiController extends Controller
                     );
 
                     $currentSchema = null;
-                    if ($isPicketToday && $picketBonusSchema) {
+                    if ($effectivePicketToday && $picketBonusSchema) {
                         $currentSchema = $picketBonusSchema;
                     } else {
                         if ($currentAssignment && $currentAssignment->bonus_schema_id) {
@@ -1429,11 +1430,11 @@ class AttendanceApiController extends Controller
                 );
                 $isPicketToday = $picketResolved['is_picket'];
                 $picketAreaName = $picketResolved['picket_area_name'];
+                $effectivePicketToday = $isPicketToday && !$isDayOff && !$isRewardHoliday;
 
-                if ($isPicketToday) {
+                if ($effectivePicketToday) {
                     $shiftStartTime = '06:30:00';
                     $shiftName = 'Piket: ' . ($picketAreaName ?: 'Area Piket');
-                    $isDayOff = false; // Picket day is an active working day
                 }
 
                 $shiftScheduleText = $shiftStartTime ? substr($shiftStartTime, 0, 5) . ($shiftEndTime ? ' - ' . substr($shiftEndTime, 0, 5) : '') : null;
@@ -1476,8 +1477,8 @@ class AttendanceApiController extends Controller
                         'out_time' => $outTime,
                         'late_minutes' => 0,
                         'late_category' => null,
-                        'is_picket' => $isPicketToday,
-                        'picket_area' => $picketAreaName,
+                        'is_picket' => $effectivePicketToday,
+                        'picket_area' => $effectivePicketToday ? $picketAreaName : null,
                         'notes' => ($rewardHolidayName ? "Reward Libur: {$rewardHolidayName}" : 'Hak Reward Hari Libur') . ($rewardGetsBonus ? ' (Dapat Uang Kehadiran)' : ' (Tanpa Uang Kehadiran)'),
                         'reward_gets_bonus' => $rewardGetsBonus,
                         'color' => 'indigo'
@@ -1538,7 +1539,7 @@ class AttendanceApiController extends Controller
                                         || str_contains($empPosition, 'toko') 
                                         || str_contains($empPosition, 'salehmart');
 
-                                    $redLateThreshold = $isPicketToday
+                                    $redLateThreshold = $effectivePicketToday
                                         ? Carbon::parse($dateStr . ' 06:55:00')->second(0)
                                         : Carbon::parse($dateStr . ' 07:25:00')->second(0);
 
@@ -1597,8 +1598,8 @@ class AttendanceApiController extends Controller
                             'out_time' => $outTime,
                             'late_minutes' => $dailyLateMinutes,
                             'late_category' => $dailyLateCategory,
-                            'is_picket' => $isPicketToday,
-                            'picket_area' => $picketAreaName,
+                            'is_picket' => $effectivePicketToday,
+                            'picket_area' => $effectivePicketToday ? $picketAreaName : null,
                             'notes' => null,
                             'color' => $dailyLateCategory === 'kritis' ? 'rose' : ($dailyLateCategory === 'waspada' ? 'amber' : 'emerald')
                         ];
@@ -1629,8 +1630,8 @@ class AttendanceApiController extends Controller
                                 'out_time' => null,
                                 'late_minutes' => 0,
                                 'late_category' => null,
-                                'is_picket' => $isPicketToday,
-                                'picket_area' => $picketAreaName,
+                                'is_picket' => $effectivePicketToday,
+                                'picket_area' => $effectivePicketToday ? $picketAreaName : null,
                                 'notes' => $leaveReason ?: 'Surat Dokter / Izin Sakit',
                                 'color' => 'amber'
                             ];
@@ -1649,8 +1650,8 @@ class AttendanceApiController extends Controller
                                 'out_time' => null,
                                 'late_minutes' => 0,
                                 'late_category' => null,
-                                'is_picket' => $isPicketToday,
-                                'picket_area' => $picketAreaName,
+                                'is_picket' => $effectivePicketToday,
+                                'picket_area' => $effectivePicketToday ? $picketAreaName : null,
                                 'notes' => $leaveReason ?: 'Cuti Tahunan / Resmi',
                                 'color' => 'blue'
                             ];
@@ -1670,8 +1671,8 @@ class AttendanceApiController extends Controller
                                 'out_time' => null,
                                 'late_minutes' => 0,
                                 'late_category' => null,
-                                'is_picket' => $isPicketToday,
-                                'picket_area' => $picketAreaName,
+                                'is_picket' => $effectivePicketToday,
+                                'picket_area' => $effectivePicketToday ? $picketAreaName : null,
                                 'notes' => $leaveReason ?: 'Dinas / Tugas Luar',
                                 'color' => 'indigo'
                             ];
@@ -1690,8 +1691,8 @@ class AttendanceApiController extends Controller
                                 'out_time' => null,
                                 'late_minutes' => 0,
                                 'late_category' => null,
-                                'is_picket' => $isPicketToday,
-                                'picket_area' => $picketAreaName,
+                                'is_picket' => $effectivePicketToday,
+                                'picket_area' => $effectivePicketToday ? $picketAreaName : null,
                                 'notes' => $leaveReason ?: 'Izin Terverifikasi',
                                 'color' => 'amber'
                             ];
@@ -1712,8 +1713,8 @@ class AttendanceApiController extends Controller
                             'out_time' => null,
                             'late_minutes' => 0,
                             'late_category' => null,
-                            'is_picket' => $isPicketToday,
-                            'picket_area' => $picketAreaName,
+                            'is_picket' => $effectivePicketToday,
+                            'picket_area' => $effectivePicketToday ? $picketAreaName : null,
                             'notes' => ($annualLeaveName ?: 'Cuti Tahunan') . ' (' . $bonusLabel . ')',
                             'color' => 'blue'
                         ];
@@ -1732,8 +1733,8 @@ class AttendanceApiController extends Controller
                             'out_time' => null,
                             'late_minutes' => 0,
                             'late_category' => null,
-                            'is_picket' => $isPicketToday,
-                            'picket_area' => $picketAreaName,
+                            'is_picket' => $effectivePicketToday,
+                            'picket_area' => $effectivePicketToday ? $picketAreaName : null,
                             'notes' => 'Tidak ada rekaman absensi',
                             'color' => 'rose'
                         ];
@@ -1751,8 +1752,8 @@ class AttendanceApiController extends Controller
                         'out_time' => null,
                         'late_minutes' => 0,
                         'late_category' => null,
-                        'is_picket' => $isPicketToday,
-                        'picket_area' => $picketAreaName,
+                        'is_picket' => $effectivePicketToday,
+                        'picket_area' => $effectivePicketToday ? $picketAreaName : null,
                         'notes' => $isHoliday ? 'Hari Libur Resmi' : 'Jadwal Libur',
                         'color' => 'slate'
                     ];
