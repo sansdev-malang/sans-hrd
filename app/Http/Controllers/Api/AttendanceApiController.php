@@ -849,12 +849,13 @@ class AttendanceApiController extends Controller
                 $isPicketToday = $picketResolved['is_picket'];
                 $picketAreaName = $picketResolved['picket_area_name'];
                 $picketStartTime = $picketResolved['picket_start_time'];
+                $effectivePicketToday = $isPicketToday && $hasShiftToday;
 
                 if ($hasShiftToday || $isRewardHoliday) {
                     $shiftStartTime = $shiftStartTime ?: '07:00:00';
                     $shiftEndTime = $shiftEndTime ?: '15:00:00';
                     $shiftName = $shiftName ?: 'Shift Reguler';
-                    if ($isPicketToday) {
+                    if ($effectivePicketToday) {
                         $shiftStartTime = $picketStartTime;
                     }
 
@@ -947,7 +948,7 @@ class AttendanceApiController extends Controller
                                 $checkOutLog ? substr($checkOutLog, 11, 5) : null,
                                 substr($shiftStartTime, 0, 5),
                                 substr($shiftEndTime, 0, 5),
-                                $isPicketToday,
+                                $effectivePicketToday,
                                 \App\Support\AttendanceEmployeeHelper::isShiftExemptEmployee($emp, $isShiftWorker),
                                 $isForgiven
                             );
@@ -1018,9 +1019,9 @@ class AttendanceApiController extends Controller
                         'tier_level' => $dailyTierLevel,
                         'calculation_mode' => $currentSchema ? ($currentSchema->calculation_mode ?? 'early_arrival') : 'early_arrival',
                         'schema_name' => $currentSchema ? $currentSchema->name : null,
-                        'is_picket' => $isPicketToday,
-                        'picket_area' => $picketAreaName,
-                        'picket_start' => $isPicketToday ? substr($picketStartTime, 0, 5) : null,
+                        'is_picket' => $effectivePicketToday,
+                        'picket_area' => $effectivePicketToday ? $picketAreaName : null,
+                        'picket_start' => $effectivePicketToday ? substr($picketStartTime, 0, 5) : null,
                         'is_reward_holiday' => $isRewardHoliday,
                         'reward_name' => $rewardHolidayName,
                         'reward_gets_bonus' => $rewardGetsBonus,

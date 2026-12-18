@@ -83,6 +83,20 @@ class AttendanceLogPicketOffTest extends TestCase
         // 2026-12-11 (Friday previous week): Regular Friday workday with routine picket -> Alpa & is_picket true
         $this->assertSame('Alpa', $detailsByDate['2026-12-11']['status']);
         $this->assertTrue($detailsByDate['2026-12-11']['is_picket']);
+
+        $bonusResponse = $this->withHeader('X-API-TOKEN', 'test-unit-token')->getJson('/api/bonus-reports?' . http_build_query([
+            'month' => '2026-12',
+            'unit_id' => $unit->id,
+            'school_unit_id' => $unit->id,
+        ]));
+
+        $bonusResponse->assertOk()->assertJsonPath('success', true);
+        $bonusData = $bonusResponse->json('data');
+        $this->assertCount(1, $bonusData);
+        $this->assertSame('Absent', $bonusData[0]['daily_details']['2026-12-16']['status']);
+        $this->assertSame('Off', $bonusData[0]['daily_details']['2026-12-18']['status']);
+        $this->assertFalse($bonusData[0]['daily_details']['2026-12-18']['is_picket']);
+        $this->assertTrue($bonusData[0]['daily_details']['2026-12-11']['is_picket']);
     }
 
     private function seedFixture(): SchoolUnit
