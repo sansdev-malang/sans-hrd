@@ -185,22 +185,30 @@ class HolidayController extends Controller
         $schoolUnitIds = $request->input('school_unit_ids');
 
         if (empty($schoolUnitIds)) {
-            HolidayAdjustment::create([
-                'holiday_id' => $holiday->id,
-                'original_date' => $holiday->original_date,
-                'adjusted_date' => $validated['adjusted_date'],
-                'school_unit_id' => null,
-                'reason' => $validated['reason'] ?? null,
-            ]);
-        } else {
-            foreach ($schoolUnitIds as $unitId) {
-                HolidayAdjustment::create([
+            HolidayAdjustment::updateOrCreate(
+                [
                     'holiday_id' => $holiday->id,
+                    'school_unit_id' => null,
+                ],
+                [
                     'original_date' => $holiday->original_date,
                     'adjusted_date' => $validated['adjusted_date'],
-                    'school_unit_id' => $unitId,
                     'reason' => $validated['reason'] ?? null,
-                ]);
+                ]
+            );
+        } else {
+            foreach ($schoolUnitIds as $unitId) {
+                HolidayAdjustment::updateOrCreate(
+                    [
+                        'holiday_id' => $holiday->id,
+                        'school_unit_id' => $unitId,
+                    ],
+                    [
+                        'original_date' => $holiday->original_date,
+                        'adjusted_date' => $validated['adjusted_date'],
+                        'reason' => $validated['reason'] ?? null,
+                    ]
+                );
             }
         }
 
@@ -524,36 +532,109 @@ class HolidayController extends Controller
         $itemsData = [];
         $adjustmentsData = [];
         
+        $activeUnitsCount = SchoolUnit::where('is_active', true)->count();
+        $reschedulePoints = [];
+        $localUnitNames = [];
+        $seenAdjustmentKeys = [];
+
         foreach ($items as $item) {
             $ids[] = $item->id;
             $itemsData[] = [
                 'id' => $item->id,
                 'date_formatted' => $item->original_date->format('d M Y'),
             ];
-            if (!$item->is_global) {
+            if (! $item->is_global) {
                 $isGlobal = false;
             }
             foreach ($item->adjustments as $adj) {
                 $adjustments->push($adj);
+                $unitName = $adj->schoolUnit ? $adj->schoolUnit->name : 'Semua Unit';
+                $origStr = $adj->original_date->format('Y-m-d');
+                $adjStr = $adj->adjusted_date->format('Y-m-d');
+
+                if (! $item->is_global && $adj->schoolUnit && ! in_array($unitName, $localUnitNames, true)) {
+                    $localUnitNames[] = $unitName;
+                }
+
                 $adjustmentsData[] = [
                     'id' => $adj->id,
-                    'school_unit_name' => $adj->schoolUnit ? $adj->schoolUnit->name : 'Semua Unit',
+                    'school_unit_name' => $unitName,
                     'original_date_formatted' => $adj->original_date->format('d M Y'),
                     'adjusted_date_formatted' => $adj->adjusted_date->format('d M Y'),
                     'reason' => $adj->reason ?? 'Tidak ada alasan',
                     'destroy_url' => route('holidays.destroy-adjustment', $adj->id),
                 ];
+
+                $isActualMove = $adjStr !== $origStr;
+                if ($isActualMove) {
+                    $dedupKey = $adjStr . '|' . ($adj->school_unit_id ?? 'all');
+                    if (isset($seenAdjustmentKeys[$dedupKey])) {
+                        continue;
+                    }
+                    $seenAdjustmentKeys[$dedupKey] = true;
+
+                    if (! isset($reschedulePoints[$adjStr])) {
+                        $reschedulePoints[$adjStr] = [
+                            'date' => $adj->adjusted_date->copy(),
+                            'units' => [],
+                            'is_all_units' => false,
+                            'reasons' => [],
+                        ];
+                    }
+                    if (is_null($adj->school_unit_id)) {
+                        $reschedulePoints[$adjStr]['is_all_units'] = true;
+                    } elseif (! in_array($unitName, $reschedulePoints[$adjStr]['units'], true)) {
+                        $reschedulePoints[$adjStr]['units'][] = $unitName;
+                    }
+                    if (! empty($adj->reason) && ! in_array($adj->reason, $reschedulePoints[$adjStr]['reasons'], true)) {
+                        $reschedulePoints[$adjStr]['reasons'][] = $adj->reason;
+                    }
+                }
             }
         }
-        
+
+        ksort($reschedulePoints);
+        $rescheduledRanges = [];
+        foreach ($reschedulePoints as $pt) {
+            sort($pt['units']);
+            $allUnitsFlag = $pt['is_all_units'] || ($activeUnitsCount > 0 && count($pt['units']) >= $activeUnitsCount);
+            $unitSig = $allUnitsFlag ? '__ALL__' : implode(', ', $pt['units']);
+            $unitsLabel = $allUnitsFlag ? 'Semua Unit' : implode(', ', $pt['units']);
+
+            $lastIdx = count($rescheduledRanges) - 1;
+            if (
+                $lastIdx >= 0
+                && $rescheduledRanges[$lastIdx]['unit_sig'] === $unitSig
+                && $rescheduledRanges[$lastIdx]['end_date']->copy()->addDay()->isSameDay($pt['date'])
+            ) {
+                $rescheduledRanges[$lastIdx]['end_date'] = $pt['date']->copy();
+                $rescheduledRanges[$lastIdx]['end_formatted'] = $pt['date']->format('d M Y');
+                $rescheduledRanges[$lastIdx]['is_single_day'] = false;
+                $rescheduledRanges[$lastIdx]['reasons'] = array_values(array_unique(array_merge($rescheduledRanges[$lastIdx]['reasons'], $pt['reasons'])));
+            } else {
+                $rescheduledRanges[] = [
+                    'start_date' => $pt['date']->copy(),
+                    'end_date' => $pt['date']->copy(),
+                    'start_formatted' => $pt['date']->format('d M Y'),
+                    'end_formatted' => $pt['date']->format('d M Y'),
+                    'is_single_day' => true,
+                    'unit_sig' => $unitSig,
+                    'units_label' => $unitsLabel ?: 'Semua Unit',
+                    'reasons' => $pt['reasons'],
+                ];
+            }
+        }
+
         return [
             'name' => $name,
             'start_date' => $startDate,
             'end_date' => $endDate,
             'is_global' => $isGlobal,
+            'local_unit_names' => $localUnitNames,
             'ids' => $ids,
             'items_data' => $itemsData,
             'adjustments_data' => $adjustmentsData,
+            'rescheduled_ranges' => $rescheduledRanges,
             'adjustments' => $adjustments,
         ];
     }

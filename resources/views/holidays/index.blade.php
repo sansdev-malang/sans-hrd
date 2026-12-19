@@ -457,29 +457,66 @@
                             <thead class="bg-slate-50 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 font-bold uppercase tracking-wider text-[10px]">
                                 <tr>
                                     <th class="px-6 py-3 text-left">Nama Libur</th>
-                                    <th class="px-6 py-3 text-center">Tanggal Mulai</th>
-                                    <th class="px-6 py-3 text-center">Tanggal Selesai</th>
+                                    <th class="px-6 py-3 text-center">Tanggal Libur Kalender <span class="block text-[9px] font-medium normal-case tracking-normal text-slate-400">(Mulai – Selesai)</span></th>
+                                    <th class="px-6 py-3 text-center">Perpindahan Libur <span class="block text-[9px] font-medium normal-case tracking-normal text-slate-400">(Mulai – Selesai)</span></th>
                                     <th class="px-6 py-3 text-center">Cakupan</th>
                                     <th class="px-6 py-3 text-right">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100 dark:divide-slate-900 text-slate-700 dark:text-slate-300 font-medium">
                                 @forelse($groupedHolidays as $group)
+                                    @php
+                                        $calDays = $group['start_date']->diffInDays($group['end_date']) + 1;
+                                        $rescheduled = $group['rescheduled_ranges'] ?? [];
+                                    @endphp
                                     <tr class="hover:bg-slate-50/60 dark:hover:bg-slate-850/40 transition-colors">
                                         <td class="px-6 py-4 text-left">
                                             <div class="font-bold text-slate-900 dark:text-slate-50">{{ $group['name'] }}</div>
                                         </td>
                                         <td class="px-6 py-4 text-center font-mono">
-                                            {{ $group['start_date']->format('d M Y') }}
+                                            <div class="font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                                                {{ $group['start_date']->format('d M Y') }}
+                                                @if($group['start_date']->format('Y-m-d') !== $group['end_date']->format('Y-m-d'))
+                                                    <span class="text-slate-400 font-sans">s/d</span> {{ $group['end_date']->format('d M Y') }}
+                                                @endif
+                                            </div>
+                                            <span class="inline-block mt-0.5 text-[9px] font-sans font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/50 px-1.5 py-0.5 rounded">
+                                                {{ $calDays }} Hari
+                                            </span>
                                         </td>
-                                        <td class="px-6 py-4 text-center font-mono">
-                                            {{ $group['end_date']->format('d M Y') }}
+                                        <td class="px-6 py-4 text-center">
+                                            @if(!empty($rescheduled))
+                                                <div class="flex flex-col items-center gap-1.5">
+                                                    @foreach($rescheduled as $rng)
+                                                        <div class="inline-flex flex-col items-center px-2.5 py-1 rounded-lg bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-800/40">
+                                                            <span class="font-mono font-bold text-amber-700 dark:text-amber-300 whitespace-nowrap">
+                                                                {{ $rng['start_formatted'] }}
+                                                                @if(!$rng['is_single_day'])
+                                                                    <span class="text-amber-500/80 font-sans font-normal">s/d</span> {{ $rng['end_formatted'] }}
+                                                                @endif
+                                                            </span>
+                                                            <span class="text-[9px] font-bold text-slate-600 dark:text-slate-300">
+                                                                {{ $rng['units_label'] }}@if(!empty($rng['reasons'])) · {{ implode('; ', $rng['reasons']) }}@endif
+                                                            </span>
+                                                        </div>
+                                                    @endforeach
+                                                </div>
+                                            @else
+                                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500">
+                                                    Tidak Dialihkan
+                                                </span>
+                                            @endif
                                         </td>
                                         <td class="px-6 py-4 text-center">
                                             @if($group['is_global'])
                                                 <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/30 dark:border-emerald-900/30 uppercase">Nasional</span>
                                             @else
-                                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-50 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400 border border-amber-200/30 dark:border-amber-900/30 uppercase">Lokal Unit</span>
+                                                <div class="flex flex-col items-center gap-1">
+                                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-50 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400 border border-amber-200/30 dark:border-amber-900/30 uppercase">Lokal Unit</span>
+                                                    @if(!empty($group['local_unit_names']))
+                                                        <span class="text-[10px] text-slate-500 dark:text-slate-400">{{ implode(', ', $group['local_unit_names']) }}</span>
+                                                    @endif
+                                                </div>
                                             @endif
                                         </td>
                                         <td class="px-6 py-4 text-right flex justify-end gap-2">

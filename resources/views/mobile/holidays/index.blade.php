@@ -66,15 +66,44 @@
 
         <div x-show="tab === 'standard'" x-cloak class="space-y-2.5">
             @forelse($groupedHolidays as $item)
-                @php $h = is_array($item) ? (object) $item : $item; @endphp
-                <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-4 shadow-2xs space-y-1.5">
-                    <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">{{ $h->name ?? ($h->title ?? 'Hari Libur') }}</h3>
-                    <p class="text-[11px] font-mono text-slate-500">
-                        {{ isset($h->original_date) ? \Carbon\Carbon::parse($h->original_date)->format('d M Y') : ($h->date_range ?? ($h->start_date ?? '-')) }}
-                    </p>
-                    @if(!empty($h->description))
-                        <p class="text-[11px] text-slate-400">{{ $h->description }}</p>
-                    @endif
+                @php
+                    $startStr = $item['start_date']->format('d M Y');
+                    $endStr = $item['end_date']->format('d M Y');
+                    $isSingle = $item['start_date']->format('Y-m-d') === $item['end_date']->format('Y-m-d');
+                    $rescheduled = $item['rescheduled_ranges'] ?? [];
+                @endphp
+                <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-4 shadow-2xs space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase {{ !empty($item['is_global']) ? 'bg-emerald-50 dark:bg-emerald-950/50 text-[#009846] dark:text-emerald-400' : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300' }}">
+                                {{ !empty($item['is_global']) ? 'Nasional' : 'Lokal Unit' }}
+                            </span>
+                            <h3 class="text-sm font-extrabold text-slate-900 dark:text-white mt-1">{{ $item['name'] ?? 'Hari Libur' }}</h3>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 gap-1.5 text-[11px] bg-slate-50 dark:bg-zinc-950 rounded-xl p-2.5 border border-slate-200/60 dark:border-zinc-800">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-slate-400 font-semibold">Tanggal Kalender</span>
+                            <span class="font-mono font-bold text-slate-700 dark:text-zinc-200">
+                                {{ $startStr }}@if(!$isSingle) s/d {{ $endStr }}@endif
+                            </span>
+                        </div>
+                        <div class="flex items-start justify-between gap-2">
+                            <span class="text-slate-400 font-semibold shrink-0">Perpindahan Libur</span>
+                            @if(!empty($rescheduled))
+                                <div class="text-right space-y-0.5">
+                                    @foreach($rescheduled as $rng)
+                                        <div class="font-mono font-bold text-amber-600 dark:text-amber-400">
+                                            {{ $rng['start_formatted'] }}@if(!$rng['is_single_day']) s/d {{ $rng['end_formatted'] }}@endif
+                                            <span class="font-sans text-[10px] text-slate-500">({{ $rng['units_label'] }})</span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @else
+                                <span class="text-slate-400 font-medium">Tidak Dialihkan</span>
+                            @endif
+                        </div>
+                    </div>
                 </div>
             @empty
                 <div class="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-3xl py-12 text-center text-xs text-slate-400">Belum ada hari libur terdaftar.</div>
